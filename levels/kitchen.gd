@@ -17,9 +17,19 @@ const SOUP := Color(0.88, 0.62, 0.32)
 ## Where she stands when she comes down the stairs. Off to the left, so the staircase
 ## is not right beside the camera, and far enough in that the camera has room.
 const ENTRY := Vector3(-1.2, 0.2, 2.2)
+## Three goblins burst in once she takes the soup sticker from the bowl.
+const SOUP_GOBLIN_SPOTS := [
+	Vector3(-2.9, 0.1, -2.8),
+	Vector3(2.9, 0.1, -3.2),
+	Vector3(0.1, 0.1, -3.4),
+]
+const SOUP_GOBLIN_KINDS := [Goblin.Kind.THROWER, Goblin.Kind.SLINGSHOT, Goblin.Kind.THROWER]
 
 var player: Girl
 var soup_sticker: ComponentDrop
+
+var _goblins: Array[Node3D] = []
+var _soup_goblins_spawned := false
 
 
 func build(p_player: Girl) -> void:
@@ -112,6 +122,36 @@ func _build_sink_shelf() -> void:
 
 func _on_sink_shelf(z: float) -> Vector3:
 	return Vector3(-4.24, 2.32, z)
+
+
+func _process(_delta: float) -> void:
+	## The kitchen is quiet until the soup sticker leaves the bowl. Then three goblins
+	## come in to take it from her.
+	if _soup_goblins_spawned:
+		return
+	if not ComponentPocket.has_carrier(SpellSpec.Carrier.ALPHABET_SOUP):
+		return
+	_soup_goblins_spawned = true
+	_spawn_soup_goblins()
+
+
+func _spawn_soup_goblins() -> void:
+	for i in SOUP_GOBLIN_SPOTS.size():
+		var goblin := Goblin.new()
+		goblin.kind = SOUP_GOBLIN_KINDS[i]
+		add_child(goblin)
+		goblin.global_position = SOUP_GOBLIN_SPOTS[i]
+		goblin.throw_timer = 2.0
+		goblin.throw_cooldown = 4.0
+		_goblins.append(goblin)
+
+
+func goblins_left() -> int:
+	var left := 0
+	for goblin in _goblins:
+		if is_instance_valid(goblin) and not goblin.is_queued_for_deletion():
+			left += 1
+	return left
 
 
 func _build_stairs() -> void:

@@ -39,6 +39,10 @@ const ATTACK_GAP := 0.55
 const GOLD := Color(0.97, 0.8, 0.22)
 const CAPE := Color(0.68, 0.16, 0.2)
 
+## The HUD shows a boss battle bar while he is alive, like the chapter bosses.
+var display_name := "Goblin King"
+var bar_colour := Color(0.95, 0.72, 0.18)
+
 var _attack_wait := 0.8
 var _pogo_wait := 0.0
 var _sling_wait := 0.0
@@ -59,6 +63,7 @@ func _ready() -> void:
     preferred_range = KING_KEEP_RANGE
     tags = ["goblin", "king"]
     add_to_group("goblin_king")
+    add_to_group("boss")
 
 
 func _build_kid() -> void:

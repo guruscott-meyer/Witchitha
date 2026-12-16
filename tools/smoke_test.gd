@@ -1183,6 +1183,7 @@ func _run() -> void:
 	var shelf_high := 0.0
 	var poses := {}
 	var came_down := false
+	var meows_before: int = cat.meow_count
 	for _try in 240:
 		await _frames(10)
 		if cat.state == Cat.State.ON_SHELF:
@@ -1195,6 +1196,10 @@ func _run() -> void:
 			break
 	_check(saw_shelf, "the cat climbs up onto the shelf")
 	_check(shelf_high > 1.0, "she stays up on the shelf (%.2f m up)" % shelf_high)
+	_check(cat.shelf_meows >= cat.shelf_knocks and cat.shelf_meows >= 2,
+		"she meows before she knocks each thing off the shelf (%d meows, %d knocks)" % [cat.shelf_meows, cat.shelf_knocks])
+	_check(cat.meow_count - meows_before > cat.shelf_knocks,
+		"she meows more than once on a shelf run (%d meows)" % (cat.meow_count - meows_before))
 	_check(cat.shelf_knocks >= 2, "she knocks more than one thing off the shelf (%d)" % cat.shelf_knocks)
 	_check(poses.size() >= 2, "she does more than one little thing between pushes (%d poses)" % poses.size())
 	_check(came_down, "she jumps down when she is done")
@@ -2076,6 +2081,8 @@ func _run() -> void:
 		return
 	var king: GoblinKing = yard.boss
 	_check(king.max_hp > Goblin.LEADER_HP, "the king is tougher than a paper-crown leader (%.0f hp)" % king.max_hp)
+	_check(king.is_in_group("boss") and king.display_name == "Goblin King" and king.get("bar_colour") != null,
+		"the goblin king has a boss battle health bar")
 	_check(yard._escorts.size() >= Playground.GROUP_MIN and yard._escorts.size() <= Playground.GROUP_MAX,
 		"the king arrives with a standard group of goblins (%d)" % yard._escorts.size())
 	# Hold the gang still: the checks below drive the king by hand.

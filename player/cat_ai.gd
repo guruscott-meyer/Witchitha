@@ -80,6 +80,8 @@ const SHELF_LOOK := 5.5
 const SHELF_WALK := 1.0
 const SHELF_REACH := 0.5
 const SHELF_FALL := 4.0
+## A meow now and then while she potters or follows, so she is heard between hints.
+const MEOW_GAP := 8.0
 
 ## An errand is the only reason she steps outside the leash. Add one with a value in
 ## Errand, a test in `_check_errand()` and a branch in the state dispatch above.
@@ -158,6 +160,13 @@ var _wander_speed := 0.35
 ## The shelf run. `shelf_knocks` counts the pushes of the run she is on now, so a test
 ## and the HUD can read how much she did before she came down.
 var shelf_knocks := 0
+## How many meows she has made in this room, and how many were just before a shelf
+## push, for the smoke test.
+var meow_count := 0
+var shelf_meows := 0
+var _meow_timer := MEOW_GAP
+## True once she has meowed at the prop she is about to push off the shelf.
+var _shelf_meowed := false
 var _shelf_y := 0.0
 var _shelf_timer := 0.0
 var _shelf_pause := 0.0
@@ -197,6 +206,7 @@ var _hint_up := false
 
 func _ready() -> void:
 	add_to_group("cat")
+	_meow_timer = MEOW_GAP
 	player = get_tree().get_first_node_in_group("player") as Girl
 	_build()
 	_last_pos = global_position
@@ -270,6 +280,12 @@ func _physics_process(delta: float) -> void:
 	_errand_cool = maxf(_errand_cool - delta, 0.0)
 	_scan_hints(delta)
 	_check_errand()
+	_meow_timer -= delta
+	if _meow_timer <= 0.0:
+		_meow_timer = MEOW_GAP
+		# A quiet meow while she is about her own business or trotting after the player.
+		if errand == Errand.NONE and state == State.IDLE:
+			_say_meow()
 
 	# The leash outranks the agenda: everything else waits until she is back in range.
 	# An errand outranks the leash: she may leave it while the errand lasts.
@@ -336,9 +352,15 @@ func enter_room(point: Vector3) -> void:
 	_pose_swivel = 0.0
 	_hint_spot = Vector3.ZERO
 	_hint_up = false
+	_meow_timer = MEOW_GAP
 	_clear_shelf_run()
 	_last_pos = global_position
 	_grounded = false
+
+
+func _say_meow() -> void:
+	meow_count += 1
+	DestructionManager.meow(global_position + Vector3.UP * 0.35)
 
 
 func go_to_shelf(prop: Node3D, clear_all: bool = false) -> void:
@@ -618,7 +640,9 @@ func _mount_shelf(top: float) -> void:
 	_pose_timer = 0.0
 	_pose_age = 0.0
 	_tail_rate = 0.004
+	_shelf_meowed = false
 	state = State.ON_SHELF
+	_say_meow()
 	GameState.toast.emit("%s is up on the shelf." % Names.cat)
 
 
@@ -677,6 +701,7 @@ func _on_shelf(delta: float) -> void:
 			return
 		# a small stop before the next push, so it reads as looking at it first
 		_shelf_pause = SeedRNG.randf_range(0.35, 0.9)
+		_shelf_meowed = false
 
 	var flat := Vector3(target.global_position.x - global_position.x, 0.0, target.global_position.z - global_position.z)
 	if flat.length() > SHELF_REACH:
@@ -684,6 +709,12 @@ func _on_shelf(delta: float) -> void:
 		global_position += dir * SHELF_WALK * delta
 		rotation.y = lerp_angle(rotation.y, atan2(dir.x, dir.z), delta * 6.0)
 		return
+	if not _shelf_meowed:
+		# She meows first, then waits a beat and shoves it off.
+		_shelf_meowed = true
+		_shelf_pause = maxf(_shelf_pause, 0.35)
+		shelf_meows += 1
+		_say_meow()
 	_shelf_pause -= delta
 	if _shelf_pause > 0.0:
 		return
@@ -702,6 +733,7 @@ func _push_off_shelf() -> void:
 		shelf_knocks += 1
 		GameState.toast.emit("%s knocked something off a shelf." % Names.cat)
 	target = null
+	_shelf_meowed = false
 	_shelf_pause = 0.0
 	_start_pose()
 
@@ -755,6 +787,7 @@ func _leave_shelf() -> void:
 func _clear_shelf_run() -> void:
 	_shelf_clear = false
 	target = null
+	_shelf_meowed = false
 	_shelf_pause = 0.0
 	_pose = Pose.NONE
 	_pose_age = 0.0
@@ -1194,7 +1227,7 @@ func _hint(delta: float) -> void:
 		rotation.y = lerp_angle(rotation.y, atan2(look.x, look.z), delta * 4.0)
 	if not _meowed:
 		_meowed = true
-		DestructionManager.meow(global_position + Vector3.UP * 0.35)
+		_say_meow()
 		GameState.toast.emit("%s meows at %s." % [Names.cat, _hint_name(errand_target)])
 		return
 	_errand_timer -= delta

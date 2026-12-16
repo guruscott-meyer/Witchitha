@@ -45,13 +45,18 @@ func _build_shell() -> void:
 	for i in 13:
 		var z := 2.2 - float(i) * 0.86
 		Grey.mesh_box(self, Vector3(0.0, 0.004, z), Vector3(3.4, 0.008, 0.05), FLOOR.darkened(0.12))
-	Grey.static_box(self, Vector3(-1.9, 1.8, -3.3), Vector3(0.2, 3.6, 11.4), WALL)
+	# The corridor opens into a wide foyer at the end, before the stairs. The left wall
+	# runs all the way to the stair wall, so the whole end of the hall is one big room.
+	Grey.static_box(self, Vector3(-1.9, 1.8, -4.95), Vector3(0.2, 3.6, 14.7), WALL)
 	Grey.static_box(self, Vector3(1.9, 1.8, -2.2), Vector3(0.2, 3.6, 9.2), WALL)
-	Grey.static_box(self, Vector3(0.0, 1.8, -9.1), Vector3(3.8, 3.6, 0.2), WALL)
+	Grey.static_box(self, Vector3(0.0, -0.1, -10.65), Vector3(3.8, 0.2, 3.3), FLOOR)
+	for i in 4:
+		Grey.mesh_box(self, Vector3(0.0, 0.004, -9.4 - float(i) * 0.8), Vector3(3.4, 0.008, 0.05), FLOOR.darkened(0.12))
 	# a solid wall behind her at the bedroom end, so the camera never looks out of the
 	# room through the door
 	Grey.static_box(self, Vector3(0.0, 1.8, 2.4), Vector3(3.8, 3.6, 0.2), WALL)
 	Grey.static_box(self, Vector3(0.0, 3.65, -3.3), Vector3(3.8, 0.2, 11.4), BEAM.darkened(0.15))
+	Grey.static_box(self, Vector3(0.0, 3.65, -10.65), Vector3(3.8, 0.2, 3.3), BEAM.darkened(0.15))
 
 	# the bedroom door
 	Grey.mesh_box(self, Vector3(0.0, 1.05, 2.28), Vector3(1.2, 2.1, 0.12), BEAM)
@@ -64,9 +69,8 @@ func _build_shell() -> void:
 	Grey.static_box(self, Vector3(3.65, 3.65, -9.5), Vector3(3.8, 0.2, 5.4), BEAM.darkened(0.15))
 	Grey.static_box(self, Vector3(5.15, 1.8, -12.3), Vector3(0.7, 3.6, 0.2), WALL)
 	Grey.static_box(self, Vector3(2.0, 1.8, -12.3), Vector3(0.2, 3.6, 0.2), WALL)
-	# the left side of the landing, from the end of the corridor to the stair door. Without
-	# it the landing was open to the sky on that side.
-	Grey.static_box(self, Vector3(1.9, 1.8, -10.7), Vector3(0.2, 3.6, 3.3), WALL)
+	# the wall across the new wide end of the hall, up to the stair door
+	Grey.static_box(self, Vector3(0.0, 1.8, -12.3), Vector3(3.8, 3.6, 0.2), WALL)
 
 	# pictures on the wall, so the hall reads as a home and not a tunnel
 	for i in 3:

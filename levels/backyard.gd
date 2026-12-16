@@ -152,12 +152,21 @@ func _build_loot() -> void:
 
 
 func _build_goblins() -> void:
-	## Her goblins, in the far half of the yard: she has to clear both fences to reach
-	## them, and the fence keeps them off her while she learns to jump.
-	var spots := [Vector3(2.4, 0.1, -13.0), Vector3(-2.6, 0.1, -16.0), Vector3(1.1, 0.1, -19.0)]
+	## Goblins in every part of the yard: three before the low fence, three between the
+	## two fences, and three past the tall fence. No pogo kids this early.
+	var spots := [
+		Vector3(-3.2, 0.1, 1.0), Vector3(3.2, 0.1, 0.8), Vector3(0.6, 0.1, -0.8),
+		Vector3(-2.8, 0.1, -3.4), Vector3(2.8, 0.1, -3.6), Vector3(4.6, 0.1, -6.6),
+		Vector3(2.4, 0.1, -13.0), Vector3(-2.6, 0.1, -16.0), Vector3(1.1, 0.1, -19.0),
+	]
+	var kinds := [
+		Goblin.Kind.THROWER, Goblin.Kind.THROWER, Goblin.Kind.THROWER,
+		Goblin.Kind.THROWER, Goblin.Kind.SLINGSHOT, Goblin.Kind.THROWER,
+		Goblin.Kind.THROWER, Goblin.Kind.THROWER, Goblin.Kind.SLINGSHOT,
+	]
 	for i in spots.size():
 		var goblin := Goblin.new()
-		goblin.kind = Goblin.Kind.THROWER if i < 2 else Goblin.Kind.POGO
+		goblin.kind = kinds[i]
 		add_child(goblin)
 		goblin.global_position = spots[i]
 		# a long first throw, so the fences can be learned without a barrage
