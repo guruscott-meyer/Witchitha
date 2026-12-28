@@ -4,16 +4,16 @@ class_name Spellbook extends CanvasLayer
 ## picked while a goblin closes in.
 ##
 ## One potion vial for each bottle she has found (she starts with one and can hold
-## four), with a stack of three sticker spaces under each. Drag a sticker from the
+## five), with a stack of three sticker spaces under each. Drag a sticker from the
 ## shoebox into a stack: the stack sorts itself, glitter then carrier then twist.
-## Drag one back to the shoebox to put it away.
+## A sticker on a potion page is stuck there for good. A new sticker dropped on the
+## same kind covers the old one, and the covered sticker is destroyed.
 ##
-## The shoebox holds the glitter colours and the carrier and twist stickers she has
-## found. The greybox demo starts with Silver glitter and Pinch of Salt only. A sticker
-## is never used up.
+## The shoebox holds every loose copy of the stickers she has found, duplicates
+## included. The greybox demo starts with Silver glitter and Pinch of Salt only.
 ##
-## The book has two pages: the stickers, and the options (mouse, sound, reticle). Esc is
-## the only pause key. Esc or Space opens and closes the book.
+## The book has two pages: the stickers, and the options (mouse, sound, reticle). Esc
+## and Space are the same key: either one opens and closes the book.
 
 ## A sticker left its box or a stack and landed in a potion stack. The tutorial waits
 ## for this, so it can tell her to put the first sticker down.
@@ -28,9 +28,9 @@ const VIAL_SIZE := Vector2(74.0, 92.0)
 ## measured out again: vial, pile, shoebox, hearts, one line of text.
 const STACK_SIZE := Vector2(208.0, 208.0)
 const BOX_RECT := Rect2(24.0, 396.0, 1152.0, 228.0)
-const COLUMN_WIDTH := 264.0
-const COLUMN_STEP := 288.0
-const SLOT_COUNT := 4
+const COLUMN_WIDTH := 216.0
+const COLUMN_STEP := 230.4
+const SLOT_COUNT := 5
 
 var player: Girl
 var stacks: Array[RecipeStack] = []
@@ -54,6 +54,11 @@ var _options_page: OptionsPage
 var _page := 0
 var _note: NewStickerNote
 var _new_sticker: SpellSticker
+var _noted_potion := -1
+var _root: Control
+var _replace_window: ReplaceStickerWindow
+var _replace_sticker: SpellSticker
+var _replace_index := -1
 
 
 func _ready() -> void:
@@ -62,6 +67,7 @@ func _ready() -> void:
 	visible = false
 	add_to_group("spellbook")
 	GameState.new_sticker_found.connect(_on_new_sticker_found)
+	GameState.new_potion_found.connect(_on_new_potion_found)
 	_build()
 
 
@@ -78,15 +84,7 @@ func _on_new_sticker_found(kind: int, value: int) -> void:
 	var sticker := find_sticker(_sticker_kind(kind), value)
 	if sticker == null:
 		return
-	_clear_note()
-	_note = NewStickerNote.new()
-	_note.position = Vector2.ZERO
-	_note.size = PAGE.size
-	_note.dismissed.connect(_clear_note)
-	_sticker_page.add_child(_note)
-	var to_page := _sticker_page.get_global_transform().affine_inverse()
-	var box_rect := sticker.get_global_rect()
-	_note.aim(to_page * box_rect.get_center(), box_rect.size)
+	_show_note(sticker, NewStickerNote.MESSAGE)
 	_new_sticker = sticker
 	_refresh()
 
@@ -102,11 +100,44 @@ func _sticker_kind(pocket_kind: int) -> int:
 			return SpellSticker.Kind.GLITTER
 
 
+func _on_new_potion_found(index: int) -> void:
+	## A found bottle opens the book on the stickers page and rings its new vial.
+	if GameState.finished or not GameState.running:
+		return
+	if not _open:
+		open(true)
+	if not _open:
+		return
+	show_page(0)
+	_refresh_bottles()
+	if index < 0 or index >= SLOT_COUNT or not _vials[index].visible:
+		return
+	_show_note(_vials[index], "A new potion bottle!")
+	_noted_potion = index
+
+
+func _show_note(target: Control, message: String) -> void:
+	## Ring a sticker or a potion vial, with a bubble that says what happened.
+	_clear_note()
+	if target == null:
+		return
+	_note = NewStickerNote.new()
+	_note.message = message
+	_note.position = Vector2.ZERO
+	_note.size = PAGE.size
+	_note.dismissed.connect(_clear_note)
+	_sticker_page.add_child(_note)
+	var to_page := _sticker_page.get_global_transform().affine_inverse()
+	var target_rect := target.get_global_rect()
+	_note.aim(to_page * target_rect.get_center(), target_rect.size)
+
+
 func _clear_note() -> void:
 	if _note != null and is_instance_valid(_note):
 		_note.queue_free()
 	_note = null
 	_new_sticker = null
+	_noted_potion = -1
 
 
 func noted_sticker() -> SpellSticker:
@@ -114,9 +145,16 @@ func noted_sticker() -> SpellSticker:
 	return _new_sticker
 
 
+func noted_potion() -> int:
+	## The potion page the open note points at, or -1 when no potion note is up.
+	return _noted_potion
+
+
 func note_text() -> String:
 	## What the open note says, or an empty line when no note is up.
-	return NewStickerNote.MESSAGE if _new_sticker != null else ""
+	if _note != null and is_instance_valid(_note):
+		return _note.message
+	return ""
 
 
 func _build() -> void:
@@ -125,6 +163,7 @@ func _build() -> void:
 	root.mouse_filter = Control.MOUSE_FILTER_STOP
 	root.theme = BookStyle.theme()
 	add_child(root)
+	_root = root
 
 	var dim := ColorRect.new()
 	dim.color = Color(0.05, 0.04, 0.08, 0.62)
@@ -279,21 +318,45 @@ func _load() -> void:
 	# A potion keeps the stickers it was given, so the stacks are never cleared here.
 	for i in SLOT_COUNT:
 		stack_recipes[i] = stacks[i].recipe()
-	# Every colour sticker she has found goes in the book, and every carrier and twist
-	# she has found. The demo starts with Silver and Pinch of Salt only.
-	for colour in ComponentPocket.found_glitter:
-		_ensure_sticker(SpellSticker.Kind.GLITTER, colour)
-	for carrier in ComponentPocket.found_carriers:
-		_ensure_sticker(SpellSticker.Kind.CARRIER, carrier)
-	for twist in ComponentPocket.found_twists:
-		_ensure_sticker(SpellSticker.Kind.TWIST, twist)
+	_sync_box()
 	hearts.queue_redraw()
 	_sync_caster()
 
 
-func _ensure_sticker(kind: int, value: int) -> void:
-	if find_sticker(kind, value) == null:
-		box.place(_make_sticker(kind, value))
+func _pocket_kind(sticker_kind: int) -> int:
+	## The pocket numbers its stickers in another order than the book does.
+	match sticker_kind:
+		SpellSticker.Kind.CARRIER:
+			return ComponentPocket.KIND_CARRIER
+		SpellSticker.Kind.TWIST:
+			return ComponentPocket.KIND_TWIST
+		_:
+			return ComponentPocket.KIND_GLITTER
+
+
+func _sync_box() -> void:
+	## Make the shoebox match the loose copies in her pocket, so duplicates each get
+	## their own sticker and a new run never leaves an old copy behind.
+	var wanted: Dictionary = {}
+	for key in ComponentPocket.copies:
+		var count := int(ComponentPocket.copies[key])
+		if count > 0:
+			wanted[key] = count
+	var have: Dictionary = {}
+	for sticker in box.stickers():
+		var key := Vector2i(_pocket_kind(sticker.kind), sticker.value)
+		have[key] = int(have.get(key, 0)) + 1
+	for sticker in box.stickers():
+		var key := Vector2i(_pocket_kind(sticker.kind), sticker.value)
+		if int(have.get(key, 0)) > int(wanted.get(key, 0)):
+			box.release(sticker)
+			box.remove_child(sticker)
+			sticker.queue_free()
+			have[key] = int(have[key]) - 1
+	for key in wanted:
+		var missing := int(wanted[key]) - int(have.get(key, 0))
+		for _i in missing:
+			box.place(_make_sticker(_sticker_kind(key.x), key.y))
 
 
 func _make_sticker(kind: int, value: int) -> SpellSticker:
@@ -370,57 +433,152 @@ func _refresh_info() -> void:
 ## ------------------------------------------------------------------ moving stickers
 
 func _on_stack_drop(stack: RecipeStack, sticker: SpellSticker) -> void:
-	move_sticker_to_stack(sticker, stack.index)
-	DestructionManager.sticker_place()
+	if has_replace_prompt() or stack == null or sticker == null:
+		return
+	if not (sticker.get_parent() is Shoebox):
+		select_stack(stack.index)
+		return
+	var displaced: SpellSticker = stack.slot_sticker(sticker.kind)
+	if displaced != null and displaced != sticker:
+		# A sticker of the same kind is already there. Ask before it is destroyed,
+		# unless she ticked "Don't ask again" on an earlier warning.
+		if not Settings.skip_replace_warning:
+			ask_replace(sticker, stack.index)
+			return
+		if move_sticker_to_stack(sticker, stack.index):
+			DestructionManager.sticker_place()
+		return
+	if move_sticker_to_stack(sticker, stack.index):
+		DestructionManager.sticker_place()
 
 
 func _on_box_drop(sticker: SpellSticker) -> void:
 	move_sticker_to_box(sticker)
 
 
-func move_sticker_to_stack(sticker: SpellSticker, index: int) -> void:
+static func sticker_label(sticker: SpellSticker) -> String:
+	## The name of a sticker as it reads in a warning line: "silver glitter", "salt".
+	match sticker.kind:
+		SpellSticker.Kind.GLITTER:
+			return SpellSpec.glitter_name(sticker.value).to_lower() + " glitter"
+		SpellSticker.Kind.CARRIER:
+			return SpellSpec.CARRIER_SHORT[clampi(sticker.value, 0, SpellSpec.CARRIER_SHORT.size() - 1)].to_lower()
+		_:
+			return SpellSpec.twist_name(sticker.value).to_lower()
+
+
+func ask_replace(sticker: SpellSticker, index: int) -> bool:
+	## Open the warning window for a drop that would cover another sticker.
+	if has_replace_prompt() or sticker == null or index < 0 or index >= SLOT_COUNT:
+		return false
+	if index >= GameState.potions or not (sticker.get_parent() is Shoebox):
+		return false
+	var displaced: SpellSticker = stacks[index].slot_sticker(sticker.kind)
+	if displaced == null or displaced == sticker:
+		return false
+	var first := sticker_label(sticker)
+	var second := sticker_label(displaced)
+	var message := "%s will replace %s. Are you sure you want to do this?" % [
+		first.substr(0, 1).to_upper() + first.substr(1), second]
+	_replace_sticker = sticker
+	_replace_index = index
+	_replace_window = ReplaceStickerWindow.new()
+	_replace_window.message = message
+	_replace_root().add_child(_replace_window)
+	_replace_window.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
+	_replace_window.confirmed.connect(accept_replace)
+	_replace_window.cancelled.connect(cancel_replace)
+	return true
+
+
+func _replace_root() -> Control:
+	return _root if _root != null else self
+
+
+func has_replace_prompt() -> bool:
+	return _replace_window != null and is_instance_valid(_replace_window)
+
+
+func replace_prompt_text() -> String:
+	if has_replace_prompt():
+		return _replace_window.message
+	return ""
+
+
+func accept_replace() -> bool:
+	## She chose Replace sticker. The old sticker is destroyed and the new one goes on.
+	if not has_replace_prompt():
+		return false
+	var sticker := _replace_sticker
+	var index := _replace_index
+	var dont_ask := has_replace_prompt() and _replace_window.dont_ask_again()
+	_clear_replace_prompt()
+	if not is_instance_valid(sticker):
+		return false
+	if move_sticker_to_stack(sticker, index):
+		if dont_ask and not Settings.skip_replace_warning:
+			Settings.set_skip_replace_warning(true)
+			Settings.save_settings()
+		DestructionManager.sticker_place()
+		return true
+	return false
+
+
+func cancel_replace() -> void:
+	## She chose Cancel. Nothing moves, and the old sticker stays in its potion.
+	_clear_replace_prompt()
+
+
+func _clear_replace_prompt() -> void:
+	if _replace_window != null and is_instance_valid(_replace_window):
+		_replace_window.queue_free()
+	_replace_window = null
+	_replace_sticker = null
+	_replace_index = -1
+
+
+func move_sticker_to_stack(sticker: SpellSticker, index: int) -> bool:
 	if sticker == null or index < 0 or index >= SLOT_COUNT or index >= GameState.potions:
-		return
+		return false
+	var parent := sticker.get_parent()
+	if parent is RecipeStack:
+		# A sticker on a potion page is stuck there for good.
+		if (parent as RecipeStack).index == index:
+			select_stack(index)
+		return false
+	if not (parent is Shoebox):
+		return false
 	var target: RecipeStack = stacks[index]
 	var slot: int = sticker.kind
 	var displaced: SpellSticker = target.slot_sticker(slot)
 	if displaced == sticker:
 		select_stack(index)
-		return
-	var parent := sticker.get_parent()
-	var source_stack: RecipeStack = null
-	if parent is RecipeStack:
-		source_stack = parent as RecipeStack
-		source_stack.take(sticker)
-	elif parent is Shoebox:
-		box.release(sticker)
+		return false
+	box.release(sticker)
 	if displaced != null:
+		# The new sticker covers the old one, and the old one is gone for good.
 		target.take(displaced)
-		if source_stack != null and source_stack != target and source_stack.slot_sticker(slot) == null:
-			source_stack.attach(displaced)
-		else:
-			box.place(displaced)
+		target.remove_child(displaced)
+		displaced.queue_free()
 	target.attach(sticker)
+	ComponentPocket.take_copy(_pocket_kind(sticker.kind), sticker.value)
 	_write_recipe(index)
-	if source_stack != null and source_stack != target:
-		_write_recipe(source_stack.index)
 	select_stack(index)
 	sticker_placed.emit(sticker.kind, sticker.value)
+	return true
 
 
-func move_sticker_to_box(sticker: SpellSticker) -> void:
-	if sticker == null:
-		return
+func move_sticker_to_box(sticker: SpellSticker) -> bool:
+	## A sticker on a potion page cannot be taken back out. Only a sticker still in the
+	## shoebox can go back in the box.
+	if sticker == null or not sticker.in_box:
+		return false
 	var parent := sticker.get_parent()
-	if parent is RecipeStack:
-		var stack := parent as RecipeStack
-		stack.take(sticker)
-		_write_recipe(stack.index)
+	if parent == null:
 		box.place(sticker)
 		_refresh()
-	elif parent == null:
-		box.place(sticker)
-		_refresh()
+		return true
+	return false
 
 
 func find_sticker(kind: int, value: int) -> SpellSticker:
@@ -439,8 +597,7 @@ func move_value_to_stack(index: int, kind: int, value: int) -> bool:
 	var sticker := find_sticker(kind, value)
 	if sticker == null:
 		return false
-	move_sticker_to_stack(sticker, index)
-	return true
+	return move_sticker_to_stack(sticker, index)
 
 
 func sticker_total() -> int:
@@ -519,11 +676,20 @@ func _input(event: InputEvent) -> void:
 	# A dialog takes the keys: Esc reads the line, so it must not shut the book under it.
 	if Dialog.any_open(get_tree()):
 		return
-	if event.is_action_pressed("pause") or (_open and event.is_action_pressed("use")):
-		if _open:
-			close()
-		else:
-			open(true)
+	# The replacement warning takes every key while it is up: Esc or Space cancels it
+	# and the book stays open underneath. Mouse events go through, or the warning's
+	# own buttons would never get a click.
+	if has_replace_prompt():
+		if event.is_action_pressed("pause") or event.is_action_pressed("use") or event.is_action_pressed("spellbook"):
+			cancel_replace()
+			get_viewport().set_input_as_handled()
+		elif not (event is InputEventMouse):
+			get_viewport().set_input_as_handled()
+		return
+	# While the book is shut, the main scene gives Esc or Space to a thing in reach
+	# first, and opens the book only when there is nothing to activate.
+	if _open and (event.is_action_pressed("pause") or event.is_action_pressed("use")):
+		close()
 		get_viewport().set_input_as_handled()
 	elif event.is_action_pressed("spellbook"):
 		if _open:
@@ -571,6 +737,7 @@ func open(pauses: bool = true) -> void:
 func close() -> void:
 	if not _open:
 		return
+	_clear_replace_prompt()
 	_clear_note()
 	_open = false
 	visible = false

@@ -1,0 +1,48 @@
+[gd_scene format=3]
+
+[sub_resource type="StandardMaterial3D" id="StandardMaterial3D_48k5a"]
+albedo_color = Color(0.42, 0.38, 0.32, 1)
+roughness = 0.95
+
+[sub_resource type="SphereMesh" id="SphereMesh_es3n0"]
+radius = 0.1
+height = 0.2
+radial_segments = 12
+rings = 6
+
+[sub_resource type="Animation" id="Animation_1u6cf"]
+length = 0.01
+tracks/0/type = "rotation_3d"
+tracks/0/imported = false
+tracks/0/enabled = true
+tracks/0/path = NodePath("Visual")
+tracks/0/interp = 1
+tracks/0/loop_wrap = true
+tracks/0/keys = PackedFloat32Array(0, 1, 0, 0, 0, 1)
+
+[sub_resource type="Animation" id="Animation_edub3"]
+loop_mode = 1
+tracks/0/type = "rotation_3d"
+tracks/0/imported = false
+tracks/0/enabled = true
+tracks/0/path = NodePath("Visual")
+tracks/0/interp = 1
+tracks/0/loop_wrap = true
+tracks/0/keys = PackedFloat32Array(0, 1, 0, 0, 0, 1, 0.25, 1, 0.70710677, 0, 0, 0.70710677, 0.5, 1, 1, 0, 0, -4.371139e-08, 0.75, 1, 0.70710677, 0, 0, -0.70710677, 1, 1, -8.742278e-08, 0, 0, -1)
+
+[sub_resource type="AnimationLibrary" id="AnimationLibrary_di7vm"]
+_data = {
+&"RESET": SubResource("Animation_1u6cf"),
+&"spin": SubResource("Animation_edub3")
+}
+
+[node name="Gravel" type="Node3D" unique_id=692539381]
+
+[node name="Visual" type="Node3D" parent="." unique_id=1873654512]
+
+[node name="Body" type="MeshInstance3D" parent="Visual" unique_id=1586081500]
+material_override = SubResource("StandardMaterial3D_48k5a")
+mesh = SubResource("SphereMesh_es3n0")
+
+[node name="AnimationPlayer" type="AnimationPlayer" parent="." unique_id=621063509]
+libraries/ = SubResource("AnimationLibrary_di7vm")

@@ -104,12 +104,9 @@ func loot_colour() -> int:
 	## The colour a drop or a spare sticker pays: any colour she has found, Silver
 	## included, each with the same chance. Before she has found another colour,
 	## Silver is all it can pay.
-	var pool: Array[int] = []
-	for colour in ComponentPocket.found_glitter:
-		pool.append(colour)
-	if pool.is_empty():
+	if ComponentPocket.found_glitter.is_empty():
 		return SpellSpec.Glitter.SILVER
-	return int(SeedRNG.pick(pool))
+	return int(SeedRNG.pick(ComponentPocket.found_glitter))
 
 
 func add(colour: int, amount: int) -> int:

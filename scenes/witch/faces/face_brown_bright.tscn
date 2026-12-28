@@ -1,0 +1,146 @@
+[gd_scene format=3]
+
+[ext_resource type="Texture2D" path="res://scenes/witch/eyes/eye_brown_bright.png" id="1_phh3t"]
+[ext_resource type="ArrayMesh" path="res://scenes/witch/eye_dome.tres" id="2_dvtea"]
+
+[sub_resource type="StandardMaterial3D" id="StandardMaterial3D_ymr4p"]
+transparency = 2
+alpha_scissor_threshold = 0.45
+alpha_antialiasing_mode = 0
+cull_mode = 2
+albedo_texture = ExtResource("1_phh3t")
+roughness = 0.32
+
+[sub_resource type="StandardMaterial3D" id="StandardMaterial3D_lpslk"]
+albedo_color = Color(0.47520003, 0.33120003, 0.23040001, 1)
+roughness = 0.95
+
+[sub_resource type="SphereMesh" id="SphereMesh_vy0b5"]
+radius = 0.0032
+height = 0.0064
+radial_segments = 12
+rings = 6
+
+[sub_resource type="SphereMesh" id="SphereMesh_0h6gb"]
+radius = 0.0032
+height = 0.0064
+radial_segments = 12
+rings = 6
+
+[sub_resource type="SphereMesh" id="SphereMesh_d13ky"]
+radius = 0.0032
+height = 0.0064
+radial_segments = 12
+rings = 6
+
+[sub_resource type="SphereMesh" id="SphereMesh_wqcy7"]
+radius = 0.0032
+height = 0.0064
+radial_segments = 12
+rings = 6
+
+[sub_resource type="SphereMesh" id="SphereMesh_0kcj7"]
+radius = 0.0032
+height = 0.0064
+radial_segments = 12
+rings = 6
+
+[sub_resource type="SphereMesh" id="SphereMesh_vlq5v"]
+radius = 0.0032
+height = 0.0064
+radial_segments = 12
+rings = 6
+
+[sub_resource type="StandardMaterial3D" id="StandardMaterial3D_l3pmj"]
+albedo_color = Color(0.53760475, 0.3129341, 0.29688624, 1)
+roughness = 0.95
+
+[sub_resource type="SphereMesh" id="SphereMesh_qsby0"]
+radius = 0.0108
+height = 0.0216
+radial_segments = 12
+rings = 6
+
+[sub_resource type="SphereMesh" id="SphereMesh_s62g1"]
+radius = 0.01152
+height = 0.02304
+radial_segments = 12
+rings = 6
+
+[sub_resource type="StandardMaterial3D" id="StandardMaterial3D_hao2t"]
+albedo_color = Color(0.16, 0.09, 0.1, 1)
+roughness = 0.95
+
+[sub_resource type="BoxMesh" id="BoxMesh_6r01t"]
+size = Vector3(0.0198, 0.003, 0.006)
+
+[sub_resource type="StandardMaterial3D" id="StandardMaterial3D_50om3"]
+albedo_color = Color(0.96, 0.94, 0.88, 1)
+roughness = 0.95
+
+[sub_resource type="BoxMesh" id="BoxMesh_w1hv7"]
+size = Vector3(0.0171, 0.0012, 0.004)
+
+[node name="Face" type="Node3D" unique_id=393982335]
+
+[node name="Head" type="Node3D" parent="." unique_id=1958918895]
+
+[node name="EyeLeft" type="MeshInstance3D" parent="Head" unique_id=508574467]
+transform = Transform3D(0.029473953, 0, -0.0032399606, 0, 0.02496, 0, 0.012461388, 0, 0.007663227, -0.04326635, 0.004, 0.09464736)
+material_override = SubResource("StandardMaterial3D_ymr4p")
+mesh = ExtResource("2_dvtea")
+
+[node name="EyeRight" type="MeshInstance3D" parent="Head" unique_id=1204583536]
+transform = Transform3D(0.029473953, 0, 0.0032399606, 0, 0.02496, 0, -0.012461388, 0, 0.007663227, 0.04326635, 0.004, 0.09464736)
+material_override = SubResource("StandardMaterial3D_ymr4p")
+mesh = ExtResource("2_dvtea")
+
+[node name="FreckleLeft0" type="MeshInstance3D" parent="Head" unique_id=1742540676]
+transform = Transform3D(1, 0, 0, 0, 0.8, 0, 0, 0, 0.35, -0.052, -0.02, 0.081)
+material_override = SubResource("StandardMaterial3D_lpslk")
+mesh = SubResource("SphereMesh_vy0b5")
+
+[node name="FreckleLeft1" type="MeshInstance3D" parent="Head" unique_id=151900074]
+transform = Transform3D(1, 0, 0, 0, 0.8, 0, 0, 0, 0.35, -0.0595, -0.024, 0.078)
+material_override = SubResource("StandardMaterial3D_lpslk")
+mesh = SubResource("SphereMesh_0h6gb")
+
+[node name="FreckleLeft2" type="MeshInstance3D" parent="Head" unique_id=1039573444]
+transform = Transform3D(1, 0, 0, 0, 0.8, 0, 0, 0, 0.35, -0.067, -0.028, 0.075)
+material_override = SubResource("StandardMaterial3D_lpslk")
+mesh = SubResource("SphereMesh_d13ky")
+
+[node name="FreckleRight0" type="MeshInstance3D" parent="Head" unique_id=1190998135]
+transform = Transform3D(1, 0, 0, 0, 0.8, 0, 0, 0, 0.35, 0.052, -0.02, 0.081)
+material_override = SubResource("StandardMaterial3D_lpslk")
+mesh = SubResource("SphereMesh_wqcy7")
+
+[node name="FreckleRight1" type="MeshInstance3D" parent="Head" unique_id=1867522933]
+transform = Transform3D(1, 0, 0, 0, 0.8, 0, 0, 0, 0.35, 0.0595, -0.024, 0.078)
+material_override = SubResource("StandardMaterial3D_lpslk")
+mesh = SubResource("SphereMesh_0kcj7")
+
+[node name="FreckleRight2" type="MeshInstance3D" parent="Head" unique_id=1838337811]
+transform = Transform3D(1, 0, 0, 0, 0.8, 0, 0, 0, 0.35, 0.067, -0.028, 0.075)
+material_override = SubResource("StandardMaterial3D_lpslk")
+mesh = SubResource("SphereMesh_vlq5v")
+
+[node name="LipUpper" type="MeshInstance3D" parent="Head" unique_id=1405193781]
+transform = Transform3D(1.65, 0, 0, 0, 0.5, 0, 0, 0, 0.5, 0, -0.0445, 0.089)
+material_override = SubResource("StandardMaterial3D_l3pmj")
+mesh = SubResource("SphereMesh_qsby0")
+
+[node name="LipLower" type="MeshInstance3D" parent="Head" unique_id=734043184]
+transform = Transform3D(1.55, 0, 0, 0, 0.62, 0, 0, 0, 0.55, 0, -0.0543, 0.089)
+material_override = SubResource("StandardMaterial3D_l3pmj")
+mesh = SubResource("SphereMesh_s62g1")
+
+[node name="MouthDark" type="MeshInstance3D" parent="Head" unique_id=968440007]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0, -0.0521, 0.088)
+material_override = SubResource("StandardMaterial3D_hao2t")
+mesh = SubResource("BoxMesh_6r01t")
+
+[node name="MouthTeeth" type="MeshInstance3D" parent="Head" unique_id=1228142637]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0, -0.05156, 0.0915)
+material_override = SubResource("StandardMaterial3D_50om3")
+mesh = SubResource("BoxMesh_w1hv7")

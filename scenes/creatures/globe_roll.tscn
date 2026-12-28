@@ -1,0 +1,130 @@
+[gd_scene format=3]
+
+[sub_resource type="StandardMaterial3D" id="StandardMaterial3D_cpprw"]
+albedo_color = Color(0.3, 0.54, 0.78, 1)
+roughness = 0.95
+
+[sub_resource type="SphereMesh" id="SphereMesh_ydutk"]
+radius = 0.34
+height = 0.68
+radial_segments = 12
+rings = 6
+
+[sub_resource type="StandardMaterial3D" id="StandardMaterial3D_3rrus"]
+albedo_color = Color(0.42, 0.66, 0.38, 1)
+roughness = 0.95
+
+[sub_resource type="SphereMesh" id="SphereMesh_du08v"]
+radius = 0.14
+height = 0.28
+radial_segments = 12
+rings = 6
+
+[sub_resource type="SphereMesh" id="SphereMesh_wtyjl"]
+radius = 0.12
+height = 0.24
+radial_segments = 12
+rings = 6
+
+[sub_resource type="SphereMesh" id="SphereMesh_ldd83"]
+radius = 0.11
+height = 0.22
+radial_segments = 12
+rings = 6
+
+[sub_resource type="StandardMaterial3D" id="StandardMaterial3D_vu6oe"]
+albedo_color = Color(0.56, 0.76, 0.44, 1)
+roughness = 0.95
+
+[sub_resource type="SphereMesh" id="SphereMesh_1pcwh"]
+radius = 0.08
+height = 0.16
+radial_segments = 12
+rings = 6
+
+[sub_resource type="SphereMesh" id="SphereMesh_thncl"]
+radius = 0.09
+height = 0.18
+radial_segments = 12
+rings = 6
+
+[sub_resource type="StandardMaterial3D" id="StandardMaterial3D_xi6tr"]
+albedo_color = Color(0.9, 0.86, 0.74, 1)
+roughness = 0.95
+
+[sub_resource type="CylinderMesh" id="CylinderMesh_4ofii"]
+top_radius = 0.345
+bottom_radius = 0.345
+height = 0.05
+radial_segments = 12
+
+[sub_resource type="Animation" id="Animation_pnbrq"]
+length = 0.01
+tracks/0/type = "rotation_3d"
+tracks/0/imported = false
+tracks/0/enabled = true
+tracks/0/path = NodePath("Visual/Pivot/Spin")
+tracks/0/interp = 1
+tracks/0/loop_wrap = true
+tracks/0/keys = PackedFloat32Array(0, 1, 0, 0, 0, 1)
+
+[sub_resource type="Animation" id="Animation_7p5ra"]
+loop_mode = 1
+tracks/0/type = "rotation_3d"
+tracks/0/imported = false
+tracks/0/enabled = true
+tracks/0/path = NodePath("Visual/Pivot/Spin")
+tracks/0/interp = 1
+tracks/0/loop_wrap = true
+tracks/0/keys = PackedFloat32Array(0, 1, 0, 0, 0, 1, 0.25, 1, 0.70710677, 0, 0, 0.70710677, 0.5, 1, 1, 0, 0, -4.371139e-08, 0.75, 1, 0.70710677, 0, 0, -0.70710677, 1, 1, -8.742278e-08, 0, 0, -1)
+
+[sub_resource type="AnimationLibrary" id="AnimationLibrary_gv6l6"]
+_data = {
+&"RESET": SubResource("Animation_pnbrq"),
+&"roll": SubResource("Animation_7p5ra")
+}
+
+[node name="GlobeRoll" type="Node3D" unique_id=962290316]
+
+[node name="Visual" type="Node3D" parent="." unique_id=1093819842]
+
+[node name="Pivot" type="Node3D" parent="Visual" unique_id=1663995655]
+
+[node name="Spin" type="Node3D" parent="Visual/Pivot" unique_id=2142350181]
+
+[node name="Ball" type="MeshInstance3D" parent="Visual/Pivot/Spin" unique_id=627983539]
+material_override = SubResource("StandardMaterial3D_cpprw")
+mesh = SubResource("SphereMesh_ydutk")
+
+[node name="Land1" type="MeshInstance3D" parent="Visual/Pivot/Spin" unique_id=1115501752]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0.15215771, 0.110660166, 0.19365528)
+material_override = SubResource("StandardMaterial3D_3rrus")
+mesh = SubResource("SphereMesh_du08v")
+
+[node name="Land2" type="MeshInstance3D" parent="Visual/Pivot/Spin" unique_id=1988193195]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, -0.23397613, -0.06685033, 0.11698806)
+material_override = SubResource("StandardMaterial3D_3rrus")
+mesh = SubResource("SphereMesh_wtyjl")
+
+[node name="Land3" type="MeshInstance3D" parent="Visual/Pivot/Spin" unique_id=1050898507]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0.0136196995, 0.19067578, -0.19067578)
+material_override = SubResource("StandardMaterial3D_3rrus")
+mesh = SubResource("SphereMesh_ldd83")
+
+[node name="Land4" type="MeshInstance3D" parent="Visual/Pivot/Spin" unique_id=1408003624]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, -0.107731014, 0.1750629, 0.1750629)
+material_override = SubResource("StandardMaterial3D_vu6oe")
+mesh = SubResource("SphereMesh_1pcwh")
+
+[node name="Land5" type="MeshInstance3D" parent="Visual/Pivot/Spin" unique_id=1051731019]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0.20001526, -0.14667787, -0.106674805)
+material_override = SubResource("StandardMaterial3D_vu6oe")
+mesh = SubResource("SphereMesh_thncl")
+
+[node name="Band" type="MeshInstance3D" parent="Visual/Pivot/Spin" unique_id=978390435]
+transform = Transform3D(-4.371139e-08, -1, 0, 1, -4.371139e-08, 0, 0, 0, 1, 0, 0, 0)
+material_override = SubResource("StandardMaterial3D_xi6tr")
+mesh = SubResource("CylinderMesh_4ofii")
+
+[node name="AnimationPlayer" type="AnimationPlayer" parent="." unique_id=657979276]
+libraries/ = SubResource("AnimationLibrary_gv6l6")

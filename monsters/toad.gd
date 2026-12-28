@@ -55,6 +55,7 @@ const FLY_SCAN := 0.5
 const SNAP_TIME := 0.22
 const SNAP_GAP_MIN := 1.8
 const SNAP_GAP_MAX := 4.5
+const TOAD_SCENE := preload("res://scenes/creatures/toad.tscn")
 
 var mode: int = Mode.PASSIVE
 var _hop_timer := 0.0
@@ -73,6 +74,9 @@ var _snap_time := 0.0
 var _snap_len := 0.0
 var _snap_wait := 0.0
 var _fly_scan := 0.0
+var _scene_root: Node3D
+var _visual: Node3D
+var _anim: AnimationPlayer
 
 
 static func set_chapter(which: String) -> void:
@@ -114,21 +118,18 @@ func _ready() -> void:
 	shape.position.y = 0.11
 	add_child(shape)
 
+	# The look lives in scenes/creatures/toad.tscn. Only the body shade varies per toad.
+	var look := TOAD_SCENE.instantiate()
+	add_child(look)
+	_scene_root = look
+	_visual = look.get_node("Visual") as Node3D
+	_body = _visual.get_node("Body") as MeshInstance3D
 	var colour := Color(0.45, 0.66, 0.36).lightened(SeedRNG.randf_range(-0.12, 0.12))
-	_body = Grey.mesh_sphere(self, Vector3(0, 0.11, 0), 0.13, colour)
-	_body.scale = Vector3(1.15, 0.75, 1.25)
-	# Eyes sit on +Z: the hop turns +Z along the jump, so the eyes lead, as the girl,
-	# the cat and the goblin do.
-	Grey.mesh_sphere(self, Vector3(-0.05, 0.2, 0.1), 0.03, Color(0.9, 0.9, 0.75))
-	Grey.mesh_sphere(self, Vector3(0.05, 0.2, 0.1), 0.03, Color(0.9, 0.9, 0.75))
-	# The tongue. It sits at the front of the head, and the mesh runs out from the hinge
-	# so the tip reaches whatever the tongue is pointed at.
-	_tongue = Node3D.new()
-	_tongue.position = Vector3(0.0, 0.13, 0.12)
+	_body.material_override = Grey.mat(colour)
+	# The tongue hinge sits at the front of the head; the clip flicks its mesh out and back.
+	_tongue = _visual.get_node("Tongue") as Node3D
 	_tongue.visible = false
-	add_child(_tongue)
-	Grey.mesh_box(_tongue, Vector3(0.0, 0.0, 0.5), Vector3(0.03, 0.018, 1.0), Color(0.84, 0.42, 0.48))
-	Grey.mesh_sphere(_tongue, Vector3(0.0, 0.0, 1.0), 0.022, Color(0.9, 0.5, 0.55))
+	_anim = look.get_node("AnimationPlayer") as AnimationPlayer
 	_cat = get_tree().get_first_node_in_group("cat") as Node3D
 	_hop_timer = SeedRNG.randf_range(0.2, HOP_INTERVAL)
 	_snap_wait = SeedRNG.randf_range(0.0, SNAP_GAP_MAX)
@@ -211,10 +212,8 @@ func _snap(delta: float) -> void:
 	_snap_wait = maxf(_snap_wait - delta, 0.0)
 	if _snap_time > 0.0:
 		_snap_time = maxf(_snap_time - delta, 0.0)
-		# Out and back on one sine: the tip is farthest out at the middle of the flick.
-		var out := sin(clampf(1.0 - _snap_time / SNAP_TIME, 0.0, 1.0) * PI)
-		_tongue.visible = out > 0.03
-		_tongue.scale = Vector3(1.0, 1.0, maxf(_snap_len * out, 0.001))
+		if _snap_time <= 0.0 and _tongue != null:
+			_tongue.visible = false
 		return
 	_fly_scan -= delta
 	if _fly_scan > 0.0 or _snap_wait > 0.0 or not is_on_floor():
@@ -232,6 +231,10 @@ func _snap(delta: float) -> void:
 	_snap_len = minf(to_fly.length(), SNAP_REACH)
 	# Aim the hinge at the swarm: a swarm hangs about a metre up, so the tongue lifts.
 	_tongue.rotation.x = -atan2(to_fly.y - 0.13, maxf(flat, 0.05))
+	_tongue.scale = Vector3(1.0, 1.0, _snap_len)
+	_tongue.visible = true
+	if _anim != null:
+		_anim.play("snap")
 	_snap_time = SNAP_TIME
 	_snap_wait = SeedRNG.randf_range(SNAP_GAP_MIN, SNAP_GAP_MAX)
 	_hop_timer = maxf(_hop_timer, SNAP_TIME + 0.2)
@@ -243,6 +246,8 @@ func _stop_snap() -> void:
 	_snap_time = 0.0
 	if _tongue != null:
 		_tongue.visible = false
+	if _anim != null:
+		_anim.stop()
 
 
 func _nearest_swarm() -> Node3D:

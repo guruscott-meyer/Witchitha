@@ -1,0 +1,94 @@
+[gd_scene format=3]
+
+[sub_resource type="StandardMaterial3D" id="StandardMaterial3D_kqnh5"]
+albedo_color = Color(0.58, 0.6, 0.6, 1)
+roughness = 0.95
+
+[sub_resource type="CylinderMesh" id="CylinderMesh_ka4ce"]
+top_radius = 0.48
+bottom_radius = 0.48
+height = 0.5
+radial_segments = 12
+
+[sub_resource type="StandardMaterial3D" id="StandardMaterial3D_0lbcl"]
+albedo_color = Color(0.42, 0.44, 0.46, 1)
+roughness = 0.95
+
+[sub_resource type="CylinderMesh" id="CylinderMesh_a27ue"]
+top_radius = 0.53
+bottom_radius = 0.53
+height = 0.09
+radial_segments = 12
+
+[sub_resource type="CylinderMesh" id="CylinderMesh_6t362"]
+top_radius = 0.53
+bottom_radius = 0.53
+height = 0.09
+radial_segments = 12
+
+[sub_resource type="StandardMaterial3D" id="StandardMaterial3D_xnkcf"]
+albedo_color = Color(0.7, 0.72, 0.7, 1)
+roughness = 0.95
+
+[sub_resource type="CylinderMesh" id="CylinderMesh_wtnxw"]
+top_radius = 0.42
+bottom_radius = 0.42
+height = 0.05
+radial_segments = 12
+
+[sub_resource type="Animation" id="Animation_atapx"]
+length = 0.01
+tracks/0/type = "rotation_3d"
+tracks/0/imported = false
+tracks/0/enabled = true
+tracks/0/path = NodePath("Visual/Pivot/Spin")
+tracks/0/interp = 1
+tracks/0/loop_wrap = true
+tracks/0/keys = PackedFloat32Array(0, 1, 0, 0, 0, 1)
+
+[sub_resource type="Animation" id="Animation_pmlex"]
+loop_mode = 1
+tracks/0/type = "rotation_3d"
+tracks/0/imported = false
+tracks/0/enabled = true
+tracks/0/path = NodePath("Visual/Pivot/Spin")
+tracks/0/interp = 1
+tracks/0/loop_wrap = true
+tracks/0/keys = PackedFloat32Array(0, 1, 0, 0, 0, 1, 0.25, 1, 0.70710677, 0, 0, 0.70710677, 0.5, 1, 1, 0, 0, -4.371139e-08, 0.75, 1, 0.70710677, 0, 0, -0.70710677, 1, 1, -8.742278e-08, 0, 0, -1)
+
+[sub_resource type="AnimationLibrary" id="AnimationLibrary_057ur"]
+_data = {
+&"RESET": SubResource("Animation_atapx"),
+&"roll": SubResource("Animation_pmlex")
+}
+
+[node name="MortarRoll" type="Node3D" unique_id=1664998131]
+
+[node name="Visual" type="Node3D" parent="." unique_id=251278014]
+
+[node name="Pivot" type="Node3D" parent="Visual" unique_id=1305344193]
+
+[node name="Spin" type="Node3D" parent="Visual/Pivot" unique_id=2048913233]
+
+[node name="Body" type="MeshInstance3D" parent="Visual/Pivot/Spin" unique_id=395360786]
+transform = Transform3D(-4.371139e-08, -1, 0, 1, -4.371139e-08, 0, 0, 0, 1, 0, 0, 0)
+material_override = SubResource("StandardMaterial3D_kqnh5")
+mesh = SubResource("CylinderMesh_ka4ce")
+
+[node name="BandA" type="MeshInstance3D" parent="Visual/Pivot/Spin" unique_id=1119553304]
+transform = Transform3D(-4.371139e-08, -1, 0, 1, -4.371139e-08, 0, 0, 0, 1, -0.2, 0, 0)
+material_override = SubResource("StandardMaterial3D_0lbcl")
+mesh = SubResource("CylinderMesh_a27ue")
+
+[node name="BandB" type="MeshInstance3D" parent="Visual/Pivot/Spin" unique_id=1734762878]
+transform = Transform3D(-4.371139e-08, -1, 0, 1, -4.371139e-08, 0, 0, 0, 1, 0.2, 0, 0)
+material_override = SubResource("StandardMaterial3D_0lbcl")
+mesh = SubResource("CylinderMesh_6t362")
+
+[node name="Rim" type="MeshInstance3D" parent="Visual/Pivot/Spin" unique_id=1113083478]
+transform = Transform3D(-4.371139e-08, -1, 0, 1, -4.371139e-08, 0, 0, 0, 1, 0.27, 0, 0)
+material_override = SubResource("StandardMaterial3D_xnkcf")
+mesh = SubResource("CylinderMesh_wtnxw")
+
+[node name="AnimationPlayer" type="AnimationPlayer" parent="." unique_id=1018263140]
+libraries/ = SubResource("AnimationLibrary_057ur")

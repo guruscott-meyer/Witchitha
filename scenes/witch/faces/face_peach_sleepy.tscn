@@ -1,0 +1,64 @@
+[gd_scene format=3]
+
+[ext_resource type="Texture2D" path="res://scenes/witch/eyes/eye_peach_sleepy.png" id="1_ys7r7"]
+[ext_resource type="ArrayMesh" path="res://scenes/witch/eye_dome.tres" id="2_g0fm1"]
+
+[sub_resource type="StandardMaterial3D" id="StandardMaterial3D_5fn20"]
+transparency = 2
+alpha_scissor_threshold = 0.45
+alpha_antialiasing_mode = 0
+cull_mode = 2
+albedo_texture = ExtResource("1_ys7r7")
+roughness = 0.32
+
+[sub_resource type="StandardMaterial3D" id="StandardMaterial3D_d7fry"]
+albedo_color = Color(0.603, 0.35099998, 0.333, 1)
+roughness = 0.95
+
+[sub_resource type="SphereMesh" id="SphereMesh_disuf"]
+radius = 0.0078
+height = 0.0156
+radial_segments = 12
+rings = 6
+
+[sub_resource type="SphereMesh" id="SphereMesh_ofmch"]
+radius = 0.00832
+height = 0.01664
+radial_segments = 12
+rings = 6
+
+[sub_resource type="StandardMaterial3D" id="StandardMaterial3D_rakmu"]
+albedo_color = Color(0.33165, 0.19305, 0.18315001, 1)
+roughness = 0.95
+
+[sub_resource type="BoxMesh" id="BoxMesh_rdjpv"]
+size = Vector3(0.02275, 0.0018, 0.004)
+
+[node name="Face" type="Node3D" unique_id=1596504219]
+
+[node name="Head" type="Node3D" parent="." unique_id=2142238023]
+
+[node name="EyeLeft" type="MeshInstance3D" parent="Head" unique_id=1575214838]
+transform = Transform3D(0.026710767, 0, -0.0029362142, 0, 0.02262, 0, 0.011293131, 0, 0.0069448, -0.04326635, 0.004, 0.09464736)
+material_override = SubResource("StandardMaterial3D_5fn20")
+mesh = ExtResource("2_g0fm1")
+
+[node name="EyeRight" type="MeshInstance3D" parent="Head" unique_id=1114640708]
+transform = Transform3D(0.026710767, 0, 0.0029362142, 0, 0.02262, 0, -0.011293131, 0, 0.0069448, 0.04326635, 0.004, 0.09464736)
+material_override = SubResource("StandardMaterial3D_5fn20")
+mesh = ExtResource("2_g0fm1")
+
+[node name="LipUpper" type="MeshInstance3D" parent="Head" unique_id=752226633]
+transform = Transform3D(1.65, 0, 0, 0, 0.5, 0, 0, 0, 0.5, 0, -0.0465, 0.089)
+material_override = SubResource("StandardMaterial3D_d7fry")
+mesh = SubResource("SphereMesh_disuf")
+
+[node name="LipLower" type="MeshInstance3D" parent="Head" unique_id=508521732]
+transform = Transform3D(1.55, 0, 0, 0, 0.62, 0, 0, 0, 0.55, 0, -0.0565, 0.089)
+material_override = SubResource("StandardMaterial3D_d7fry")
+mesh = SubResource("SphereMesh_ofmch")
+
+[node name="MouthLine" type="MeshInstance3D" parent="Head" unique_id=1238568094]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0, -0.0515, 0.0925)
+material_override = SubResource("StandardMaterial3D_rakmu")
+mesh = SubResource("BoxMesh_rdjpv")

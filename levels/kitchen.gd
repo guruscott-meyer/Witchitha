@@ -29,7 +29,6 @@ var player: Girl
 var soup_sticker: ComponentDrop
 
 var _goblins: Array[Node3D] = []
-var _soup_goblins_spawned := false
 
 
 func build(p_player: Girl) -> void:
@@ -124,14 +123,12 @@ func _on_sink_shelf(z: float) -> Vector3:
 	return Vector3(-4.24, 2.32, z)
 
 
-func _process(_delta: float) -> void:
-	## The kitchen is quiet until the soup sticker leaves the bowl. Then three goblins
-	## come in to take it from her.
-	if _soup_goblins_spawned:
+func spawn_story_goblins() -> void:
+	## Three goblins come in for the soup. None of them are pogo kids. The flag lives in
+	## GameState, so coming back into the kitchen does not spawn them again.
+	if GameState.soup_goblins_spawned:
 		return
-	if not ComponentPocket.has_carrier(SpellSpec.Carrier.ALPHABET_SOUP):
-		return
-	_soup_goblins_spawned = true
+	GameState.soup_goblins_spawned = true
 	_spawn_soup_goblins()
 
 

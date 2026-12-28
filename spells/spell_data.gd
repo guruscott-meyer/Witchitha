@@ -37,7 +37,7 @@ var twin: bool = false
 var toad: bool = false
 var is_bare: bool = false
 
-## A yo-yo: it flies out for return_time, then heads home to the launch point.
+## A yo-yo: it flies out for return_time, then heads home to her hand.
 var returning: bool = false
 var return_time: float = 0.45
 var return_speed: float = 22.0

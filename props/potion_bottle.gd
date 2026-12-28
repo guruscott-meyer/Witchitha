@@ -1,7 +1,7 @@
 class_name PotionBottle extends Pickup
 ## §5.6: a potion bottle is a rare find. Walking over one adds a potion to her book:
 ## a vial with three sticker spaces under it, and one more bottle in the HUD. She
-## starts with one bottle and the book holds four. A bottle usually comes from an
+## starts with one bottle and the book holds five. A bottle usually comes from an
 ## achievement, so this one is placed on the path as a reward to pick up.
 
 static func make(parent: Node, pos: Vector3) -> PotionBottle:

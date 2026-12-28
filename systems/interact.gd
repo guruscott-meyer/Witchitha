@@ -1,5 +1,5 @@
 class_name Interact extends Node3D
-## Something in a room she can activate with Space: a door, her wardrobe, the chalk circle.
+## Something in a room she can activate with Space or Esc: a door, her wardrobe or her mirror.
 ## The main scene finds the nearest one in reach and puts its line on the screen, so a
 ## room only has to place one and connect `used`.
 
@@ -17,7 +17,7 @@ func _ready() -> void:
 func prompt_text() -> String:
 	if not enabled or text.is_empty():
 		return ""
-	return "Space: " + text
+	return "Space or Esc: " + text
 
 
 func interact(_player: Node3D) -> void:

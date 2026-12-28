@@ -1,0 +1,53 @@
+[gd_scene format=3]
+
+[sub_resource type="StandardMaterial3D" id="StandardMaterial3D_p7jg2"]
+albedo_color = Color(0.74, 0.62, 0.4, 1)
+roughness = 0.95
+
+[sub_resource type="SphereMesh" id="SphereMesh_qagcc"]
+radius = 0.108
+height = 0.216
+radial_segments = 12
+rings = 6
+
+[sub_resource type="SphereMesh" id="SphereMesh_62cq4"]
+radius = 0.045
+height = 0.09
+radial_segments = 12
+rings = 6
+
+[sub_resource type="SphereMesh" id="SphereMesh_pp3un"]
+radius = 0.045
+height = 0.09
+radial_segments = 12
+rings = 6
+
+[sub_resource type="SphereMesh" id="SphereMesh_jb2de"]
+radius = 0.085
+height = 0.17
+radial_segments = 12
+rings = 6
+
+[node name="Hair" type="Node3D" unique_id=2055963301]
+
+[node name="Head" type="Node3D" parent="." unique_id=156767868]
+
+[node name="Cap" type="MeshInstance3D" parent="Head" unique_id=1379095196]
+transform = Transform3D(0.99, 0, 0, 0, 1, 0, 0, 0, 0.94, 0, 0, -0.012)
+material_override = SubResource("StandardMaterial3D_p7jg2")
+mesh = SubResource("SphereMesh_qagcc")
+
+[node name="TuftLeft" type="MeshInstance3D" parent="Head" unique_id=1309066909]
+transform = Transform3D(0.6, 0, 0, 0, 1, 0, 0, 0, 1, -0.098, -0.03, 0)
+material_override = SubResource("StandardMaterial3D_p7jg2")
+mesh = SubResource("SphereMesh_62cq4")
+
+[node name="TuftRight" type="MeshInstance3D" parent="Head" unique_id=1794416499]
+transform = Transform3D(0.6, 0, 0, 0, 1, 0, 0, 0, 1, 0.098, -0.03, 0)
+material_override = SubResource("StandardMaterial3D_p7jg2")
+mesh = SubResource("SphereMesh_pp3un")
+
+[node name="Fringe" type="MeshInstance3D" parent="Head" unique_id=810574210]
+transform = Transform3D(1, 0, 0, 0, 0.34, 0, 0, 0, 0.5, 0, 0.062, 0.06)
+material_override = SubResource("StandardMaterial3D_p7jg2")
+mesh = SubResource("SphereMesh_jb2de")

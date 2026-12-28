@@ -17,12 +17,10 @@ class_name Cat extends Node3D
 ## between. Only then does she hop down.
 
 const MOVE_SPEED := 2.8
-## She stands on the floor when the hip is this high and the leg this long: the paw
-## reaches y = 0, so the body is not left hanging in the air.
-const HIP_HEIGHT := 0.14
+## The leg length: the paw sits this far below the hip pivot, so a paw reaches y = 0
+## and the body is not left hanging in the air.
 const LEG_LENGTH := 0.14
-## How far a leg swings at a trot, and how much swing one metre of walking earns.
-const LEG_SWING := 0.65
+## How much stride one metre of walking earns.
 const STRIDE_RATE := 6.0
 const PICK_INTERVAL_MIN := 6.0
 const PICK_INTERVAL_MAX := 10.0
@@ -53,10 +51,10 @@ const SHELF_RUN := LEASH_DISTANCE - KNOCK_RANGE - 0.6
 ## She stays on the floor until she is under the shelf, then climbs. Climbing from
 ## across the room made her rise into the air a long way from the shelf.
 const CLIMB_UNDER := 0.6
-const CLIMB_SPEED := 6.0
-## A climb is a jump, not a lift: she steps in to the shelf as she rises, so she ends
-## up on the board rather than standing in the air in front of it.
-const CLIMB_WALK := 1.5
+## A climb is one hop: it takes this long and ends this far in front of the prop, so
+## she lands on the board and not in the air beside it.
+const CLIMB_TIME := 0.5
+const CLIMB_LAND_SHORT := 0.18
 ## Faster than the player's run, so a dash widens the gap only for a moment.
 const FOLLOW_SPEED := 5.0
 const CATCH_UP_SPEED := 7.5
@@ -82,6 +80,8 @@ const SHELF_REACH := 0.5
 const SHELF_FALL := 4.0
 ## A meow now and then while she potters or follows, so she is heard between hints.
 const MEOW_GAP := 8.0
+## Her look and every clip she plays live in this scene.
+const CAT_SCENE := preload("res://scenes/creatures/cat.tscn")
 
 ## An errand is the only reason she steps outside the leash. Add one with a value in
 ## Errand, a test in `_check_errand()` and a branch in the state dispatch above.
@@ -131,20 +131,21 @@ var following := false
 
 var _pick_timer := 2.0
 var _state_timer := 0.0
-var _leg_phase := 0.0
-var _leg_amp := 0.0
-var _bob := 0.0
 var _legs: Array[Node3D] = []
-## The legs hang under the root, not under the body: a pose may lower the body, but the
-## paws stay on the floor or the shelf.
+## The legs hang under LegsRoot, not under the body: a pose may lower the body, but
+## the paws stay on the floor or the shelf.
 var _legs_root: Node3D
+var _height_node: Node3D
+var _walk_anim: AnimationPlayer
+var _pose_anim: AnimationPlayer
+var _tail_anim: AnimationPlayer
+var _walk_clip := ""
+var _pose_clip := ""
 var _last_pos := Vector3.ZERO
 ## The floor under her paws, found once at the start. She has no body to fall, so
 ## nothing else would ever put her down.
 var _ground_y := 0.0
 var _grounded := false
-var _body: Node3D
-var _tail: Node3D
 var _height := 0.0
 var _scared_by: Node3D = null
 var _wander_dir := Vector3.ZERO
@@ -160,7 +161,7 @@ var _wander_speed := 0.35
 ## The shelf run. `shelf_knocks` counts the pushes of the run she is on now, so a test
 ## and the HUD can read how much she did before she came down.
 var shelf_knocks := 0
-## How many meows she has made in this room, and how many were just before a shelf
+## How many meows she has made this run, and how many were just before a shelf
 ## push, for the smoke test.
 var meow_count := 0
 var shelf_meows := 0
@@ -172,18 +173,17 @@ var _shelf_timer := 0.0
 var _shelf_pause := 0.0
 var _shelf_wanted := 3
 ## True when the run is not a few pushes but a sweep: she stays up until the shelf is
-## empty, which the tutorial asks for.
+## empty, which the hallway once asked for.
 var _shelf_clear := false
+## True while the opening chapter works the shelf one knock at a time: she stays up on
+## the shelf and waits until the script names the next thing to push.
+var _shelf_hold := false
 ## The toad game: which part she is in, and the two timers that run it.
 var _stalk_phase: int = Stalk.CREEP
 var _stalk_timer := 0.0
 var _pounce_timer := 0.0
 var _pose := 0
-var _pose_age := 0.0
 var _pose_timer := 0.0
-var _pose_lift := 0.0
-var _pose_tilt := 0.0
-var _pose_swivel := 0.0
 var _tail_rate := 0.004
 
 ## The errand she is on now, what it is about, and when she may start the next one.
@@ -202,6 +202,13 @@ var _meowed := false
 ## than on the thing itself. Worked out once, when the errand starts.
 var _hint_spot := Vector3.ZERO
 var _hint_up := false
+## The hop up onto a shelf: where it starts and ends, and how far it has got.
+var _climbing := false
+var _climb_t := 0.0
+var _climb_from := Vector3.ZERO
+var _climb_to := Vector3.ZERO
+var _climb_from_height := 0.0
+var _climb_to_height := 0.0
 
 
 func _ready() -> void:
@@ -215,61 +222,27 @@ func _ready() -> void:
 
 
 func _build() -> void:
-	_body = Node3D.new()
-	add_child(_body)
-	# Head and bib sit on +Z: the facing code below turns +Z along the walk direction,
-	# so this is the end that must lead.
-	# a long back with a rounded rump and shoulder, so the body has a front and a rear
-	Grey.mesh_box(_body, Vector3(0, 0.19, 0.02), Vector3(0.17, 0.15, 0.40), Color(0.62, 0.6, 0.58))
-	Grey.mesh_sphere(_body, Vector3(0, 0.19, -0.17), 0.085, Color(0.62, 0.6, 0.58))
-	Grey.mesh_sphere(_body, Vector3(0, 0.19, 0.18), 0.085, Color(0.62, 0.6, 0.58))
-	# the round head: sphere, white muzzle, pink nose and two eyes
-	Grey.mesh_sphere(_body, Vector3(0, 0.31, 0.25), 0.095, Color(0.66, 0.63, 0.6))
-	Grey.mesh_sphere(_body, Vector3(0, 0.285, 0.325), 0.05, Color(0.9, 0.88, 0.84))
-	Grey.mesh_sphere(_body, Vector3(0, 0.30, 0.376), 0.017, Color(0.86, 0.56, 0.6))
-	Grey.mesh_sphere(_body, Vector3(-0.045, 0.335, 0.336), 0.019, Color(0.14, 0.12, 0.12))
-	Grey.mesh_sphere(_body, Vector3(0.045, 0.335, 0.336), 0.019, Color(0.14, 0.12, 0.12))
-	# two cone ears, tipped out a little, with a pink lining in front
-	for side in [-1.0, 1.0]:
-		var lean: float = -float(side) * 0.3
-		Grey.mesh_cylinder(_body, Vector3(side * 0.06, 0.415, 0.235), 0.045, 0.1,
-			Color(0.55, 0.53, 0.5), Vector3(0.12, 0, lean), 0.0)
-		Grey.mesh_cylinder(_body, Vector3(side * 0.058, 0.41, 0.255), 0.026, 0.06,
-			Color(0.86, 0.62, 0.64), Vector3(0.12, 0, lean), 0.0)
-	# a white bib and four legs, so she reads as a cat at 3 m in third person
-	Grey.mesh_box(_body, Vector3(0, 0.20, 0.235), Vector3(0.1, 0.09, 0.06), Color(0.92, 0.9, 0.86))
-	# Each leg hangs from a hip pivot, so it can swing. Order is left rear, left front,
-	# right rear, right front: 0 and 3 are one diagonal pair, 1 and 2 the other.
-	_legs_root = Node3D.new()
-	add_child(_legs_root)
-	for x in [-0.07, 0.07]:
-		for z in [-0.15, 0.16]:
-			var hip := Node3D.new()
-			var hip_pos := Vector3(x, HIP_HEIGHT, z)
-			hip.position = hip_pos
-			_legs_root.add_child(hip)
-			Grey.mesh_box(hip, Vector3(0, -LEG_LENGTH * 0.5, 0), Vector3(0.05, LEG_LENGTH, 0.05),
-				Color(0.55, 0.53, 0.5))
-			Grey.mesh_box(hip, Vector3(0, -LEG_LENGTH + 0.015, 0.012), Vector3(0.06, 0.03, 0.07),
-				Color(0.5, 0.48, 0.46))
-			_legs.append(hip)
-	# The tail leaves the rump and curls up in three links. Only the base node sways,
-	# so the curve holds while the tail moves.
-	_tail = Node3D.new()
-	_tail.position = Vector3(0, 0.27, -0.2)
-	_body.add_child(_tail)
-	var link: Node3D = _tail
-	var bends := [-0.12, -0.5, -0.55]
-	for i in bends.size():
-		var seg := Node3D.new()
-		seg.position = Vector3(0, 0, 0.0 if i == 0 else -0.1)
-		seg.rotation.x = bends[i]
-		link.add_child(seg)
-		var width := 0.042 - 0.006 * float(i)
-		Grey.mesh_box(seg, Vector3(0, 0, -0.055), Vector3(width, width, 0.12), Color(0.58, 0.56, 0.54))
-		link = seg
-	# a white tip, so the curl reads from across the yard
-	Grey.mesh_box(link, Vector3(0, 0, -0.12), Vector3(0.036, 0.036, 0.05), Color(0.9, 0.88, 0.84))
+	## The look and every clip she plays live in scenes/creatures/cat.tscn.
+	var look := CAT_SCENE.instantiate()
+	add_child(look)
+	_walk_anim = look.get_node("WalkPlayer") as AnimationPlayer
+	_pose_anim = look.get_node("PosePlayer") as AnimationPlayer
+	_tail_anim = look.get_node("TailPlayer") as AnimationPlayer
+	var visual := look.get_node("Visual") as Node3D
+	_legs_root = visual.get_node("LegsRoot") as Node3D
+	_legs = [
+		_legs_root.get_node("Leg0") as Node3D,
+		_legs_root.get_node("Leg1") as Node3D,
+		_legs_root.get_node("Leg2") as Node3D,
+		_legs_root.get_node("Leg3") as Node3D,
+	]
+	_height_node = visual.get_node("Height") as Node3D
+	_walk_clip = ""
+	_pose_clip = ""
+	_use_pose("rest", 0.0)
+	_walk_anim.play("stand")
+	_walk_clip = "stand"
+	_tail_anim.play("sway")
 
 
 func _physics_process(delta: float) -> void:
@@ -287,6 +260,8 @@ func _physics_process(delta: float) -> void:
 		if errand == Errand.NONE and state == State.IDLE:
 			_say_meow()
 
+	if state != State.APPROACH:
+		_climbing = false
 	# The leash outranks the agenda: everything else waits until she is back in range.
 	# An errand outranks the leash: she may leave it while the errand lasts.
 	if errand == Errand.NONE and _check_leash():
@@ -313,14 +288,13 @@ func _physics_process(delta: float) -> void:
 	if _landing():
 		_height = maxf(_height - SHELF_FALL * delta, 0.0)
 
-	_tail.rotation.x = sin(Time.get_ticks_msec() * _tail_rate) * 0.35
+	if _tail_anim != null:
+		_tail_anim.speed_scale = _tail_rate * 1000.0 / TAU
 	var moved := Vector2(global_position.x - _last_pos.x, global_position.z - _last_pos.z).length()
 	_last_pos = global_position
 	_walk_cycle(delta, moved)
-	_body.position.y = _height + _pose_lift + _bob
 	_legs_root.position.y = _height
-	_body.rotation.x = lerpf(_body.rotation.x, _pose_tilt, delta * 8.0)
-	_body.rotation.y = lerpf(_body.rotation.y, _pose_swivel, delta * 6.0)
+	_height_node.position.y = _height
 
 
 func _settle_on_floor() -> void:
@@ -346,12 +320,12 @@ func enter_room(point: Vector3) -> void:
 	target = null
 	toad = null
 	following = false
+	_shelf_hold = false
 	_height = 0.0
-	_pose_lift = 0.0
-	_pose_tilt = 0.0
-	_pose_swivel = 0.0
+	_use_pose("rest", 0.1)
 	_hint_spot = Vector3.ZERO
 	_hint_up = false
+	_climbing = false
 	_meow_timer = MEOW_GAP
 	_clear_shelf_run()
 	_last_pos = global_position
@@ -364,8 +338,8 @@ func _say_meow() -> void:
 
 
 func go_to_shelf(prop: Node3D, clear_all: bool = false) -> void:
-	## Walk to this shelf and work it. The tutorial uses this, so the first knock is not
-	## left to her own timer. `clear_all` keeps her up there until nothing is left.
+	## Walk to this shelf and work it. `clear_all` keeps her up there until nothing is
+	## left.
 	if prop == null or not is_instance_valid(prop):
 		return
 	if not prop.has_method("is_high_shelf") or not prop.is_high_shelf():
@@ -374,24 +348,82 @@ func go_to_shelf(prop: Node3D, clear_all: bool = false) -> void:
 	toad = null
 	target = prop
 	_shelf_clear = clear_all
+	_shelf_hold = false
 	shelf_knocks = 0
 	_speed_scale = SeedRNG.randf_range(0.9, 1.15)
 	_reach = KNOCK_RANGE
 	state = State.APPROACH
 
 
+func start_shelf_story(prop: Node3D) -> void:
+	## The opening chapter's shelf beat: climb up to this thing, push it off, then stay
+	## on the shelf until the script names the next thing. No timer, no own choice.
+	if prop == null or not is_instance_valid(prop):
+		return
+	if not prop.has_method("is_high_shelf") or not prop.is_high_shelf():
+		return
+	errand = Errand.NONE
+	toad = null
+	target = prop
+	_shelf_clear = false
+	_shelf_hold = true
+	shelf_knocks = 0
+	_speed_scale = 1.0
+	_reach = KNOCK_RANGE
+	_pose = Pose.NONE
+	_pose_timer = 0.0
+	state = State.APPROACH
+
+
+func knock_item(prop: Node3D) -> void:
+	## While she holds on the shelf, send her to the next named thing.
+	if prop == null or not is_instance_valid(prop):
+		return
+	if not prop.has_method("is_high_shelf") or not prop.is_high_shelf():
+		return
+	if not _shelf_hold:
+		return
+	target = prop
+	_shelf_meowed = false
+	_shelf_pause = 0.45
+	_pose_timer = 0.0
+	_pose = Pose.NONE
+
+
+func finish_shelf_story() -> void:
+	## Done with the shelf beat: let her hop back down.
+	_shelf_hold = false
+	_shelf_timer = 0.0
+
+
 func _walk_cycle(delta: float, moved: float) -> void:
-	## The legs keep step with the ground she covers, so every state that moves her walks:
-	## a trot after the player, a potter about, a stalk, the walk along a shelf. When she
-	## stands, the swing eases out and she is still.
+	## Walk and stand are clips on WalkPlayer. The clip's speed follows the ground she
+	## covers, so the stride keeps step with every state that moves her: a trot after
+	## the player, a potter about, a stalk, the walk along a shelf. When she stands, the
+	## clip blends back to the still pose.
 	var speed := moved / maxf(delta, 0.0001)
 	var want := clampf(speed / MOVE_SPEED, 0.0, 1.0)
-	_leg_amp = lerpf(_leg_amp, want, minf(delta * 10.0, 1.0))
-	_leg_phase = fmod(_leg_phase + moved * STRIDE_RATE, TAU)
-	var swing := sin(_leg_phase) * LEG_SWING * _leg_amp
-	for i in _legs.size():
-		_legs[i].rotation.x = swing if i == 0 or i == 3 else -swing
-	_bob = absf(sin(_leg_phase)) * 0.012 * _leg_amp
+	if _walk_anim == null:
+		return
+	if want > 0.02:
+		if _walk_clip != "walk":
+			_walk_anim.play("walk", 0.12)
+			_walk_clip = "walk"
+		_walk_anim.speed_scale = clampf(speed * STRIDE_RATE / TAU, 0.05, 10.0)
+	elif _walk_clip != "stand":
+		_walk_anim.play("stand", 0.12)
+		_walk_anim.speed_scale = 1.0
+		_walk_clip = "stand"
+
+
+func _use_pose(clip: String, blend: float = 0.15, restart: bool = false) -> void:
+	## Poses are clips on PosePlayer: rest, the shelf shapes, and the toad-game crouches.
+	if _pose_anim == null:
+		return
+	if _pose_clip == clip and not restart:
+		return
+	_pose_anim.play(clip, blend)
+	_pose_clip = clip
 
 
 func lowest_paw() -> float:
@@ -440,8 +472,9 @@ func _idle(delta: float) -> void:
 
 
 func _check_leash() -> bool:
-	## An errand is the one thing a leash cannot stop.
-	if errand != Errand.NONE:
+	## An errand is the one thing a leash cannot stop. The scripted shelf beat holds her
+	## on the shelf too.
+	if errand != Errand.NONE or _shelf_hold:
 		following = false
 		return false
 	## Hysteresis, so she does not flicker between following and her own business at the
@@ -518,7 +551,7 @@ func _check_scare() -> bool:
 func _may_play_with_toads() -> bool:
 	## Play is the lowest thing on her list. A shelf she is working, an errand, or a
 	## dire need all come first, so a toad never pulls her off any of them.
-	if errand != Errand.NONE or _shelf_clear:
+	if errand != Errand.NONE or _shelf_clear or _shelf_hold:
 		return false
 	if state != State.IDLE and state != State.STALK_TOAD and state != State.HIDE:
 		return false
@@ -588,36 +621,51 @@ func _shelf_in_range(prop: Node3D) -> bool:
 
 func _approach(delta: float) -> void:
 	if target == null or not is_instance_valid(target):
+		_climbing = false
 		state = State.IDLE
 		return
 	if _check_scare():
+		_climbing = false
 		return
 	if target.has_method("is_high_shelf") and not target.is_high_shelf():
 		target = null
+		_climbing = false
 		state = State.IDLE
 		return
 
 	var to_target := target.global_position - global_position
 	var flat := Vector3(to_target.x, 0.0, to_target.z)
 	var dir := flat.normalized()
-	# She walks up to the shelf on the floor, then climbs. She does not push from the
-	# floor, and she does not rise into the air a metre short of the shelf.
 	var flat_len := flat.length()
-	var climb := flat_len <= CLIMB_UNDER
-	if not climb:
-		global_position += dir * MOVE_SPEED * _speed_scale * delta
+	if _climbing:
+		# One hop up: rise quickly and step in over the board, then settle on it.
+		_climb_t = minf(_climb_t + delta, CLIMB_TIME)
+		var k := _climb_t / CLIMB_TIME
+		var rise := 1.0 - (1.0 - k) * (1.0 - k)
+		var pos := _climb_from.lerp(_climb_to, k)
+		global_position = Vector3(pos.x, global_position.y, pos.z)
+		_height = lerpf(_climb_from_height, _climb_to_height, rise)
+		rotation.y = lerp_angle(rotation.y, atan2(dir.x, dir.z), delta * 10.0)
+		if _climb_t >= CLIMB_TIME:
+			_climbing = false
+			global_position = Vector3(_climb_to.x, global_position.y, _climb_to.z)
+			_mount_shelf(_climb_to_height)
+		return
+	# She walks up to the shelf on the floor, then hops. She does not push from the
+	# floor, and she does not rise into the air a metre short of the shelf.
+	if flat_len <= CLIMB_UNDER:
+		_climbing = true
+		_climb_t = 0.0
+		_climb_from = Vector3(global_position.x, 0.0, global_position.z)
+		var land_back := minf(flat_len, CLIMB_LAND_SHORT)
+		_climb_to = Vector3(target.global_position.x - dir.x * land_back, 0.0,
+			target.global_position.z - dir.z * land_back)
+		_climb_from_height = _height
+		_climb_to_height = _shelf_top(target)
+		return
+	global_position += dir * MOVE_SPEED * _speed_scale * delta
 	rotation.y = lerp_angle(rotation.y, atan2(dir.x, dir.z), delta * 8.0)
-	var top := _shelf_top(target)
-	if climb:
-		_height = lerpf(_height, top, delta * CLIMB_SPEED)
-		# She steps in over the shelf as she goes up, so the top of the climb is the
-		# board and not a spot in the air in front of it.
-		if flat_len > CLIMB_UNDER * 0.5:
-			global_position += dir * CLIMB_WALK * delta
-	else:
-		_height = maxf(_height - SHELF_FALL * delta, 0.0)
-	if climb and _height >= top - 0.12:
-		_mount_shelf(top)
+	_height = maxf(_height - SHELF_FALL * delta, 0.0)
 
 
 func _shelf_top(node: Node3D) -> float:
@@ -633,13 +681,13 @@ func _mount_shelf(top: float) -> void:
 	_shelf_y = top
 	_height = top
 	shelf_knocks = 0
-	_shelf_wanted = 99 if _shelf_clear else SeedRNG.randi_range(SHELF_KNOCKS_MIN, SHELF_KNOCKS_MAX)
+	_shelf_wanted = 99 if _shelf_clear or _shelf_hold else SeedRNG.randi_range(SHELF_KNOCKS_MIN, SHELF_KNOCKS_MAX)
 	_shelf_timer = SHELF_STAY
 	_shelf_pause = SeedRNG.randf_range(0.45, 1.1)
 	_pose = Pose.NONE
 	_pose_timer = 0.0
-	_pose_age = 0.0
 	_tail_rate = 0.004
+	_use_pose("rest", 0.15)
 	_shelf_meowed = false
 	state = State.ON_SHELF
 	_say_meow()
@@ -685,16 +733,17 @@ func _on_shelf(delta: float) -> void:
 		_pose_timer -= delta
 		_run_pose(delta)
 		return
-	# the pose is over: stand up again, and keep the pose name so the next one differs
-	_pose_lift = lerpf(_pose_lift, 0.0, delta * 6.0)
-	_pose_tilt = lerpf(_pose_tilt, 0.0, delta * 6.0)
-	_pose_swivel = lerpf(_pose_swivel, 0.0, delta * 5.0)
+	# the pose is over: blend back to rest, and keep the pose name so the next differs
+	_use_pose("rest", 0.2)
 	_tail_rate = 0.004
 
-	if _shelf_timer <= 0.0 or shelf_knocks >= _shelf_wanted:
+	if (_shelf_timer <= 0.0 or shelf_knocks >= _shelf_wanted) and not _shelf_hold:
 		_leave_shelf()
 		return
 	if target == null or not is_instance_valid(target) or not target.has_method("is_high_shelf") or not target.is_high_shelf():
+		if _shelf_hold:
+			# Held for the next named thing: stay up here and wait.
+			return
 		target = _next_shelf_prop()
 		if target == null:
 			_leave_shelf()
@@ -743,37 +792,27 @@ func _start_pose() -> void:
 	_pose = _pose + 1
 	if _pose > Pose.STRETCH:
 		_pose = Pose.LOOK
-	_pose_age = 0.0
 	_pose_timer = SeedRNG.randf_range(SHELF_PAUSE_MIN, SHELF_PAUSE_MAX)
 
 
 func _run_pose(delta: float) -> void:
-	_pose_age += delta
-	var t := _pose_age
+	## Each shelf pose is a looping clip on PosePlayer; only the tail pace is set here.
 	match _pose:
 		Pose.LOOK:
 			# head up, a slow look left and right, tail high and still
-			_pose_lift = 0.02
-			_pose_tilt = -0.07
-			_pose_swivel = sin(t * 1.6) * 0.55
+			_use_pose("pose_look", 0.2)
 			_tail_rate = 0.002
 		Pose.GROOM:
 			# head down at her shoulder, a quick lick, tail curled round
-			_pose_lift = -0.02 + absf(sin(t * 9.0)) * 0.015
-			_pose_tilt = 0.28
-			_pose_swivel = 0.45
+			_use_pose("pose_groom", 0.2)
 			_tail_rate = 0.0015
 		Pose.SIT:
 			# a crouch, tail swinging slowly round her feet
-			_pose_lift = -0.09
-			_pose_tilt = 0.0
-			_pose_swivel = sin(t * 0.8) * 0.2
+			_use_pose("pose_sit", 0.2)
 			_tail_rate = 0.0018
 		Pose.STRETCH:
 			# a long stretch, then the tail lifts straight out behind
-			_pose_lift = 0.04
-			_pose_tilt = -0.16
-			_pose_swivel = 0.0
+			_use_pose("pose_stretch", 0.2)
 			_tail_rate = 0.006
 		_:
 			pass
@@ -786,15 +825,13 @@ func _leave_shelf() -> void:
 
 func _clear_shelf_run() -> void:
 	_shelf_clear = false
+	_shelf_hold = false
 	target = null
 	_shelf_meowed = false
 	_shelf_pause = 0.0
 	_pose = Pose.NONE
-	_pose_age = 0.0
 	_pose_timer = 0.0
-	_pose_lift = 0.0
-	_pose_tilt = 0.0
-	_pose_swivel = 0.0
+	_use_pose("rest", 0.2)
 	_tail_rate = 0.004
 
 
@@ -866,8 +903,7 @@ func _stalk_toad(delta: float) -> void:
 
 func _creep(delta: float, flat: Vector3, gap: float) -> void:
 	## Low to the floor and slow, so the toad has a chance to bolt. That is the game.
-	_pose_lift = lerpf(_pose_lift, -0.05, delta * 4.0)
-	_pose_tilt = lerpf(_pose_tilt, -0.04, delta * 4.0)
+	_use_pose("creep", 0.25)
 	_tail_rate = 0.008
 	if gap > 0.001:
 		global_position += (flat / gap) * CREEP_SPEED * delta
@@ -878,8 +914,7 @@ func _creep(delta: float, flat: Vector3, gap: float) -> void:
 
 func _hold(delta: float) -> void:
 	## The freeze before the leap: as still as she can be, with only the tail moving.
-	_pose_lift = lerpf(_pose_lift, -0.08, delta * 6.0)
-	_pose_tilt = lerpf(_pose_tilt, -0.1, delta * 6.0)
+	_use_pose("hold", 0.15)
 	_tail_rate = 0.014
 	_stalk_timer -= delta
 	if _stalk_timer <= 0.0:
@@ -889,8 +924,7 @@ func _hold(delta: float) -> void:
 func _start_pounce() -> void:
 	_stalk_phase = Stalk.POUNCE
 	_pounce_timer = POUNCE_TIME
-	_pose_lift = 0.05
-	_pose_tilt = -0.18
+	_use_pose("pounce", 0.04, true)
 	_tail_rate = 0.004
 
 
@@ -899,13 +933,10 @@ func _pounce(delta: float, flat: Vector3, gap: float) -> void:
 	_pounce_timer -= delta
 	if gap > 0.001:
 		global_position += (flat / gap) * POUNCE_SPEED * delta
-	# a shallow arc over the leap
-	_pose_lift = 0.05 + sin(clampf(1.0 - _pounce_timer / POUNCE_TIME, 0.0, 1.0) * PI) * 0.12
+	# the "pounce" clip gives the shallow arc over the leap
 	if _pounce_timer <= 0.0 or gap <= BAT_RANGE:
 		_stalk_phase = Stalk.BAT
 		_stalk_timer = SeedRNG.randf_range(BAT_TIME_MIN, BAT_TIME_MAX)
-		_pose_lift = 0.0
-		_pose_tilt = 0.0
 		# the toad throws itself clear, which is the start of the next round
 		if toad != null and is_instance_valid(toad) and toad.has_method("bolt"):
 			toad.call("bolt", global_position)
@@ -914,8 +945,7 @@ func _pounce(delta: float, flat: Vector3, gap: float) -> void:
 func _bat(delta: float, gap: float) -> void:
 	## She sits by it and pats it, and the toad jumps away. When it is clear again she
 	## creeps back in for the next pounce.
-	_pose_lift = -0.02 - absf(sin(Time.get_ticks_msec() * 0.012)) * 0.03
-	_pose_tilt = 0.12
+	_use_pose("bat", 0.12)
 	_tail_rate = 0.008
 	_stalk_timer -= delta
 	if gap > POUNCE_NEAR * 1.4:
@@ -943,19 +973,18 @@ func _drop_toad_play() -> void:
 	_stalk_phase = Stalk.CREEP
 	_stalk_timer = 0.0
 	_pounce_timer = 0.0
-	_pose_lift = 0.0
-	_pose_tilt = 0.0
+	_use_pose("rest", 0.15)
 	_tail_rate = 0.004
 	if state == State.STALK_TOAD:
 		state = State.IDLE
 
 
-func _hide(delta: float) -> void:
-	_pose_lift = lerpf(_pose_lift, -0.04, delta * 6.0)
+func _hide(_delta: float) -> void:
+	_use_pose("crouch", 0.2)
 	if _state_timer <= 0.0:
 		# She comes out even if the goblins are still there, and stays out for a
 		# moment. Without this she crouches and stands up in a loop.
-		_pose_lift = 0.0
+		_use_pose("rest", 0.15)
 		_forget_goblins_near()
 		_scared_by = null
 		state = State.IDLE
@@ -969,7 +998,7 @@ func _hide(delta: float) -> void:
 func _check_errand() -> void:
 	## The one place that decides whether she steps outside her own business. A new
 	## errand goes here as one more test, plus a case in the state dispatch.
-	if errand != Errand.NONE or _errand_cool > 0.0:
+	if errand != Errand.NONE or _errand_cool > 0.0 or _shelf_hold:
 		return
 	# Toad play is only a game, so a real need stops it. Every other state is busy
 	# with something that already outranks an errand.
@@ -1138,10 +1167,8 @@ func _finish_errand() -> void:
 	_errand_timer = 0.0
 	_errand_cool = ERRAND_COOLDOWN
 	_pose = Pose.NONE
-	_pose_lift = 0.0
-	_pose_tilt = 0.0
-	_pose_swivel = 0.0
 	_pose_timer = 0.0
+	_use_pose("rest", 0.15)
 	_hint_spot = Vector3.ZERO
 	_hint_up = false
 	state = State.IDLE
@@ -1221,8 +1248,7 @@ func _hint(delta: float) -> void:
 	# beside it: down on her haunches, facing the thing
 	var look := Vector3(errand_target.global_position.x - global_position.x, 0.0,
 		errand_target.global_position.z - global_position.z)
-	_pose_lift = lerpf(_pose_lift, -0.07, delta * 6.0)
-	_pose_tilt = lerpf(_pose_tilt, 0.05, delta * 6.0)
+	_use_pose("hint", 0.2)
 	if look.length_squared() > 0.01:
 		rotation.y = lerp_angle(rotation.y, atan2(look.x, look.z), delta * 4.0)
 	if not _meowed:
@@ -1237,8 +1263,7 @@ func _hint(delta: float) -> void:
 	if shelf != null:
 		target = shelf
 		_reach = KNOCK_RANGE
-		_pose_lift = 0.0
-		_pose_tilt = 0.0
+		_use_pose("rest", 0.15)
 		state = State.APPROACH
 		return
 	_finish_errand()

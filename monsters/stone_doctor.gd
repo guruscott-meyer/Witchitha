@@ -6,7 +6,7 @@ class_name StoneDoctor extends BaseMonster
 ##
 ## His stone armour is hard: Green softens it with one hit, and then every hit breaks
 ## it faster (Green best of all). Sick air hangs in the ward, and Green hits make him
-## sick; a sick boss takes 50% more damage from every hit.
+## sick; a sick boss moves slower and attacks less often.
 ##
 ## He fights with two attacks:
 ## - he rolls the stone mortar across the floor: it bounces off walls and hurts her if
@@ -23,6 +23,8 @@ class_name StoneDoctor extends BaseMonster
 ## hardens and he heals to full hearts. When he falls, the fight is won.
 
 signal defeated
+
+const SCENE := preload("res://scenes/creatures/stone_doctor.tscn")
 
 const BOSS_HP := 1000.0
 const BOSS_SPEED := 2.0
@@ -69,14 +71,6 @@ const PROJECTILE_GRAVITY := 22.0
 const ATTACK_GAP := 0.6
 
 const STONE := Color(0.58, 0.6, 0.6)
-const STONE_LIGHT := Color(0.7, 0.72, 0.7)
-const STONE_DARK := Color(0.42, 0.44, 0.46)
-const COAT := Color(0.88, 0.9, 0.86)
-const MOSS := Color(0.42, 0.62, 0.38)
-const GLASS := Color(0.64, 0.86, 0.9)
-const EYE := Color(0.65, 0.95, 0.5)
-const METAL := Color(0.7, 0.72, 0.76)
-const DARK := Color(0.18, 0.2, 0.2)
 
 var display_name := "Stone Doctor"
 ## The HUD boss bar takes this colour.
@@ -90,13 +84,11 @@ var clean_pads: Array[Vector3] = []
 ## The garden statues in front of his hiding place.
 var guard_statues: Array[Destructible] = []
 
-var _visual: Node3D
 var _armour_meshes: Array[MeshInstance3D] = []
 var _attack_wait := 1.0
 var _roll_wait := 2.0
 var _bottle_wait := 1.4
 var _wobble := 0.0
-var _bob_phase := 0.0
 var _heal_pad := -1
 var _heal_fx := 0.0
 var _hidden_phase := false
@@ -135,15 +127,13 @@ func _build() -> void:
 	shape.shape = capsule
 	shape.position.y = capsule.height * 0.5
 	add_child(shape)
-	_build_body()
-
-
-func _armour_piece(mi: MeshInstance3D, colour: Color) -> MeshInstance3D:
-	## Stone armour plates darken when Green softens them, the same tell as stone props.
-	register_mesh(mi, colour)
-	mi.set_meta("armour", true)
-	_armour_meshes.append(mi)
-	return mi
+	_use_visual(SCENE)
+	_armour_meshes.clear()
+	for node in _scene_root.find_children("*", "MeshInstance3D", true, false):
+		if bool(node.get_meta("armour", false)):
+			_armour_meshes.append(node as MeshInstance3D)
+	_anim.play("bob")
+	_anim.speed_scale = 1.0
 
 
 func _base_colour_for(mi: MeshInstance3D) -> Color:
@@ -153,109 +143,12 @@ func _base_colour_for(mi: MeshInstance3D) -> Color:
 	return base
 
 
-func _build_body() -> void:
-	_visual = Node3D.new()
-	_visual.name = "Visual"
-	add_child(_visual)
-	_visual.scale = Vector3.ONE * BODY_SCALE
-
-	# Heavy stone feet and thick legs with knee plates.
-	for side in [-1.0, 1.0]:
-		var sx: float = side
-		register_mesh(Grey.mesh_box(_visual, Vector3(sx * 0.27, 0.11, 0.07),
-			Vector3(0.42, 0.22, 0.54), STONE_DARK), STONE_DARK)
-		register_mesh(Grey.mesh_box(_visual, Vector3(sx * 0.27, 0.42, 0.0),
-			Vector3(0.27, 0.44, 0.3), STONE), STONE)
-		_armour_piece(Grey.mesh_box(_visual, Vector3(sx * 0.27, 0.5, 0.17),
-			Vector3(0.29, 0.2, 0.06), STONE_LIGHT), STONE_LIGHT)
-
-	# Pelvis block, belt and a stone doctor's coat of pale slabs over the hips.
-	register_mesh(Grey.mesh_box(_visual, Vector3(0.0, 0.73, 0.0),
-		Vector3(0.68, 0.24, 0.4), STONE_DARK), STONE_DARK)
-	_armour_piece(Grey.mesh_box(_visual, Vector3(0.0, 0.85, 0.0),
-		Vector3(0.84, 0.12, 0.52), STONE_LIGHT), STONE_LIGHT)
-	_armour_piece(Grey.mesh_box(_visual, Vector3(0.0, 0.67, 0.22),
-		Vector3(0.54, 0.62, 0.06), COAT), COAT)
-	for side in [-1.0, 1.0]:
-		var sx: float = side
-		_armour_piece(Grey.mesh_box(_visual, Vector3(sx * 0.3, 0.68, 0.08),
-			Vector3(0.07, 0.52, 0.32), COAT), COAT)
-
-	# Massive torso, chest plate and belly plate, with rivets and moss.
-	register_mesh(Grey.mesh_box(_visual, Vector3(0.0, 1.26, 0.0),
-		Vector3(0.86, 0.78, 0.58), STONE), STONE)
-	_armour_piece(Grey.mesh_box(_visual, Vector3(0.0, 1.4, 0.31),
-		Vector3(0.78, 0.46, 0.09), STONE_LIGHT), STONE_LIGHT)
-	_armour_piece(Grey.mesh_box(_visual, Vector3(0.0, 1.04, 0.31),
-		Vector3(0.66, 0.16, 0.07), STONE_DARK), STONE_DARK)
-	for rx in [-0.28, 0.28]:
-		for ry in [1.24, 1.56]:
-			Grey.mesh_sphere(_visual, Vector3(rx, ry, 0.37), 0.03, STONE_DARK)
-	Grey.mesh_sphere(_visual, Vector3(-0.42, 1.6, -0.18), 0.11, MOSS)
-	Grey.mesh_sphere(_visual, Vector3(-0.22, 0.36, -0.14), 0.08, MOSS)
-
-	# Big round pauldrons: the largest plates on his stone armour.
-	for side in [-1.0, 1.0]:
-		var sx: float = side
-		_armour_piece(Grey.mesh_sphere(_visual, Vector3(sx * 0.62, 1.57, 0.0),
-			0.26, STONE_LIGHT), STONE_LIGHT)
-		_armour_piece(Grey.mesh_box(_visual, Vector3(sx * 0.62, 1.44, 0.0),
-			Vector3(0.3, 0.26, 0.34), STONE), STONE)
-
-	# Right arm ends in a heavy stone fist.
-	register_mesh(Grey.mesh_box(_visual, Vector3(0.68, 1.25, 0.02),
-		Vector3(0.26, 0.44, 0.28), STONE), STONE)
-	_armour_piece(Grey.mesh_box(_visual, Vector3(0.68, 0.98, 0.04),
-		Vector3(0.28, 0.2, 0.3), STONE_LIGHT), STONE_LIGHT)
-	register_mesh(Grey.mesh_sphere(_visual, Vector3(0.68, 0.78, 0.08),
-		0.19, STONE_DARK), STONE_DARK)
-
-	# Left arm holds a stone mortar bowl with a pestle in it.
-	register_mesh(Grey.mesh_box(_visual, Vector3(-0.68, 1.25, 0.02),
-		Vector3(0.26, 0.44, 0.28), STONE), STONE)
-	_armour_piece(Grey.mesh_box(_visual, Vector3(-0.68, 0.99, 0.05),
-		Vector3(0.28, 0.2, 0.3), STONE_LIGHT), STONE_LIGHT)
-	register_mesh(Grey.mesh_sphere(_visual, Vector3(-0.7, 0.83, 0.2),
-		0.15, STONE_DARK), STONE_DARK)
-	register_mesh(Grey.mesh_cylinder(_visual, Vector3(-0.72, 0.98, 0.26),
-		0.27, 0.3, STONE_LIGHT, Vector3.ZERO, 0.31), STONE_LIGHT)
-	register_mesh(Grey.mesh_cylinder(_visual, Vector3(-0.72, 1.13, 0.26),
-		0.22, 0.04, STONE_DARK), STONE_DARK)
-	register_mesh(Grey.mesh_cylinder(_visual, Vector3(-0.62, 1.17, 0.42),
-		0.04, 0.36, STONE, Vector3(0.5, 0.0, -0.3)), STONE)
-
-	# Blocky head, heavy brow, dark mouth and two glowing green eyes.
-	register_mesh(Grey.mesh_box(_visual, Vector3(0.0, 1.88, 0.02),
-		Vector3(0.44, 0.38, 0.4), STONE), STONE)
-	_armour_piece(Grey.mesh_box(_visual, Vector3(0.0, 2.0, 0.2),
-		Vector3(0.46, 0.1, 0.07), STONE_LIGHT), STONE_LIGHT)
-	register_mesh(Grey.mesh_box(_visual, Vector3(0.0, 1.76, 0.2),
-		Vector3(0.28, 0.07, 0.06), STONE_DARK), STONE_DARK)
-	for side in [-1.0, 1.0]:
-		var sx: float = side
-		var eye := Grey.mesh_sphere(_visual, Vector3(sx * 0.1, 1.9, 0.2), 0.045, EYE)
-		eye.material_override = Grey.mat(EYE, true, 1.4)
-
-	# The doctor's head mirror on his brow: a metal ring around a bright mirror.
-	register_mesh(Grey.mesh_cylinder(_visual, Vector3(0.0, 2.17, 0.14),
-		0.13, 0.05, METAL, Vector3(PI * 0.5, 0.0, 0.0)), METAL)
-	var mirror := Grey.mesh_cylinder(_visual, Vector3(0.0, 2.17, 0.17),
-		0.1, 0.02, GLASS, Vector3(PI * 0.5, 0.0, 0.0))
-	mirror.material_override = Grey.mat(Color(0.86, 0.96, 1.0), true, 0.8)
-	Grey.mesh_box(_visual, Vector3(0.0, 2.03, 0.21),
-		Vector3(0.08, 0.04, 0.03), DARK)
-
-
 func _update_statuses(delta: float) -> void:
 	super._update_statuses(delta)
 	if dead:
 		return
 	if _henchmen != null:
 		_henchmen.update(delta, self)
-	# A heavy stone body sways a little, even while frozen or stunned.
-	if _visual != null:
-		_bob_phase += delta * 2.2
-		_visual.position.y = absf(sin(_bob_phase)) * 0.03
 
 
 func set_arena(p_pads: Array[Vector3], p_statues: Array[Destructible]) -> void:

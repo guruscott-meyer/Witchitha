@@ -9,6 +9,8 @@ const LIFETIME := 4.5
 const FADE := 0.6
 const BUBBLE_SIZE := Vector2(236.0, 62.0)
 
+## What the bubble says. A new potion bottle uses its own line.
+var message := MESSAGE
 var ring := Rect2()
 var _bubble := Rect2()
 var _tail := PackedVector2Array()
@@ -26,12 +28,15 @@ func aim(centre: Vector2, sticker_size: Vector2) -> void:
 	## Ring the sticker, then put the bubble above it when there is room, or below
 	## it when the sticker sits near the top of the page.
 	ring = Rect2(centre - sticker_size * 0.5, sticker_size).grow(10.0)
-	var bubble_x := clampf(ring.get_center().x - BUBBLE_SIZE.x * 0.5, 16.0,
-		maxf(16.0, size.x - BUBBLE_SIZE.x - 16.0))
-	_above = ring.position.y > BUBBLE_SIZE.y + 26.0
-	var bubble_y := ring.position.y - BUBBLE_SIZE.y - 16.0 if _above else ring.end.y + 16.0
-	bubble_y = clampf(bubble_y, 8.0, maxf(8.0, size.y - BUBBLE_SIZE.y - 8.0))
-	_bubble = Rect2(Vector2(bubble_x, bubble_y), BUBBLE_SIZE)
+	var bubble_size := BUBBLE_SIZE
+	if message.length() > 14:
+		bubble_size.x = 340.0
+	var bubble_x := clampf(ring.get_center().x - bubble_size.x * 0.5, 16.0,
+		maxf(16.0, size.x - bubble_size.x - 16.0))
+	_above = ring.position.y > bubble_size.y + 26.0
+	var bubble_y := ring.position.y - bubble_size.y - 16.0 if _above else ring.end.y + 16.0
+	bubble_y = clampf(bubble_y, 8.0, maxf(8.0, size.y - bubble_size.y - 8.0))
+	_bubble = Rect2(Vector2(bubble_x, bubble_y), bubble_size)
 	var tip := ring.get_center()
 	var base_x := clampf(tip.x, _bubble.position.x + 30.0, _bubble.end.x - 30.0)
 	var base_y := _bubble.end.y if _above else _bubble.position.y
@@ -66,7 +71,7 @@ func _draw() -> void:
 	BookStyle.wobble_rect(self, _bubble, BookStyle.RULE, 2.5, 22, 14.0, 1.4)
 	BookStyle.wobble_line(self, _tail[0], _tail[1], BookStyle.RULE, 2.5, 23, 1.0)
 	BookStyle.wobble_line(self, _tail[1], _tail[2], BookStyle.RULE, 2.5, 24, 1.0)
-	draw_string(BookStyle.font(), _bubble.position + Vector2(0.0, 44.0), MESSAGE,
+	draw_string(BookStyle.font(), _bubble.position + Vector2(0.0, 44.0), message,
 		HORIZONTAL_ALIGNMENT_CENTER, _bubble.size.x, 30, Color(0.72, 0.24, 0.36))
 	_star(_bubble.position + Vector2(_bubble.size.x - 26.0, 22.0), 8.0, Color(0.9, 0.62, 0.22))
 

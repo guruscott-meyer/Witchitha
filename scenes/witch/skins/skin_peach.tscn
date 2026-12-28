@@ -1,0 +1,316 @@
+[gd_scene format=3]
+
+[sub_resource type="StandardMaterial3D" id="StandardMaterial3D_geidw"]
+albedo_color = Color(0.95, 0.8, 0.66, 1)
+roughness = 0.95
+
+[sub_resource type="SphereMesh" id="SphereMesh_ta47s"]
+radius = 0.095
+height = 0.19
+radial_segments = 12
+rings = 6
+
+[sub_resource type="CapsuleMesh" id="CapsuleMesh_o2b40"]
+radius = 0.048
+height = 0.2
+radial_segments = 12
+rings = 4
+
+[sub_resource type="CapsuleMesh" id="CapsuleMesh_5gypk"]
+radius = 0.04
+height = 0.17
+radial_segments = 12
+rings = 4
+
+[sub_resource type="CapsuleMesh" id="CapsuleMesh_hw77n"]
+radius = 0.048
+height = 0.2
+radial_segments = 12
+rings = 4
+
+[sub_resource type="CapsuleMesh" id="CapsuleMesh_3uwra"]
+radius = 0.04
+height = 0.17
+radial_segments = 12
+rings = 4
+
+[sub_resource type="SphereMesh" id="SphereMesh_3fuih"]
+radius = 0.088
+height = 0.176
+radial_segments = 12
+rings = 6
+
+[sub_resource type="CapsuleMesh" id="CapsuleMesh_liqwb"]
+radius = 0.082
+height = 0.17
+radial_segments = 12
+rings = 4
+
+[sub_resource type="CylinderMesh" id="CylinderMesh_ckb3t"]
+top_radius = 0.032
+bottom_radius = 0.032
+height = 0.07
+radial_segments = 12
+
+[sub_resource type="SphereMesh" id="SphereMesh_ey5e4"]
+radius = 0.11
+height = 0.22
+radial_segments = 12
+rings = 6
+
+[sub_resource type="SphereMesh" id="SphereMesh_rmkpc"]
+radius = 0.026
+height = 0.052
+radial_segments = 12
+rings = 6
+
+[sub_resource type="StandardMaterial3D" id="StandardMaterial3D_8javw"]
+albedo_color = Color(0.79800004, 0.67200005, 0.5544, 1)
+roughness = 0.95
+
+[sub_resource type="SphereMesh" id="SphereMesh_dufr5"]
+radius = 0.014
+height = 0.028
+radial_segments = 12
+rings = 6
+
+[sub_resource type="SphereMesh" id="SphereMesh_tojss"]
+radius = 0.026
+height = 0.052
+radial_segments = 12
+rings = 6
+
+[sub_resource type="SphereMesh" id="SphereMesh_4glo4"]
+radius = 0.014
+height = 0.028
+radial_segments = 12
+rings = 6
+
+[sub_resource type="CylinderMesh" id="CylinderMesh_dr8rr"]
+top_radius = 0.005
+bottom_radius = 0.008
+height = 0.044
+radial_segments = 12
+
+[sub_resource type="SphereMesh" id="SphereMesh_oxwg3"]
+radius = 0.0115
+height = 0.023
+radial_segments = 12
+rings = 6
+
+[sub_resource type="SphereMesh" id="SphereMesh_en70h"]
+radius = 0.008
+height = 0.016
+radial_segments = 12
+rings = 6
+
+[sub_resource type="StandardMaterial3D" id="StandardMaterial3D_hdbjg"]
+albedo_color = Color(0.5225, 0.44000003, 0.36300004, 1)
+roughness = 0.95
+
+[sub_resource type="SphereMesh" id="SphereMesh_al2q6"]
+radius = 0.0022
+height = 0.0044
+radial_segments = 12
+rings = 6
+
+[sub_resource type="SphereMesh" id="SphereMesh_lspa7"]
+radius = 0.008
+height = 0.016
+radial_segments = 12
+rings = 6
+
+[sub_resource type="SphereMesh" id="SphereMesh_hj4my"]
+radius = 0.0022
+height = 0.0044
+radial_segments = 12
+rings = 6
+
+[sub_resource type="CapsuleMesh" id="CapsuleMesh_na8r5"]
+radius = 0.032
+height = 0.15
+radial_segments = 12
+rings = 4
+
+[sub_resource type="CapsuleMesh" id="CapsuleMesh_4pw6o"]
+radius = 0.028
+height = 0.14
+radial_segments = 12
+rings = 4
+
+[sub_resource type="SphereMesh" id="SphereMesh_p4x4l"]
+radius = 0.038
+height = 0.076
+radial_segments = 12
+rings = 6
+
+[sub_resource type="CapsuleMesh" id="CapsuleMesh_3hbf0"]
+radius = 0.032
+height = 0.15
+radial_segments = 12
+rings = 4
+
+[sub_resource type="CapsuleMesh" id="CapsuleMesh_fiaan"]
+radius = 0.028
+height = 0.14
+radial_segments = 12
+rings = 4
+
+[sub_resource type="SphereMesh" id="SphereMesh_fua8c"]
+radius = 0.038
+height = 0.076
+radial_segments = 12
+rings = 6
+
+[node name="Skin" type="Node3D" unique_id=331639053]
+
+[node name="Hips" type="Node3D" parent="." unique_id=1688765877]
+
+[node name="Seat" type="MeshInstance3D" parent="Hips" unique_id=1238377522]
+transform = Transform3D(1, 0, 0, 0, 0.8, 0, 0, 0, 0.9, 0, 0, 0)
+material_override = SubResource("StandardMaterial3D_geidw")
+mesh = SubResource("SphereMesh_ta47s")
+
+[node name="LegLeft" type="Node3D" parent="." unique_id=279780932]
+
+[node name="Thigh" type="MeshInstance3D" parent="LegLeft" unique_id=154913042]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0, -0.09, 0)
+material_override = SubResource("StandardMaterial3D_geidw")
+mesh = SubResource("CapsuleMesh_o2b40")
+
+[node name="KneeLeft" type="Node3D" parent="." unique_id=55586174]
+
+[node name="Shin" type="MeshInstance3D" parent="KneeLeft" unique_id=1995695682]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0, -0.085, 0)
+material_override = SubResource("StandardMaterial3D_geidw")
+mesh = SubResource("CapsuleMesh_5gypk")
+
+[node name="LegRight" type="Node3D" parent="." unique_id=886084586]
+
+[node name="Thigh" type="MeshInstance3D" parent="LegRight" unique_id=230965833]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0, -0.09, 0)
+material_override = SubResource("StandardMaterial3D_geidw")
+mesh = SubResource("CapsuleMesh_hw77n")
+
+[node name="KneeRight" type="Node3D" parent="." unique_id=181234540]
+
+[node name="Shin" type="MeshInstance3D" parent="KneeRight" unique_id=2121625540]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0, -0.085, 0)
+material_override = SubResource("StandardMaterial3D_geidw")
+mesh = SubResource("CapsuleMesh_3uwra")
+
+[node name="Torso" type="Node3D" parent="." unique_id=1434531760]
+
+[node name="Waist" type="MeshInstance3D" parent="Torso" unique_id=2132394627]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0, 0.02, 0)
+material_override = SubResource("StandardMaterial3D_geidw")
+mesh = SubResource("SphereMesh_3fuih")
+
+[node name="Chest" type="MeshInstance3D" parent="Torso" unique_id=1010381052]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 0.85, 0, 0.09, 0)
+material_override = SubResource("StandardMaterial3D_geidw")
+mesh = SubResource("CapsuleMesh_liqwb")
+
+[node name="Neck" type="MeshInstance3D" parent="Torso" unique_id=80268151]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0, 0.19, 0)
+material_override = SubResource("StandardMaterial3D_geidw")
+mesh = SubResource("CylinderMesh_ckb3t")
+
+[node name="Head" type="Node3D" parent="." unique_id=1213396008]
+
+[node name="Skull" type="MeshInstance3D" parent="Head" unique_id=967037116]
+transform = Transform3D(0.95, 0, 0, 0, 1.05, 0, 0, 0, 0.95, 0, 0, 0)
+material_override = SubResource("StandardMaterial3D_geidw")
+mesh = SubResource("SphereMesh_ey5e4")
+
+[node name="EarLeft" type="MeshInstance3D" parent="Head" unique_id=1794885918]
+transform = Transform3D(0.45, 0, 0, 0, 1, 0, 0, 0, 0.85, -0.103, 0, -0.012)
+material_override = SubResource("StandardMaterial3D_geidw")
+mesh = SubResource("SphereMesh_rmkpc")
+
+[node name="EarFoldLeft" type="MeshInstance3D" parent="Head" unique_id=378280849]
+transform = Transform3D(0.28, 0, 0, 0, 0.9, 0, 0, 0, 0.72, -0.112, -0.002, -0.004)
+material_override = SubResource("StandardMaterial3D_8javw")
+mesh = SubResource("SphereMesh_dufr5")
+
+[node name="EarRight" type="MeshInstance3D" parent="Head" unique_id=473001739]
+transform = Transform3D(0.45, 0, 0, 0, 1, 0, 0, 0, 0.85, 0.103, 0, -0.012)
+material_override = SubResource("StandardMaterial3D_geidw")
+mesh = SubResource("SphereMesh_tojss")
+
+[node name="EarFoldRight" type="MeshInstance3D" parent="Head" unique_id=1645798518]
+transform = Transform3D(0.28, 0, 0, 0, 0.9, 0, 0, 0, 0.72, 0.112, -0.002, -0.004)
+material_override = SubResource("StandardMaterial3D_8javw")
+mesh = SubResource("SphereMesh_4glo4")
+
+[node name="NoseBridge" type="MeshInstance3D" parent="Head" unique_id=825073661]
+transform = Transform3D(1, 0, 0, 0, 0.990216, 0.13954312, 0, -0.13954312, 0.990216, 0, 0.002, 0.0965)
+material_override = SubResource("StandardMaterial3D_geidw")
+mesh = SubResource("CylinderMesh_dr8rr")
+
+[node name="NoseTip" type="MeshInstance3D" parent="Head" unique_id=1707668090]
+transform = Transform3D(1.05, 0, 0, 0, 0.95, 0, 0, 0, 1, 0, -0.021, 0.099)
+material_override = SubResource("StandardMaterial3D_geidw")
+mesh = SubResource("SphereMesh_oxwg3")
+
+[node name="NoseWingLeft" type="MeshInstance3D" parent="Head" unique_id=109882959]
+transform = Transform3D(1, 0, 0, 0, 0.8, 0, 0, 0, 0.9, -0.011, -0.0285, 0.0935)
+material_override = SubResource("StandardMaterial3D_geidw")
+mesh = SubResource("SphereMesh_en70h")
+
+[node name="NostrilLeft" type="MeshInstance3D" parent="Head" unique_id=2029332650]
+transform = Transform3D(1.1, 0, 0, 0, 0.55, 0, 0, 0, 0.3, -0.007, -0.0335, 0.0995)
+material_override = SubResource("StandardMaterial3D_hdbjg")
+mesh = SubResource("SphereMesh_al2q6")
+
+[node name="NoseWingRight" type="MeshInstance3D" parent="Head" unique_id=822604675]
+transform = Transform3D(1, 0, 0, 0, 0.8, 0, 0, 0, 0.9, 0.011, -0.0285, 0.0935)
+material_override = SubResource("StandardMaterial3D_geidw")
+mesh = SubResource("SphereMesh_lspa7")
+
+[node name="NostrilRight" type="MeshInstance3D" parent="Head" unique_id=2137290392]
+transform = Transform3D(1.1, 0, 0, 0, 0.55, 0, 0, 0, 0.3, 0.007, -0.0335, 0.0995)
+material_override = SubResource("StandardMaterial3D_hdbjg")
+mesh = SubResource("SphereMesh_hj4my")
+
+[node name="ArmLeft" type="Node3D" parent="." unique_id=1704327667]
+
+[node name="UpperArm" type="MeshInstance3D" parent="ArmLeft" unique_id=1806018958]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0, -0.07, 0)
+material_override = SubResource("StandardMaterial3D_geidw")
+mesh = SubResource("CapsuleMesh_na8r5")
+
+[node name="ElbowLeft" type="Node3D" parent="." unique_id=408705158]
+
+[node name="Forearm" type="MeshInstance3D" parent="ElbowLeft" unique_id=1971938362]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0, -0.065, 0)
+material_override = SubResource("StandardMaterial3D_geidw")
+mesh = SubResource("CapsuleMesh_4pw6o")
+
+[node name="HandLeft" type="Node3D" parent="." unique_id=223630528]
+
+[node name="Hand" type="MeshInstance3D" parent="HandLeft" unique_id=392951971]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0, -0.015, 0)
+material_override = SubResource("StandardMaterial3D_geidw")
+mesh = SubResource("SphereMesh_p4x4l")
+
+[node name="ArmRight" type="Node3D" parent="." unique_id=1743999377]
+
+[node name="UpperArm" type="MeshInstance3D" parent="ArmRight" unique_id=1586970505]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0, -0.07, 0)
+material_override = SubResource("StandardMaterial3D_geidw")
+mesh = SubResource("CapsuleMesh_3hbf0")
+
+[node name="ElbowRight" type="Node3D" parent="." unique_id=35256751]
+
+[node name="Forearm" type="MeshInstance3D" parent="ElbowRight" unique_id=66521698]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0, -0.065, 0)
+material_override = SubResource("StandardMaterial3D_geidw")
+mesh = SubResource("CapsuleMesh_fiaan")
+
+[node name="HandRight" type="Node3D" parent="." unique_id=1317740055]
+
+[node name="Hand" type="MeshInstance3D" parent="HandRight" unique_id=1364766223]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0, -0.015, 0)
+material_override = SubResource("StandardMaterial3D_geidw")
+mesh = SubResource("SphereMesh_fua8c")

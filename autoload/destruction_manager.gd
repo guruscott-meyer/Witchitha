@@ -6,11 +6,20 @@ extends Node
 const MAX_DEBRIS := 100
 const DEBRIS_LIFE := 6.0
 const SETTLE_TIME := 2.5
-## Every break and every defeated enemy pays glitter, and a heart sticker or a torn
-## heart piece. No spell sticker comes from a break: the playground places its own
-## three stickers, and the story rooms place theirs.
+## Every break and every defeated enemy pays a small jar of glitter. A defeated enemy
+## always drops a heart sticker or torn heart piece, and it has a 10% chance to throw
+## out a random spell sticker, like a break. A break always pays a small jar, has a 10%
+## chance to throw out a random spell sticker, and a separate 25% chance to drop a heart
+## sticker or torn piece. A beaten boss always pays a full heart sticker, a spell
+## sticker and a full jar of glitter. Most random stickers are carriers and twists,
+## duplicates included; a colour sticker is very rare and only for a colour she has
+## already found.
 ## A whole heart is the rarer find: most of them were torn before she got to them.
-const WHOLE_HEART_CHANCE := 0.25
+const WHOLE_HEART_CHANCE := 0.10
+const STICKER_DROP_CHANCE := 0.10
+const HEART_DROP_CHANCE := 0.25
+## A full jar holds as much glitter as a pickup jar made with the default amount.
+const BOSS_JAR_AMOUNT := 6
 
 var _debris_root: Node3D
 var _vfx_root: Node3D
@@ -174,6 +183,25 @@ func spawn_heart_container(pos: Vector3, contents: int = 0) -> HeartContainer:
 	return HeartContainer.make(_drop_root(), _floor_under(pos), contents)
 
 
+func spawn_sticker_drop(pos: Vector3, thrown: bool = true) -> ComponentDrop:
+	## One random spell sticker on the floor. A thrown sticker tumbles out of a broken
+	## prop or a monster; otherwise it pops out where it was put. The opening chapter
+	## gives only its placed stickers, so no random sticker falls there.
+	if ComponentPocket.intro_only:
+		return null
+	var rolled := ComponentPocket.roll_sticker_drop()
+	var kind := rolled.x
+	var value := rolled.y
+	var drop_carrier := value if kind == ComponentPocket.KIND_CARRIER else -1
+	var drop_twist := value if kind == ComponentPocket.KIND_TWIST else -1
+	var drop_colour := value if kind == ComponentPocket.KIND_GLITTER else -1
+	var velocity := Vector3.ZERO
+	if thrown:
+		velocity = Vector3(SeedRNG.randf_range(-1.6, 1.6), SeedRNG.randf_range(2.4, 3.6),
+			SeedRNG.randf_range(-1.6, 1.6))
+	return ComponentDrop.make(_drop_root(), pos, drop_carrier, drop_twist, velocity, drop_colour)
+
+
 func spawn_glitter_drop(pos: Vector3, colour: int, amount: int) -> GlitterCache:
 	## Glitter is a thing on the floor too, like a component: the break pays it, and she
 	## takes it by walking over it. Nothing lands in the pouch by itself.
@@ -194,10 +222,15 @@ func _floor_under(pos: Vector3) -> Vector3:
 	return hit.position + Vector3.UP * 0.16
 
 
-func drop_monster_loot(pos: Vector3) -> void:
-	## §6.2/§5.5: an enemy always pays glitter and a heart sticker or a torn piece.
-	spawn_heart_drop(pos + Vector3.UP * 0.2, _heart_pieces())
-	spawn_glitter_drop(pos + Vector3.UP * 0.2, GlitterPouch.loot_colour(), SeedRNG.randi_range(2, 3))
+func drop_monster_loot(pos: Vector3, boss: bool = false) -> void:
+	## §6.2: a plain enemy always pays a heart sticker or torn piece and a small jar of
+	## glitter, and has a 10% chance of a random spell sticker. A boss always pays a full
+	## heart sticker, a spell sticker and a full jar of glitter.
+	spawn_heart_drop(pos + Vector3.UP * 0.2, GameState.HEART_PIECES if boss else _heart_pieces())
+	if boss or SeedRNG.chance(STICKER_DROP_CHANCE):
+		spawn_sticker_drop(pos + Vector3.UP * 0.5, true)
+	var jar_amount := BOSS_JAR_AMOUNT if boss else SeedRNG.randi_range(1, 2)
+	spawn_glitter_drop(pos + Vector3.UP * 0.2, GlitterPouch.loot_colour(), jar_amount)
 
 
 func _heart_pieces() -> int:
@@ -522,33 +555,24 @@ func spawn_zap(from: Vector3, to: Vector3) -> void:
 
 
 func drop_loot(pos: Vector3, material: int, from_cat: bool = false) -> void:
-	## §5.5/§6.2: every break pays glitter and a heart sticker or a torn heart piece.
-	## Both are physical drops and have to be fetched; nothing is credited at the break
-	## itself. No spell sticker comes from a break.
-	spawn_heart_drop(pos + Vector3.UP * 0.2, _heart_pieces())
+	## §5.5/§6.2: every break pays a small jar of glitter. A 10% chance throws out a
+	## random spell sticker, and a separate 25% chance drops a heart sticker or torn
+	## piece. All of them are physical drops and have to be fetched; nothing is credited
+	## at the break itself.
+	if SeedRNG.chance(HEART_DROP_CHANCE):
+		spawn_heart_drop(pos + Vector3.UP * 0.2, _heart_pieces())
 
 	var amount := 1
 	match material:
-		SpellSpec.PropMaterial.PAPER:
-			amount = 1
-		SpellSpec.PropMaterial.WOOD:
-			amount = SeedRNG.randi_range(1, 2)
-		SpellSpec.PropMaterial.CERAMIC:
-			amount = SeedRNG.randi_range(1, 2)
-		SpellSpec.PropMaterial.GLASS:
-			amount = SeedRNG.randi_range(2, 3)
-		SpellSpec.PropMaterial.METAL:
-			amount = 2
 		SpellSpec.PropMaterial.STONE:
-			amount = SeedRNG.randi_range(3, 5)
+			amount = 2
 		SpellSpec.PropMaterial.CURSED:
-			amount = 6
+			amount = 3
 	# Every colour she has found, Silver included, has the same chance.
 	spawn_glitter_drop(pos + Vector3.UP * 0.2, GlitterPouch.loot_colour(), amount)
 
-	# Ceramic always pays colour, which is what closes the colour gap (§5.5).
-	if material == SpellSpec.PropMaterial.CERAMIC or material == SpellSpec.PropMaterial.CURSED:
-		spawn_glitter_drop(pos + Vector3.UP * 0.2, GlitterPouch.loot_colour(), SeedRNG.randi_range(2, 3))
+	if SeedRNG.chance(STICKER_DROP_CHANCE):
+		spawn_sticker_drop(pos + Vector3.UP * 0.35, true)
 
 	spawn_flash(pos + Vector3.UP * 0.2, Color(0.98, 0.86, 0.45), 0.16)
 

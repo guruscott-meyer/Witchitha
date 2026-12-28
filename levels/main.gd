@@ -1,15 +1,16 @@
 extends Node3D
 ## Entry point. Builds a room, puts her in it, and wires the UI.
 ##
-## The chapter starts in her bedroom and walks forward: the hallway, the kitchen, the
-## back yard, then the playground. Each room is swapped in place, so her hearts, her
-## stickers and her clothes carry across. The tutorial script owns the story beats; the
-## playground is an ordinary chapter once it ends.
+## Demo mode is the default: the playground on its own, with every sticker, every heart
+## container and all five potion bottles. Full game mode starts by her bedroom door and
+## walks forward: the hallway, the kitchen, the back yard, then the playground and the
+## town. Each room is swapped in place, so her hearts, her stickers and her clothes
+## carry across. The tutorial script owns the story beats. F2 switches mode and restarts.
 
 const GATE := Vector3(0.0, 0.2, 17.0)
-## Near the middle of the room: the camera needs the space behind her, and the front
-## wall is at z = 5.
-const BEDROOM_SPAWN := Vector3(0.0, 0.2, 1.4)
+## By her bedroom door (the door is at z = 4.7), so one press of Space or Esc goes out
+## to the hallway. She faces the door, so the camera sits behind her inside the room.
+const BEDROOM_SPAWN := Vector3(0.0, 0.2, 3.6)
 
 var player: Girl
 var level: Playground
@@ -33,15 +34,21 @@ var _run_seed := 0
 
 func _ready() -> void:
 	add_to_group("room_router")
+	# A launch option, "--full-game" after "--", starts in full game mode as well.
+	if OS.get_cmdline_user_args().has("--full-game"):
+		GameState.demo_mode = false
 	GameState.reset_run()
 	_run_seed = SeedRNG.seed_value
-	if GameState.skip_tutorial:
-		ComponentPocket.reset_level()
+	if GameState.demo_mode:
+		# The demo gives her the whole book, all five potions and every heart container.
+		ComponentPocket.fill_book()
 		GlitterPouch.refill()
 	else:
 		# An empty book and an empty pouch: the shelf in the hallway gives her the first
 		# sticker and the first jar.
 		ComponentPocket.reset_level(false, false)
+		# The opening chapter gives only Silver glitter, salt, soup and toad.
+		ComponentPocket.intro_only = true
 		GlitterPouch.clear()
 
 	_build_environment()
@@ -79,7 +86,7 @@ func _ready() -> void:
 	mirror_screen.player = player
 	add_child(mirror_screen)
 
-	if GameState.skip_tutorial:
+	if GameState.demo_mode:
 		_set_room("playground")
 		# The guided opening: walk, aim, cast, break, using the props already in the level.
 		opening = Opening.new()
@@ -103,7 +110,10 @@ func _ready() -> void:
 
 	GameState.toast.emit("Seed %d — press F1 for the controls" % SeedRNG.seed_value)
 	await get_tree().process_frame
-	GameState.toast.emit("Witchy Hollow: her room. F1 for controls.")
+	if GameState.demo_mode:
+		GameState.toast.emit("Demo mode: the playground. F2 switches to the full game. F1 for controls.")
+	else:
+		GameState.toast.emit("Full game: her room. F2 switches to the demo. F1 for controls.")
 
 
 func _spawn_cat() -> void:
@@ -159,6 +169,9 @@ func _set_room(which: String) -> void:
 	_prompt = null
 	if hud != null:
 		hud.prompt_text = ""
+	# Reaching the playground ends the opening chapter's short sticker list.
+	if which == "playground":
+		ComponentPocket.intro_only = false
 
 	# Each chapter has its own toad limit.
 	Toad.set_chapter(which)
@@ -248,7 +261,7 @@ func _place_player(point: Vector3) -> void:
 	player.velocity = Vector3.ZERO
 
 
-## ------------------------------------------------------------------ what Space does
+## ------------------------------------------------------------------ what Space or Esc does
 
 func _process(_delta: float) -> void:
 	_update_prompt()
@@ -285,7 +298,7 @@ func _unhandled_input(event: InputEvent) -> void:
 		_prompt.interact(player)
 		get_viewport().set_input_as_handled()
 		return
-	# With nothing to activate, Space opens the book, just as Esc does.
+	# With nothing to activate, Esc or Space opens the book.
 	if spellbook != null and not spellbook.is_open():
 		spellbook.open(true)
 		get_viewport().set_input_as_handled()
@@ -311,8 +324,9 @@ func _build_environment() -> void:
 	env.environment = environment
 	add_child(env)
 
+	# Straight down, so a shadow sits under the witch and shows where she will land.
 	var sun := DirectionalLight3D.new()
-	sun.rotation_degrees = Vector3(-42.0, -48.0, 0.0)
+	sun.rotation_degrees = Vector3(-90.0, 0.0, 0.0)
 	sun.light_energy = 1.25
 	sun.light_color = Color(1.0, 0.94, 0.82)
 	sun.shadow_enabled = true

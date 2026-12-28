@@ -3,7 +3,7 @@ class_name Hospital extends Node3D
 ## Green softens stone: the benches, planters and statues in the healing garden and
 ## the physio room take one Green hit to soften, then break much faster. And Green
 ## makes monsters sick: sick air and Green spells poison them, and a sick monster
-## takes 50% more damage from every hit. The core still holds a wider reception, a
+## moves slower and attacks less often. The core still holds a wider reception, a
 ## four-bed ward, a bigger pharmacy, the healing garden, a physio room and a
 ## laboratory. A large entrance hall lies to the south, a therapy garden to the west,
 ## a pharmacy store to the east and a wide north ward to the north, so the level has
@@ -13,8 +13,8 @@ class_name Hospital extends Node3D
 ##
 ## The north ward is the arena of the third boss, the Stone Doctor: a huge stone
 ## golem doctor in stone armour with a stone mortar in one hand. Green softens his
-## armour, then breaks it faster, and Green hits make him sick; a sick boss takes
-## 50% more damage from every hit. He rolls the mortar across the floor and throws
+## armour, then breaks it faster, and Green hits make him sick; a sick boss moves
+## slower and attacks less often. He rolls the mortar across the floor and throws
 ## glass pill bottles. Sick air hangs in the ward, and he steps onto a clean-air pad
 ## to heal and clear his sickness; she must break the ceramic jar at a pad to let
 ## sick air reach him again. Later he hides behind three garden statues at the north

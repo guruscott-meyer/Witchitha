@@ -2,7 +2,11 @@ class_name MortarRoll extends Area3D
 ## The Stone Doctor's stone mortar, rolled across the floor at her. It travels in a
 ## straight line, bounces off walls a couple of times, and hurts her once if it touches
 ## her. After a few seconds, or when it has spent its bounces, it breaks apart.
+##
+## Its look is scenes/creatures/mortar_roll.tscn: the mortar sits under a Pivot that
+## faces the roll direction, and a Spin node carries the roll clip.
 
+const SCENE := preload("res://scenes/creatures/mortar_roll.tscn")
 const RADIUS := 0.52
 const SPEED := 9.5
 const LIFE := 4.0
@@ -10,14 +14,15 @@ const BOUNCES := 2
 const CENTRE_Y := 0.34
 const STONE := Color(0.58, 0.6, 0.6)
 const STONE_LIGHT := Color(0.7, 0.72, 0.7)
-const STONE_DARK := Color(0.42, 0.44, 0.46)
 
 var direction := Vector3(0.0, 0.0, 1.0)
 var speed := SPEED
 var life := LIFE
 var bounces := BOUNCES
 var target: Girl
+var _pivot: Node3D
 var _spin: Node3D
+var _anim: AnimationPlayer
 var _done := false
 
 
@@ -44,20 +49,15 @@ func _ready() -> void:
 	sphere.radius = RADIUS
 	shape.shape = sphere
 	add_child(shape)
-
-	# A stone mortar bowl that rolls like a wheel: a stone barrel with two dark bands
-	# and a darker open mouth that stays part of the barrel as it turns.
-	_spin = Node3D.new()
-	add_child(_spin)
-	_spin.rotation.y = atan2(direction.x, direction.z)
-	var side_rot := Vector3(0.0, 0.0, PI * 0.5)
-	var body := Grey.mesh_cylinder(_spin, Vector3.ZERO, 0.48, 0.5, STONE, side_rot)
-	body.material_override = Grey.mat(STONE)
-	for bx in [-0.2, 0.2]:
-		var band := Grey.mesh_cylinder(_spin, Vector3(bx, 0.0, 0.0), 0.53, 0.09, STONE_DARK, side_rot)
-		band.material_override = Grey.mat(STONE_DARK)
-	var rim := Grey.mesh_cylinder(_spin, Vector3(0.27, 0.0, 0.0), 0.42, 0.05, STONE_LIGHT, side_rot)
-	rim.material_override = Grey.mat(STONE_LIGHT)
+	var look := SCENE.instantiate() as Node3D
+	add_child(look)
+	var visual := look.get_node("Visual") as Node3D
+	_pivot = visual.get_node("Pivot") as Node3D
+	_spin = _pivot.get_node("Spin") as Node3D
+	_anim = look.get_node("AnimationPlayer") as AnimationPlayer
+	_pivot.rotation.y = atan2(direction.x, direction.z)
+	_anim.speed_scale = (speed / RADIUS) / TAU
+	_anim.play("roll")
 
 
 func _physics_process(delta: float) -> void:
@@ -80,16 +80,13 @@ func _physics_process(delta: float) -> void:
 			direction = direction.bounce(normal.normalized()).normalized()
 			bounces -= 1
 			DestructionManager.thunk(hit.get("position"))
-			if _spin != null:
-				_spin.rotation.y = atan2(direction.x, direction.z)
+			if _pivot != null:
+				_pivot.rotation.y = atan2(direction.x, direction.z)
 		else:
 			_break_apart()
 			return
 	else:
 		global_position = next
-
-	if _spin != null:
-		_spin.rotation.x += delta * speed / RADIUS
 
 	if target != null and is_instance_valid(target):
 		var gap := Vector2(target.global_position.x - global_position.x,

@@ -1,6 +1,7 @@
 class_name ComponentCache extends Pickup
 ## A placed cache of stickers — a party bag, a tin of salt, a tissue of eggs.
-## It teaches its stickers once. After that the cache pays glitter for a spare.
+## It gives its stickers every time. A cache found again pays a duplicate copy that
+## can be stuck over an old sticker.
 
 var carrier := SpellSpec.Carrier.PINCH
 var twist := SpellSpec.Twist.NONE
@@ -27,35 +28,27 @@ func _build_visual() -> void:
 
 
 func _grant() -> String:
-	var found: Array[String] = []
-	var spare := 0
+	var names: Array[String] = []
+	var fresh_count := 0
 	if carrier >= 0:
-		if ComponentPocket.find_sticker(ComponentPocket.KIND_CARRIER, carrier):
-			found.append(SpellSpec.carrier_name(carrier))
+		if ComponentPocket.add_sticker(ComponentPocket.KIND_CARRIER, carrier):
+			fresh_count += 1
 			GameState.new_sticker_found.emit(ComponentPocket.KIND_CARRIER, carrier)
-		else:
-			spare += 2
+		names.append(SpellSpec.carrier_name(carrier))
 	if twist != SpellSpec.Twist.NONE:
-		if ComponentPocket.find_sticker(ComponentPocket.KIND_TWIST, twist):
-			found.append(SpellSpec.twist_name(twist) + " twist")
+		if ComponentPocket.add_sticker(ComponentPocket.KIND_TWIST, twist):
+			fresh_count += 1
 			GameState.new_sticker_found.emit(ComponentPocket.KIND_TWIST, twist)
-		else:
-			spare += 2
-
-	var text := ""
-	if found.size() == 1:
-		text = "Found a sticker: %s" % found[0]
-	elif found.size() == 2:
-		text = "Found 2 stickers: %s and %s" % [found[0], found[1]]
-	if spare > 0:
-		var spare_colour := GlitterPouch.loot_colour()
-		GlitterPouch.add(spare_colour, spare)
-		var payout := "%d %s" % [spare, SpellSpec.glitter_name(spare_colour)]
-		if text == "":
-			text = "A spare sticker — %s instead" % payout
-		else:
-			text += " (+%s)" % payout
-	return text
+		names.append(SpellSpec.twist_name(twist) + " twist")
+	if names.is_empty():
+		return ""
+	if names.size() == 1:
+		if fresh_count == 1:
+			return "Found a sticker: %s" % names[0]
+		return "Another %s sticker" % names[0]
+	if fresh_count == names.size():
+		return "Found %d stickers: %s" % [names.size(), " and ".join(names)]
+	return "%d stickers: %s" % [names.size(), " and ".join(names)]
 
 
 func _sound_kind() -> String:

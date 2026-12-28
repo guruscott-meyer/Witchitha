@@ -1,0 +1,112 @@
+[gd_scene format=3]
+
+[sub_resource type="StandardMaterial3D" id="StandardMaterial3D_ylqbo"]
+albedo_color = Color(0.45, 0.66, 0.36, 1)
+roughness = 0.95
+
+[sub_resource type="SphereMesh" id="SphereMesh_fmqg5"]
+radius = 0.13
+height = 0.26
+radial_segments = 12
+rings = 6
+
+[sub_resource type="StandardMaterial3D" id="StandardMaterial3D_0amq8"]
+albedo_color = Color(0.9, 0.9, 0.75, 1)
+roughness = 0.95
+
+[sub_resource type="SphereMesh" id="SphereMesh_84r0o"]
+radius = 0.03
+height = 0.06
+radial_segments = 12
+rings = 6
+
+[sub_resource type="StandardMaterial3D" id="StandardMaterial3D_pm3ud"]
+albedo_color = Color(0.9, 0.9, 0.75, 1)
+roughness = 0.95
+
+[sub_resource type="SphereMesh" id="SphereMesh_cy0n1"]
+radius = 0.03
+height = 0.06
+radial_segments = 12
+rings = 6
+
+[sub_resource type="StandardMaterial3D" id="StandardMaterial3D_q3ivt"]
+albedo_color = Color(0.84, 0.42, 0.48, 1)
+roughness = 0.95
+
+[sub_resource type="BoxMesh" id="BoxMesh_vrogp"]
+size = Vector3(0.03, 0.018, 1)
+
+[sub_resource type="StandardMaterial3D" id="StandardMaterial3D_1om03"]
+albedo_color = Color(0.9, 0.5, 0.55, 1)
+roughness = 0.95
+
+[sub_resource type="SphereMesh" id="SphereMesh_6n0ef"]
+radius = 0.022
+height = 0.044
+radial_segments = 12
+rings = 6
+
+[sub_resource type="Animation" id="Animation_24gk0"]
+length = 0.001
+tracks/0/type = "scale_3d"
+tracks/0/imported = false
+tracks/0/enabled = true
+tracks/0/path = NodePath("Visual/Tongue/TongueFlick")
+tracks/0/interp = 1
+tracks/0/loop_wrap = true
+tracks/0/keys = PackedFloat32Array(0, 1, 1, 1, 0.001)
+
+[sub_resource type="Animation" id="Animation_ncyno"]
+length = 0.22
+tracks/0/type = "scale_3d"
+tracks/0/imported = false
+tracks/0/enabled = true
+tracks/0/path = NodePath("Visual/Tongue/TongueFlick")
+tracks/0/interp = 1
+tracks/0/loop_wrap = true
+tracks/0/keys = PackedFloat32Array(0, 1, 1, 1, 0.001, 0.055, 1, 1, 1, 0.7071, 0.11, 1, 1, 1, 1, 0.165, 1, 1, 1, 0.7071, 0.22, 1, 1, 1, 0.001)
+
+[sub_resource type="AnimationLibrary" id="AnimationLibrary_3q6yf"]
+_data = {
+&"RESET": SubResource("Animation_24gk0"),
+&"snap": SubResource("Animation_ncyno")
+}
+
+[node name="Toad" type="Node3D" unique_id=1620534032]
+
+[node name="Visual" type="Node3D" parent="." unique_id=884175223]
+
+[node name="Body" type="MeshInstance3D" parent="Visual" unique_id=348329930]
+transform = Transform3D(1.15, 0, 0, 0, 0.75, 0, 0, 0, 1.25, 0, 0.11, 0)
+material_override = SubResource("StandardMaterial3D_ylqbo")
+mesh = SubResource("SphereMesh_fmqg5")
+
+[node name="EyeLeft" type="MeshInstance3D" parent="Visual" unique_id=1023635711]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, -0.05, 0.2, 0.1)
+material_override = SubResource("StandardMaterial3D_0amq8")
+mesh = SubResource("SphereMesh_84r0o")
+
+[node name="EyeRight" type="MeshInstance3D" parent="Visual" unique_id=523826371]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0.05, 0.2, 0.1)
+material_override = SubResource("StandardMaterial3D_pm3ud")
+mesh = SubResource("SphereMesh_cy0n1")
+
+[node name="Tongue" type="Node3D" parent="Visual" unique_id=1636309294]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0, 0.13, 0.12)
+visible = false
+
+[node name="TongueFlick" type="Node3D" parent="Visual/Tongue" unique_id=1803000772]
+
+[node name="TongueBox" type="MeshInstance3D" parent="Visual/Tongue/TongueFlick" unique_id=535162641]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0, 0, 0.5)
+material_override = SubResource("StandardMaterial3D_q3ivt")
+mesh = SubResource("BoxMesh_vrogp")
+
+[node name="TongueTip" type="MeshInstance3D" parent="Visual/Tongue/TongueFlick" unique_id=1201836556]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0, 0, 1)
+material_override = SubResource("StandardMaterial3D_1om03")
+mesh = SubResource("SphereMesh_6n0ef")
+
+[node name="AnimationPlayer" type="AnimationPlayer" parent="." unique_id=1621316770]
+libraries/ = SubResource("AnimationLibrary_3q6yf")

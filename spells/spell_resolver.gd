@@ -87,9 +87,10 @@ static func _apply_carrier(data: SpellData) -> void:
 		SpellSpec.Carrier.YO_YO:
 			# Out on the string and home again: a body in the line takes a hit each way.
 			data.count = 1
-			data.damage = 12.0
+			data.damage = 14.0
 			data.speed = 20.0
-			data.lifetime = 1.2
+			# The lifetime is only a safety cap: the string brings the yo-yo home.
+			data.lifetime = 4.0
 			data.radius = 0.10
 			data.returning = true
 			data.return_time = 0.45
@@ -132,6 +133,10 @@ static func _apply_twist(data: SpellData) -> void:
 			data.speed *= 0.6
 			data.blast_radius *= 1.25
 			data.radius *= 1.8
+			if data.returning:
+				# A big yo-yo is slower both ways, with the same reach along the string.
+				data.return_time /= 0.6
+				data.return_speed *= 0.6
 		SpellSpec.Twist.TWIN:
 			data.twin = true
 		_:

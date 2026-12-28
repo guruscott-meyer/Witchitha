@@ -132,6 +132,27 @@ func is_high_shelf() -> bool:
 	return locked
 
 
+func is_falling() -> bool:
+	## True while a shelf pickup is still on its way down to the floor.
+	return _dropping
+
+
+func is_collected() -> bool:
+	## True once this pickup has been taken, even while its pop is still playing.
+	return _collecting
+
+
+func collect_now() -> void:
+	## Take it at once, wherever it is. The opening chapter uses this so a thing the
+	## cat knocks down is picked up without making her walk to it.
+	if locked or _collecting:
+		return
+	_dropping = false
+	_home = global_position
+	_home_set = true
+	_collect()
+
+
 func knock_down(push: Vector3) -> void:
 	## The cat's paw. It leaves the shelf, falls to the floor and lands where the magnet
 	## can take it.

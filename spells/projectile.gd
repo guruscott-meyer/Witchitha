@@ -9,6 +9,15 @@ const BOUNCE_SCATTER := deg_to_rad(55.0)
 ## The whole spread of a Split spray, in radians. The children fan out in front of
 ## the impact point, inside this arc, not in every direction.
 const SPLIT_ARC := deg_to_rad(85.0)
+## A yo-yo ends its flight when it gets this close to her hand.
+const YOYO_HOME_RANGE := 0.45
+## How far a returning yo-yo looks for a fresh monster to strike.
+const YOYO_RETURN_HOMING_RANGE := 10.0
+## How far off the way home a returning Homing yo-yo can veer, as a dot product
+## (about 75 degrees). Closer to the line than this, or it goes straight home.
+const YOYO_VEER_DOT := 0.26
+## How long a split yo-yo's small ones fly out before they turn for home.
+const SPLIT_YOYO_OUT := 0.25
 
 var data: SpellData
 var velocity := Vector3.ZERO
@@ -22,14 +31,21 @@ var _mesh: MeshInstance3D
 var _shape: CollisionShape3D
 var _damage_bonus := 0.0
 var _bounces_done := 0
+## A Split yo-yo splits once: at the first body it hits or at the turn.
+var _split_done := false
 var _stuck := false
 var _became_floor := false
 var _damage_scale := 1.0
 ## Yo-yo state: the hand it came from, when it turns, and what it hit on this pass.
 var _home := Vector3.ZERO
+## Where the hand sits from her feet, so the string can follow her as she moves.
+var _home_offset := Vector3.ZERO
+var _thrower: Node3D = null
 var _return_time_left := 0.0
 var _returning_home := false
 var _pass_hits := {}
+## Every body this cast has struck on any pass. A homing yo-yo skips them.
+var _struck_ids := {}
 ## Targets this shot has already gone through, and how many it has left.
 var _pierce_hits := {}
 var _pierces_done := 0
@@ -77,7 +93,8 @@ func _ready() -> void:
 	set_physics_process(false)
 
 
-func launch(p_data: SpellData, origin: Vector3, dir: Vector3, p_split_depth: int = 0, p_damage_scale: float = 1.0) -> void:
+func launch(p_data: SpellData, origin: Vector3, dir: Vector3, p_split_depth: int = 0,
+		p_damage_scale: float = 1.0, p_thrower: Node3D = null) -> void:
 	data = p_data
 	split_depth = p_split_depth
 	global_position = origin
@@ -90,13 +107,19 @@ func launch(p_data: SpellData, origin: Vector3, dir: Vector3, p_split_depth: int
 	bounces_left = data.bounces
 	_damage_bonus = 0.0
 	_bounces_done = 0
+	_split_done = false
 	fuse_left = data.fuse
 	_stuck = false
 	_became_floor = false
 	_home = origin
+	_thrower = p_thrower
+	_home_offset = Vector3.ZERO
+	if _thrower != null:
+		_home_offset = origin - _thrower.global_position
 	_return_time_left = data.return_time
 	_returning_home = false
 	_pass_hits.clear()
+	_struck_ids.clear()
 	_pierce_hits.clear()
 	_pierces_done = 0
 	if _string != null:
@@ -129,8 +152,14 @@ func launch(p_data: SpellData, origin: Vector3, dir: Vector3, p_split_depth: int
 	set_physics_process(true)
 
 
+func is_out_for(thrower: Node3D) -> bool:
+	## True while this returning shot is still out on the string of that thrower.
+	return active and data != null and data.returning and _thrower == thrower
+
+
 func deactivate() -> void:
 	active = false
+	_thrower = null
 	visible = false
 	_mesh.visible = false
 	if _string != null:
@@ -164,15 +193,19 @@ func _physics_process(delta: float) -> void:
 			_return_time_left -= delta
 			if _return_time_left <= 0.0:
 				_begin_return()
-		elif global_position.distance_to(_home) < 0.45:
-			deactivate()
-			return
+		else:
+			_update_home()
+			if global_position.distance_to(_home) < YOYO_HOME_RANGE:
+				deactivate()
+				return
 	_draw_string()
 
 	if data.gravity > 0.0:
 		velocity.y -= data.gravity * delta
 
-	if data.homing_rate > 0.0 and not _returning_home:
+	if data.returning and _returning_home:
+		_steer_home(delta)
+	elif data.homing_rate > 0.0:
 		_apply_homing(delta)
 
 	var next := global_position + velocity * delta
@@ -188,24 +221,58 @@ func _physics_process(delta: float) -> void:
 	var collider: Object = hit.get("collider")
 	var point: Vector3 = hit.get("position", next)
 	var normal: Vector3 = hit.get("normal", Vector3.UP)
+	if data.returning and _returning_home and not collider.has_method("take_hit"):
+		# The string is clear: on the way home a wall does not stop the yo-yo.
+		global_position = next
+		return
 	_on_hit(collider, point, normal)
 
 
+func _steer_home(_delta: float) -> void:
+	## The string pulls the yo-yo to her hand every frame, so it curves after her as
+	## she moves and never flies past her on the line it started on.
+	var target := _home
+	var to_home := _home - global_position
+	if to_home.length_squared() < 0.0001:
+		return
+	if data.homing_rate > 0.0:
+		# A Homing yo-yo veers to a fresh monster that lies on its way home. It never
+		# chases one round in circles, so the string always comes back.
+		var fresh := _nearest_unstruck_in_cone(global_position, to_home.normalized(),
+			YOYO_RETURN_HOMING_RANGE)
+		if fresh != null:
+			target = fresh.global_position + Vector3.UP * 0.3
+	var to_target := target - global_position
+	if to_target.length_squared() < 0.0001:
+		return
+	velocity = to_target.normalized() * maxf(velocity.length(), data.return_speed)
+
+
 func _apply_homing(delta: float) -> void:
+	## Outbound Homing: steer to the nearest monster.
 	var target := _nearest_monster(global_position, 22.0, [])
 	if target == null:
 		return
-	var want := (target.global_position + Vector3.UP * 0.3 - global_position).normalized()
-	var have := velocity.normalized()
+	_turn_to(target.global_position + Vector3.UP * 0.3, data.homing_rate, delta)
+
+
+func _turn_to(point: Vector3, rate: float, delta: float) -> void:
+	var speed := velocity.length()
+	if speed <= 0.01:
+		var to_point := point - global_position
+		if to_point.length_squared() > 0.0001:
+			velocity = to_point.normalized() * data.return_speed
+		return
+	var want := (point - global_position).normalized()
+	var have := velocity / speed
 	var angle := have.angle_to(want)
 	if angle < 0.01:
 		return
-	var step := minf(data.homing_rate * delta, angle)
+	var step := minf(rate * delta, angle)
 	var axis := have.cross(want)
 	if axis.length_squared() < 0.0001:
 		return
-	axis = axis.normalized()
-	velocity = velocity.rotated(axis, step)
+	velocity = velocity.rotated(axis.normalized(), step)
 
 
 func _on_hit(collider: Object, point: Vector3, normal: Vector3) -> void:
@@ -291,7 +358,8 @@ func _deal_direct(collider: Object, point: Vector3, normal: Vector3, keep_alive:
 	_spawn_impact_flash(point, 0.5)
 	if data.chain_jumps > 0:
 		_chain(point, collider)
-	if data.split_count > 0 and split_depth < 2:
+	if data.split_count > 0 and split_depth < 2 and not _split_done:
+		_split_done = true
 		_split(point, normal)
 	if data.sticky_time > 0.0:
 		StickyZone.spawn(get_parent(), point, data)
@@ -310,33 +378,44 @@ func _yoyo_hit(collider: Object, point: Vector3, normal: Vector3) -> void:
 			global_position = point + velocity.normalized() * 0.05
 			return
 		_pass_hits[id] = true
+		_struck_ids[id] = true
 		_deal_direct(collider, point, normal, true)
 		global_position = point + velocity.normalized() * 0.05
 		return
-	if _returning_home:
-		deactivate()
-		return
-	# A wall ends the run out, unless the Bounce twist sends it off at an angle.
+	# A wall turns the yo-yo back, unless the Bounce twist sends it off at an angle.
 	if data.bounce_mode == SpellSpec.BounceMode.RICOCHET and bounces_left > 0:
 		bounces_left -= 1
 		_damage_bonus += data.bounce_damage_bonus
 		DestructionManager.bounce(point)
 		velocity = velocity.bounce(normal) * 0.92
 		global_position = point + normal * 0.08
+		# Each bounce gives the yo-yo its out time again, so it keeps sweeping the room.
+		_return_time_left = maxf(_return_time_left, data.return_time)
 		return
-	# Back off the wall first, or the return ray starts inside it and dies at once.
+	# Back off the wall first, so the yo-yo turns in clear air.
 	global_position = point - velocity.normalized() * 0.12
 	_begin_return()
 
 
 func _begin_return() -> void:
+	if data.split_count > 0 and split_depth < 2 and not _split_done:
+		# Split: at the turn the yo-yo breaks into small ones, and each goes home.
+		_split_done = true
+		_split(global_position, Vector3.UP)
 	_returning_home = true
 	_pass_hits.clear()
+	_update_home()
 	var to_home := _home - global_position
 	if to_home.length_squared() < 0.01:
 		deactivate()
 		return
 	velocity = to_home.normalized() * data.return_speed
+
+
+func _update_home() -> void:
+	## The string comes home to her hand, wherever she has moved to.
+	if _thrower != null and is_instance_valid(_thrower):
+		_home = _thrower.global_position + _home_offset
 
 
 func _draw_string() -> void:
@@ -427,6 +506,8 @@ func _chain(point: Vector3, exclude: Object) -> void:
 func _split(point: Vector3, normal: Vector3) -> void:
 	## The children fan out in front of the impact, inside an 85 degree arc. The old
 	## random push sent salt over her own shoulder as often as at the target.
+	if data.returning:
+		_update_home()
 	var forward := velocity.normalized()
 	if forward.length_squared() < 0.01:
 		forward = normal.normalized() if normal.length_squared() > 0.01 else Vector3.UP
@@ -458,12 +539,42 @@ func _split(point: Vector3, normal: Vector3) -> void:
 		scaled.split_count = 0
 		# The children spray from the impact, not from the aim she started with.
 		scaled.aim_velocity = Vector3.ZERO
-		child.launch(scaled, point, dir, split_depth + 1, _damage_scale)
+		if data.returning:
+			# A split yo-yo: the small ones fan out a short way, then go home.
+			scaled.scale *= 0.6
+			scaled.return_time = SPLIT_YOYO_OUT
+		child.launch(scaled, point, dir, split_depth + 1, _damage_scale, _thrower)
+		if data.returning:
+			child._home = _home
+			child._home_offset = _home_offset
+			child._struck_ids = _struck_ids.duplicate()
 
 
 func _spawn_impact_flash(point: Vector3, radius: float) -> void:
 	DestructionManager.spawn_flash(point, data.element_colour(), maxf(radius, 0.35))
 	DestructionManager.spell_hit(point)
+
+
+func _nearest_unstruck_in_cone(from: Vector3, way: Vector3, max_dist: float) -> Node3D:
+	## The nearest monster not yet struck on this cast that sits within the cone
+	## around the way home, so steering to it still brings the yo-yo home.
+	var best: Node3D = null
+	var best_dist := max_dist
+	for node in get_tree().get_nodes_in_group("monster"):
+		if _struck_ids.has(node.get_instance_id()):
+			continue
+		var body := node as Node3D
+		if body == null or body.is_queued_for_deletion():
+			continue
+		var to_body := body.global_position + Vector3.UP * 0.3 - from
+		var d := to_body.length()
+		if d < 0.01 or d > best_dist:
+			continue
+		if to_body.normalized().dot(way) < YOYO_VEER_DOT:
+			continue
+		best_dist = d
+		best = body
+	return best
 
 
 func _nearest_monster(from: Vector3, max_dist: float, exclude: Array) -> Node3D:

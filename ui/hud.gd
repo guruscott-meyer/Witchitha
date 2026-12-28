@@ -10,12 +10,14 @@ const JAR_H := 62.0
 const HEART := 26.0
 const BOTTLE := Vector2(44.0, 60.0)
 const POTION_ROW_Y := 640.0
+const STATUS_ROW_Y := 112.0
+const STATUS_PILL := Vector2(150.0, 36.0)
 
 var player: Girl
 var help_visible := false
 ## One line from the guided opening, drawn at the bottom of the screen until it ends.
 var guide_text := ""
-## What E does where she stands, from a door, her wardrobe or the chalk circle.
+## What E does where she stands, from a door, her wardrobe or her mirror.
 var prompt_text := ""
 
 var _canvas: Control
@@ -49,6 +51,8 @@ func _on_toast(text: String) -> void:
 func _unhandled_input(event: InputEvent) -> void:
 	if event.is_action_pressed("restart"):
 		restart()
+	elif event.is_action_pressed("toggle_mode"):
+		toggle_mode()
 	elif event.is_action_pressed("help"):
 		help_visible = not help_visible
 	elif not get_tree().paused and not GameState.finished and event is InputEventMouseButton and event.pressed and Input.mouse_mode != Input.MOUSE_MODE_CAPTURED:
@@ -60,6 +64,15 @@ func restart() -> void:
 	Engine.time_scale = 1.0
 	Input.mouse_mode = Input.MOUSE_MODE_CAPTURED
 	SeedRNG.reseed(Time.get_ticks_usec())
+	get_tree().reload_current_scene()
+
+
+func toggle_mode() -> void:
+	## Switch between demo mode and the full game, then restart at the new start point.
+	GameState.demo_mode = not GameState.demo_mode
+	get_tree().paused = false
+	Engine.time_scale = 1.0
+	Input.mouse_mode = Input.MOUSE_MODE_CAPTURED
 	get_tree().reload_current_scene()
 
 
@@ -75,6 +88,7 @@ func _on_draw() -> void:
 	if player == null:
 		return
 	_draw_hearts()
+	_draw_status()
 	_draw_potions()
 	_draw_jars()
 	_draw_slots()
@@ -98,6 +112,50 @@ func _draw_hearts() -> void:
 		x += HEART + 12.0
 	if GameState.is_invulnerable():
 		_text(Vector2(44, 96), "BONK", 18, Color(1, 0.6, 0.5))
+
+
+func player_statuses() -> Array:
+	## One row [name, colour, seconds left, full seconds] for each status on the witch,
+	## so the HUD can show what she has and how long it will last.
+	var rows: Array = []
+	if player == null:
+		return rows
+	if player.poisoned > 0.0:
+		rows.append(["Sick", Color(0.62, 0.92, 0.4), player.poisoned, player.poison_total])
+	if player.burning > 0.0:
+		rows.append(["Burning", Color(1.0, 0.55, 0.2), player.burning, player.burn_total])
+	if player.stunned > 0.0:
+		rows.append(["Stunned", Color(1.0, 0.92, 0.35), player.stunned, player.stun_total])
+	if player.frozen > 0.0:
+		rows.append(["Frozen", Color(0.65, 0.88, 1.0), player.frozen, player.freeze_total])
+	return rows
+
+
+func _draw_status() -> void:
+	## A small pill for each status on the witch, in the top left under her hearts.
+	## The number is the seconds left, and the bar empties as the status wears off.
+	var rows := player_statuses()
+	if rows.is_empty():
+		return
+	var x := 44.0
+	for row in rows:
+		var tint: Color = row[1]
+		var left := maxf(float(row[2]), 0.0)
+		var total := float(row[3])
+		var rect := Rect2(Vector2(x, STATUS_ROW_Y), STATUS_PILL)
+		_canvas.draw_rect(rect, Color(0.06, 0.05, 0.09, 0.74), true)
+		_canvas.draw_rect(rect, Color(tint.r, tint.g, tint.b, 0.75), false, 2.0)
+		_canvas.draw_circle(Vector2(x + 15.0, STATUS_ROW_Y + 15.0), 6.0, tint)
+		_text(Vector2(x + 28.0, STATUS_ROW_Y + 21.0), row[0], 18, tint.lightened(0.35))
+		_text(Vector2(x + STATUS_PILL.x - 10.0, STATUS_ROW_Y + 21.0), "%.1fs" % left, 18,
+			Color(0.95, 0.92, 0.86), -1.0, HORIZONTAL_ALIGNMENT_RIGHT)
+		var bar := Rect2(Vector2(x + 6.0, STATUS_ROW_Y + STATUS_PILL.y - 7.0),
+			Vector2(STATUS_PILL.x - 12.0, 3.0))
+		_canvas.draw_rect(bar, Color(0.25, 0.23, 0.3, 0.8), true)
+		var frac := clampf(left / total, 0.0, 1.0) if total > 0.0 else 0.0
+		if frac > 0.0:
+			_canvas.draw_rect(Rect2(bar.position, Vector2(bar.size.x * frac, bar.size.y)), tint, true)
+		x += STATUS_PILL.x + 10.0
 
 
 func _heart(centre: Vector2, size: float, colour: Color) -> void:
@@ -138,7 +196,7 @@ func potion_bottles() -> int:
 
 func _potion_recipe(index: int) -> Vector3i:
 	## The potion she is holding shows the live spell, which the book sets. The other
-	## three show the spell saved in the book.
+	## bottles show the spell saved in the book.
 	var caster := player.caster
 	if caster == null:
 		return Vector3i(-1, -1, -1)
@@ -375,7 +433,7 @@ func _draw_toast() -> void:
 	if _toast_time <= 0.0 or Dialog.any_open(get_tree()):
 		return
 	var alpha := clampf(_toast_time, 0.0, 1.0)
-	var box := Rect2(W * 0.5 - 430.0, 118.0, 860.0, 62.0)
+	var box := Rect2(W * 0.5 - 430.0, H - 276.0, 860.0, 62.0)
 	_canvas.draw_rect(box, Color(0.06, 0.05, 0.09, 0.72 * alpha), true)
 	_canvas.draw_rect(box, Color(0.98, 0.84, 0.5, 0.45 * alpha), false, 2.0)
 	_canvas.draw_multiline_string(_font(), Vector2(box.position.x + 20.0, box.position.y + 38.0), _toast,
@@ -408,30 +466,32 @@ func _draw_help() -> void:
 	_canvas.draw_rect(panel, Color(0.07, 0.06, 0.1, 0.92), true)
 	_canvas.draw_rect(panel, Color(0.95, 0.82, 0.45, 0.5), false, 2.0)
 	var lines := [
-		["WITCHY-HOO · WITCHY HOLLOW — greybox demo (chapter 2: the Playground)", 24, Color(1, 0.9, 0.6)],
+		["WITCHY-HOO · WITCHY HOLLOW — greybox demo", 24, Color(1, 0.9, 0.6)],
+		["F2 switches mode and restarts: demo (playground, every sticker, heart and potion) or", 16, Color(0.95, 0.9, 0.7)],
+		["full game (her room, the opening and the town). Demo mode is the default.", 16, Color(0.95, 0.9, 0.7)],
 		["", 8, Color.WHITE],
 		["WASD walk · Right click jump (again in the air: flutter jump) · hold Right click to glide", 17, Color(0.92, 0.9, 0.85)],
 		["Shift dash (horizontal only) · Mouse look", 17, Color(0.92, 0.9, 0.85)],
 		["Left click casts where the camera faces. With a goblin or prop in reach it swings the wand instead,", 17, Color(0.92, 0.9, 0.85)],
 		["and that swing costs no glitter.", 17, Color(0.92, 0.9, 0.85)],
 		["The reticle sits on the thing the click will hit. The cast rises with the camera, but it never aims at the floor.", 17, Color(0.92, 0.9, 0.85)],
-		[		"1-4 or the scroll wheel: pick a potion · a bottle you find adds another potion", 17, Color(0.92, 0.9, 0.85)],
+		[		"1-5 or the scroll wheel: pick a potion · a bottle you find adds another potion", 17, Color(0.92, 0.9, 0.85)],
 		["Esc or Space: spellbook (pauses) · hold Tab: spellbook in slow motion", 17, Color(0.92, 0.9, 0.85)],
-		["Space: activate a thing, else open the spellbook · Esc or a click reads a dialog line", 17, Color(0.92, 0.9, 0.85)],
-		["F1 help · R new seed · the options page is in the spellbook (Tab, Esc or Space)", 17, Color(0.92, 0.9, 0.85)],
+		["Space or Esc: activate a thing, else open the spellbook · a click also reads a dialog line", 17, Color(0.92, 0.9, 0.85)],
+		["F1 help · F2 demo / full game · R new seed · options are in the spellbook (Tab, Esc or Space)", 17, Color(0.92, 0.9, 0.85)],
 		["", 8, Color.WHITE],
 		["A potion holds a glitter, a carrier and a twist. Drag stickers into its stack", 16, Color(0.85, 0.85, 0.8)],
 		["in the spellbook. Its bottle shows the glitter colour and how much she has left.", 16, Color(0.85, 0.85, 0.8)],
 		["A cast spends glitter and nothing else. Carriers and twists are stickers:", 16, Color(0.85, 0.85, 0.8)],
-		["This demo starts with all of them in her book. No sticker is ever used up.", 16, Color(0.85, 0.85, 0.8)],
-		["Break props for glitter. The cat knocks high props down for the extras.", 16, Color(0.85, 0.85, 0.8)],
+		["A sticker on a potion page stays there; a new one covers the old one for good.", 16, Color(0.85, 0.85, 0.8)],
+		["Break props for stickers and a little glitter. The cat knocks high props down for extras.", 16, Color(0.85, 0.85, 0.8)],
 		["She always keeps a little Silver back when the jars run dry.", 16, Color(0.85, 0.85, 0.8)],
 		["", 8, Color.WHITE],
 		["Chapter beats: burn the streamers (Red) · light the cardboard wall with Red + Soup", 15, Color(0.8, 0.9, 0.85)],
 		["clear the sandbox with Bounce · break the piñata · ring the bell to end the run.", 15, Color(0.8, 0.9, 0.85)],
 		["", 8, Color.WHITE],
-		["Her room: the cauldron in the middle, the wardrobe on the left wall, the chalk", 14, Color(0.7, 0.68, 0.75)],
-		["circle for a practice fight. Toad every enemy in a level to earn a dress and a hat.", 14, Color(0.7, 0.68, 0.75)],
+		["Her room: the cauldron in the middle, the wardrobe on the left wall and the mirror", 14, Color(0.7, 0.68, 0.75)],
+		["on the right. Toad every enemy in a level to earn a dress and a hat.", 14, Color(0.7, 0.68, 0.75)],
 	]
 	var y := panel.position.y + 52.0
 	for line in lines:

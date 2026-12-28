@@ -11,16 +11,31 @@ class_name BaseMonster extends CharacterBody3D
 ## rather than replacing them.
 
 const GRAVITY := 26.0
+## A monster with a home spot walks back to it if it falls out of the world.
+const FALL_LIMIT := -10.0
 const BURN_DPS := 7.0
 const TOAD_SMOKE_TIME := 8.0
 const TOAD_SMOKE_TICK := 0.18
 const TOAD_SMOKE_COLOUR := Color(0.45, 0.9, 0.4)
+## The mesh names that make up a monster's overalls. They take the affinity colour.
+const OVERALL_PARTS := [&"Shorts", &"HipShorts", &"Bib", &"Pocket", &"StrapLeft", &"StrapRight", &"BibStrap", &"LooseStrap"]
+## The pocket is this much darker than the rest of the overalls.
+const POCKET_SHADE := 0.15
 
 var hp := 30.0
 var max_hp := 30.0
 var move_speed := 2.4
 var tags: Array = []
+## The element his overalls match, or ReactionTable.AFFINITY_NONE for white overalls.
+var affinity := ReactionTable.AFFINITY_NONE
+## The chance of rolling an elemental affinity when he spawns. Zero keeps him in white.
+var affinity_chance := 0.0
+## Monsters in overalls show their affinity on the cloth and use the affinity damage table.
+var wears_overalls := false
 var player: Girl
+## Where he goes back to if he falls below FALL_LIMIT. has_return_spot false turns it off.
+var has_return_spot := false
+var return_spot := Vector3.ZERO
 
 var burning := 0.0
 var frozen := 0.0
@@ -33,6 +48,10 @@ var wet := 0.0
 
 var dead := false
 var _hit_flash := 0.0
+## The creature's look comes from a .tscn: `_scene_root` is that scene, `_anim` its main
+## AnimationPlayer. Meshes with "base_colour" metadata are the ones a hit flash tints.
+var _scene_root: Node3D
+var _anim: AnimationPlayer
 var _meshes: Array[MeshInstance3D] = []
 var _tint := Color.WHITE
 var _burn_tick := 0.0
@@ -50,6 +69,8 @@ func _ready() -> void:
 	collision_layer = Grey.LAYER_MONSTER
 	collision_mask = Grey.LAYER_WORLD
 	hp = max_hp
+	if wears_overalls and affinity_chance > 0.0:
+		affinity = ReactionTable.roll_affinity(affinity_chance)
 	player = get_tree().get_first_node_in_group("player") as Girl
 	_build()
 	_wet_mark = Grey.mesh_cylinder(self, Vector3(0.0, 0.04, 0.0), 0.38, 0.02, Color(0.45, 0.72, 0.9))
@@ -72,8 +93,38 @@ func _build() -> void:
 	add_child(shape)
 
 
+func _use_visual(scene: PackedScene) -> Node3D:
+	## Add a creature's .tscn look under this body and hook up its tintable meshes and
+	## main AnimationPlayer. Returns the scene's "Visual" node (the scaled body root).
+	var root := scene.instantiate() as Node3D
+	add_child(root)
+	_scene_root = root
+	_anim = root.get_node_or_null("AnimationPlayer") as AnimationPlayer
+	for node in root.find_children("*", "MeshInstance3D", true, false):
+		var mi := node as MeshInstance3D
+		if wears_overalls and StringName(mi.name) in OVERALL_PARTS:
+			register_mesh(mi, _overall_colour(StringName(mi.name)))
+		elif mi.has_meta("base_colour"):
+			register_mesh(mi, mi.get_meta("base_colour"))
+	if not _meshes.is_empty():
+		_set_tint(_tint)
+	return root.get_node_or_null("Visual") as Node3D
+
+
+func _overall_colour(part: StringName) -> Color:
+	## The overalls take the colour of the affinity, or white when he has none.
+	var colour := ReactionTable.affinity_colour(affinity)
+	if part == &"Pocket":
+		return colour.darkened(POCKET_SHADE)
+	return colour
+
+
 func _physics_process(delta: float) -> void:
 	if dead:
+		return
+	if has_return_spot and global_position.y < FALL_LIMIT:
+		global_position = return_spot + Vector3.UP * 0.1
+		velocity = Vector3.ZERO
 		return
 
 	_update_statuses(delta)
@@ -90,7 +141,11 @@ func _physics_process(delta: float) -> void:
 	elif velocity.y < 0.0:
 		velocity.y = 0.0
 
-	_think(delta)
+	# Sick slows his clock and his feet: timers, walk pace and wind-ups all run on it.
+	var pace := status_pace()
+	_think(delta * pace)
+	velocity.x *= pace
+	velocity.z *= pace
 	move_and_slide()
 
 	_hit_flash = maxf(_hit_flash - delta, 0.0)
@@ -98,6 +153,11 @@ func _physics_process(delta: float) -> void:
 	if flashing != _was_flashing:
 		_was_flashing = flashing
 		_set_tint(_tint)
+
+
+func status_pace() -> float:
+	## How fast his movement and attack timers run. Sick slows both.
+	return ReactionTable.SICK_SCALE if poisoned > 0.0 else 1.0
 
 
 func _think(_delta: float) -> void:
@@ -139,6 +199,13 @@ func _update_statuses(delta: float) -> void:
 				_sick_mark.visible = false
 
 
+func attack_status(fallback: Dictionary = {}) -> Dictionary:
+	## The status his attacks carry: his affinity's status, or the fallback when he has none.
+	if affinity != ReactionTable.AFFINITY_NONE:
+		return ReactionTable.monster_status(affinity)
+	return fallback
+
+
 func hit_multiplier(_info: DamageInfo) -> float:
 	## A shield or a shell turns part of a hit away. Most monsters take all of it.
 	return 1.0
@@ -149,8 +216,14 @@ func take_hit(info: DamageInfo) -> void:
 		return
 	var toad_hit := info.toad
 	var multiplier := ReactionTable.monster_multiplier(info.element, tags)
-	if poisoned > 0.0:
-		multiplier *= 1.5
+	if wears_overalls:
+		multiplier *= ReactionTable.affinity_multiplier(affinity, info.element)
+		if multiplier <= 0.0:
+			# The overalls match the element: the hit does nothing, status included.
+			if not GameState.affinity_hint_shown:
+				GameState.affinity_hint_shown = true
+				GameState.toast.emit("That spell did nothing! Overall colour is the monster's affinity.")
+			return
 	if frozen > 0.0:
 		# a frozen monster shatters on the next hit (§5.1)
 		multiplier *= 2.0
@@ -187,7 +260,7 @@ func take_hit(info: DamageInfo) -> void:
 			_sick_mark.visible = true
 		if not GameState.sick_hint_shown:
 			GameState.sick_hint_shown = true
-			GameState.toast.emit("Sick monsters take 50% more damage!")
+			GameState.toast.emit("Sick monsters move slower and attack less often!")
 	if burn_now and not GameState.red_burn_hint_shown:
 		GameState.red_burn_hint_shown = true
 		GameState.toast.emit("Burning monsters keep taking damage!")
@@ -230,8 +303,8 @@ func _defeat(info: DamageInfo) -> void:
 		return
 	dead = true
 	remove_from_group("monster")
-	# Either ending pays: a component and a jar of glitter land where he stood.
-	DestructionManager.drop_monster_loot(global_position)
+	# Either ending pays: loot lands where he stood. A boss pays a full reward.
+	DestructionManager.drop_monster_loot(global_position, is_in_group("boss"))
 	# Only this monster's own smoke or the killing hit's own Toad twist makes a toad.
 	# A smoking neighbour never changes what happens to him.
 	var death_toad := toading > 0.0 or (info != null and info.toad)

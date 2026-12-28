@@ -1,6 +1,13 @@
 class_name Gravel extends Area3D
 ## A handful of gravel. Slow enough to see and dodge; one clean hit is one heart.
 
+const SCENE := preload("res://scenes/creatures/gravel.tscn")
+const SCENE_RADIUS := 0.1
+## The tumble of a thrown stone, in radians per second.
+const SPIN_RATE := 9.0
+## The pull on a stone in the air. A thrower aims with this same value.
+const GRAVITY := 22.0
+
 var velocity := Vector3.ZERO
 var life := 3.0
 var target: Girl
@@ -8,11 +15,14 @@ var target: Girl
 var radius := 0.1
 ## Points of damage on a clean hit. Zero means one piece of a heart.
 var damage := 0.0
-var _body: MeshInstance3D
+## The status a clean hit applies, keyed as a spell hit keys it. Empty for none.
+var status: Dictionary = {}
+var _scene_root: Node3D
+var _anim: AnimationPlayer
 
 
 static func spawn(parent: Node, origin: Vector3, p_velocity: Vector3, p_target: Girl,
-		p_radius: float = 0.1, p_damage: float = 0.0) -> void:
+		p_radius: float = 0.1, p_damage: float = 0.0, p_status: Dictionary = {}) -> void:
 	if parent == null:
 		return
 	var gravel := Gravel.new()
@@ -20,6 +30,7 @@ static func spawn(parent: Node, origin: Vector3, p_velocity: Vector3, p_target: 
 	gravel.target = p_target
 	gravel.radius = p_radius
 	gravel.damage = p_damage
+	gravel.status = p_status
 	parent.add_child(gravel)
 	gravel.global_position = origin
 
@@ -32,14 +43,14 @@ func _ready() -> void:
 	sphere.radius = radius * 1.6
 	shape.shape = sphere
 	add_child(shape)
-	var mi := MeshInstance3D.new()
-	var mesh := SphereMesh.new()
-	mesh.radius = radius
-	mesh.height = radius * 2.0
-	mi.mesh = mesh
-	mi.material_override = Grey.mat(Color(0.42, 0.38, 0.32))
-	add_child(mi)
-	_body = mi
+	_scene_root = SCENE.instantiate() as Node3D
+	add_child(_scene_root)
+	var visual := _scene_root.get_node("Visual") as Node3D
+	if not is_equal_approx(radius, SCENE_RADIUS):
+		visual.scale = Vector3.ONE * (radius / SCENE_RADIUS)
+	_anim = _scene_root.get_node("AnimationPlayer") as AnimationPlayer
+	_anim.speed_scale = SPIN_RATE / TAU
+	_anim.play("spin")
 
 
 func _physics_process(delta: float) -> void:
@@ -47,7 +58,7 @@ func _physics_process(delta: float) -> void:
 	if life <= 0.0:
 		queue_free()
 		return
-	velocity.y -= 22.0 * delta
+	velocity.y -= GRAVITY * delta
 	var next := global_position + velocity * delta
 
 	var query := PhysicsRayQueryParameters3D.create(global_position, next, Grey.LAYER_WORLD)
@@ -58,9 +69,8 @@ func _physics_process(delta: float) -> void:
 		queue_free()
 		return
 	global_position = next
-	_body.rotation.x += delta * 9.0
 
 	if target != null and is_instance_valid(target):
 		if global_position.distance_to(target.global_position + Vector3.UP * 0.4) < radius + 0.35:
-			target.take_damage(damage if damage > 0.0 else GameState.PIECE_HP)
+			target.take_damage(damage if damage > 0.0 else GameState.PIECE_HP, status)
 			queue_free()

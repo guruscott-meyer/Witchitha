@@ -26,6 +26,10 @@ var player: Girl
 var _shelf_items: Array[Pickup] = []
 var _shelf_prop: Destructible
 var _stairs: Array[Interact] = []
+## The three things the opening chapter knocks down, in story order.
+var silver_sticker: ComponentDrop
+var glitter_jar: GlitterCache
+var salt_sticker: ComponentDrop
 
 
 func build(p_player: Girl) -> void:
@@ -67,10 +71,9 @@ func _build_shell() -> void:
 	Grey.static_box(self, Vector3(5.52, 1.8, -9.5), Vector3(0.2, 3.6, 5.4), WALL)
 	Grey.static_box(self, Vector3(3.65, 1.8, -6.7), Vector3(3.6, 3.6, 0.2), WALL)
 	Grey.static_box(self, Vector3(3.65, 3.65, -9.5), Vector3(3.8, 0.2, 5.4), BEAM.darkened(0.15))
-	Grey.static_box(self, Vector3(5.15, 1.8, -12.3), Vector3(0.7, 3.6, 0.2), WALL)
-	Grey.static_box(self, Vector3(2.0, 1.8, -12.3), Vector3(0.2, 3.6, 0.2), WALL)
-	# the wall across the new wide end of the hall, up to the stair door
-	Grey.static_box(self, Vector3(0.0, 1.8, -12.3), Vector3(3.8, 3.6, 0.2), WALL)
+	# the wall across the wide end of the hall, on either side of the stair door
+	Grey.static_box(self, Vector3(0.125, 1.8, -12.3), Vector3(4.05, 3.6, 0.2), WALL)
+	Grey.static_box(self, Vector3(5.175, 1.8, -12.3), Vector3(0.65, 3.6, 0.2), WALL)
 
 	# pictures on the wall, so the hall reads as a home and not a tunnel
 	for i in 3:
@@ -106,15 +109,18 @@ func _build_shelf() -> void:
 	var jar := GlitterCache.make(self, Vector3(-1.44, 3.02, -2.72), SpellSpec.Glitter.SILVER, 8)
 	jar.hold_on_shelf()
 	_shelf_items.append(jar)
+	glitter_jar = jar
 	var sticker := ComponentDrop.make(self, _on_shelf(-3.4), SpellSpec.Carrier.PINCH, -1,
 		Vector3.ZERO, SpellSpec.Glitter.SILVER)
 	sticker.hold_on_shelf()
 	_shelf_items.append(sticker)
+	silver_sticker = sticker
 	_build_tin(_on_shelf(-3.4), 0.2, Color(0.84, 0.8, 0.7))
 	var salt := ComponentDrop.make(self, _on_shelf(-5.15), SpellSpec.Carrier.PINCH, -1,
 		Vector3.ZERO)
 	salt.hold_on_shelf()
 	_shelf_items.append(salt)
+	salt_sticker = salt
 	_build_tin(_on_shelf(-5.15), 0.2, Color(0.9, 0.88, 0.8))
 
 
@@ -142,12 +148,14 @@ func entry_look() -> Vector3:
 
 
 func send_cat(cat: Cat) -> void:
-	## Point the cat at the shelf and tell her to clear it. The tutorial calls this, so
-	## the first knock is not left to her own six-to-ten-second timer, and the glitter
-	## and the sticker both come down, not just the pot.
+	## Point the cat at the shelf for the opening chapter. She climbs up to the Silver
+	## sticker first, pushes it, and stays up until the script names the next thing.
 	if cat == null or not is_instance_valid(cat):
 		return
-	cat.go_to_shelf(shelf_prop(), true)
+	if silver_sticker != null and is_instance_valid(silver_sticker) and silver_sticker.is_high_shelf():
+		cat.start_shelf_story(silver_sticker)
+	else:
+		cat.go_to_shelf(shelf_prop(), true)
 
 
 func shelf_clear() -> bool:

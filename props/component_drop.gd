@@ -4,7 +4,8 @@ class_name ComponentDrop extends Pickup
 ## over it. The flight stops as soon as it has lost its bounce, and from there it is an
 ## ordinary pickup: bob, magnet, pop.
 ##
-## A sticker is found once and never used up.
+## Every sticker is one copy. A duplicate is just as useful: a sticker stuck in her
+## book can be covered up by a new one, and the old one is gone for good.
 
 const CARRIER_COLOURS := [
 	Color(0.98, 0.97, 0.92),
@@ -192,15 +193,16 @@ func _grant() -> String:
 		kind = ComponentPocket.KIND_TWIST
 		value = twist
 		label = SpellSpec.twist_name(value)
-	if ComponentPocket.find_sticker(kind, value):
+	if not ComponentPocket.is_available(kind, value):
+		# A sticker this chapter cannot give still pays glitter, never nothing.
+		var spare_colour := GlitterPouch.loot_colour()
+		GlitterPouch.add(spare_colour, SPARE_GLITTER)
+		return "A spare %s — %d %s instead" % [label, SPARE_GLITTER, SpellSpec.glitter_name(spare_colour)]
+	if ComponentPocket.add_sticker(kind, value):
 		# A sticker she has never held opens the book at once. A heart never does.
 		GameState.new_sticker_found.emit(kind, value)
 		return "Found a sticker: %s" % label
-	# A spare of a sticker she already has pays glitter, never nothing. Silver only
-	# while she needs it; otherwise a colour she has found.
-	var spare_colour := GlitterPouch.loot_colour()
-	GlitterPouch.add(spare_colour, SPARE_GLITTER)
-	return "A spare %s — %d %s instead" % [label, SPARE_GLITTER, SpellSpec.glitter_name(spare_colour)]
+	return "Another %s sticker" % label
 
 
 func _sound_kind() -> String:

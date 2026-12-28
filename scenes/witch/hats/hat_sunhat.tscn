@@ -1,0 +1,49 @@
+[gd_scene format=3]
+
+[sub_resource type="StandardMaterial3D" id="StandardMaterial3D_bf5jj"]
+albedo_color = Color(0.78, 0.68, 0.46, 1)
+roughness = 0.95
+
+[sub_resource type="CylinderMesh" id="CylinderMesh_d15gv"]
+top_radius = 0.235
+bottom_radius = 0.235
+height = 0.02
+radial_segments = 12
+
+[sub_resource type="CylinderMesh" id="CylinderMesh_k1wsb"]
+top_radius = 0.05
+bottom_radius = 0.11
+height = 0.16
+radial_segments = 12
+
+[sub_resource type="StandardMaterial3D" id="StandardMaterial3D_odq4q"]
+albedo_color = Color(0.66, 0.26, 0.3, 1)
+roughness = 0.95
+
+[sub_resource type="CylinderMesh" id="CylinderMesh_b4vks"]
+top_radius = 0.115
+bottom_radius = 0.115
+height = 0.035
+radial_segments = 12
+
+[node name="Hat" type="Node3D" unique_id=1046353076]
+
+[node name="Head" type="Node3D" parent="." unique_id=1534720790]
+
+[node name="Pivot" type="Node3D" parent="Head" unique_id=1038704481]
+transform = Transform3D(0.9959527, 0.08987855, 0, -0.08987855, 0.9959527, 0, 0, 0, 1, 0, 0.055, 0)
+
+[node name="Brim" type="MeshInstance3D" parent="Head/Pivot" unique_id=736802238]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0, 0.02, 0)
+material_override = SubResource("StandardMaterial3D_bf5jj")
+mesh = SubResource("CylinderMesh_d15gv")
+
+[node name="Crown" type="MeshInstance3D" parent="Head/Pivot" unique_id=1235304660]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0, 0.1, 0)
+material_override = SubResource("StandardMaterial3D_bf5jj")
+mesh = SubResource("CylinderMesh_k1wsb")
+
+[node name="Band" type="MeshInstance3D" parent="Head/Pivot" unique_id=1273923374]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0, 0.04, 0)
+material_override = SubResource("StandardMaterial3D_odq4q")
+mesh = SubResource("CylinderMesh_b4vks")

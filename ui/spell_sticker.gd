@@ -196,6 +196,9 @@ func _drop_data(_at_position: Vector2, data: Variant) -> void:
 
 
 func _get_drag_data(_at_position: Vector2) -> Variant:
+	## A sticker on a potion page is stuck there and cannot be dragged out.
+	if not in_box:
+		return null
 	var holder := Control.new()
 	holder.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	var ghost := SpellSticker.new()

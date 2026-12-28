@@ -1,27 +1,38 @@
 class_name Tutorial extends Node
 ## The opening chapter, from her bedroom to the playground.
 ##
-## It is a straight list of beats, one after another: walk to the door, the cat knocks
-## the glitter off the shelf, she places her first sticker, goblins come up the stairs,
-## the soup in the kitchen, the two fences in the back yard, and the saltshaker by the
+## It is a straight list of beats, one after another: Space at her bedroom door, the
+## cat works the hallway shelf and each thing she knocks down is picked up at once,
+## the goblins on the stairs, the soup in the kitchen, the goblins there, the back
+## door, the yard full of goblins, the two fences, and the saltshaker by the
 ## playground gate. Some beats wait on a signal and some wait on where she stands, and
 ## every dialog pauses the game while she reads it.
 ##
 ## The whole script stops on its own when the saltshaker is in her book. After that the
 ## playground is an ordinary chapter.
 
-## How far she has to walk in her room before the guide moves on.
-const WALK_DISTANCE := 2.5
 ## A beat before the cat is sent to the shelf, so the hallway is not silent on arrival.
-const CAT_DELAY := 1.4
+const CAT_DELAY := 0.5
 ## The lowest fence is at z = -2 and the tall one at z = -8 in the back yard.
 const LOW_FENCE_NEAR := -0.8
 const LOW_FENCE_PAST := -3.2
 const TALL_FENCE_NEAR := -6.6
-const TALL_FENCE_PAST := -9.2
+const TALL_FENCE_PAST := -8.8
+## She is told about the toad sticker when she gets to the pit edge, not at the fence.
+const PIT_EDGE_NEAR := Backyard.PIT_NEAR_Z + 1.0
 ## The saltshaker the playground gives her: a tin by the gate.
 const SALT_AT := Vector3(2.4, 0.3, 21.5)
 const SALT_TEXT := "Salt! Now the playground. Ring the bell at the far end."
+
+## The lines of the opening, word for word.
+const LINE_HALLWAY := "Oh, no %s! You're always getting up there and knocking things off!"
+const LINE_FIRST_STICKER := "I should add this to my sticker book! It will let me use silver glitter in my spells!"
+const LINE_GLITTER := "I love glitter! It will make my spells so shiny!"
+const LINE_SECOND_STICKER := "Good! A second sticker! Now I can cast a spell! (LEFT CLICK TO CAST)"
+const LINE_HALLWAY_GOBLINS := "Goblins? Here? At home?"
+const LINE_SOUP := "Alphabet soup! Yuck! Mom's idea of a good lunch. I can use that sticker, though."
+const LINE_SOUP_STICK := "I'll just stick this one over the old one. I wonder what it will do."
+const LINE_YARD_GOBLINS := "More goblins! I'll have to jump the fence! (RIGHT CLICK TO JUMP, RIGHT CLICK AGAIN TO DOUBLE JUMP, HOLD TO GLIDE)"
 
 var player: Girl
 var hud: HUD
@@ -32,7 +43,6 @@ var cat: Cat
 ## router's own `room` and `room_node`.
 var router
 
-var _placed := false
 var _goblins: Array[Node3D] = []
 
 
@@ -41,91 +51,125 @@ func _ready() -> void:
 	if player == null or hud == null or dialog == null or spellbook == null or router == null:
 		set_process(false)
 		return
-	if spellbook.has_signal("sticker_placed"):
-		spellbook.sticker_placed.connect(_on_sticker_placed)
+	# The cat's own errands wait while the story is being told, so she is always on the
+	# shelf when the script needs her there.
+	if cat != null and is_instance_valid(cat):
+		cat._errand_cool = 1000000.0
 	_run()
-
-
-func _on_sticker_placed(_kind: int, _value: int) -> void:
-	_placed = true
 
 
 ## ------------------------------------------------------------------ the beats
 
 func _run() -> void:
-	await _walk_to_door()
-	await _hallway_knock()
-	await _first_sticker()
-	await _goblins_on_the_stairs()
+	await _space_to_hallway()
+	if not _alive():
+		return
+	await _hallway_shelf()
+	if not _alive():
+		return
+	await _hallway_goblins()
+	if not _alive():
+		return
 	await _down_to_the_kitchen()
+	if not _alive():
+		return
 	await _out_to_the_yard()
+	if not _alive():
+		return
 	await _over_the_fences()
+	if not _alive():
+		return
 	await _to_the_playground()
+	if not _alive():
+		return
 	_finish()
 
 
-func _walk_to_door() -> void:
-	## Walk, then the door. The hallway is one Space press away.
-	hud.guide_text = "WASD to walk. Move a few steps."
-	var from := player.global_position
-	while player.global_position.distance_to(from) < WALK_DISTANCE:
-		await get_tree().process_frame
-	hud.guide_text = "Turn round. Space at the door goes out to the hallway."
+func _space_to_hallway() -> void:
+	## She starts by her bedroom door: one press of Space or Esc goes out.
+	hud.guide_text = "Space or Esc at the door goes out to the hallway."
 	while router.room != "hallway":
-		await get_tree().process_frame
+		if not await _frame():
+			return
 	hud.guide_text = ""
 
 
-func _hallway_knock() -> void:
-	## The cat goes up the shelf and knocks the pot off. The glitter comes down with it.
+func _hallway_shelf() -> void:
+	## The cat goes up the shelf. She knocks off the first sticker, then the jar of
+	## glitter, then the second sticker. Each one is picked up at once, and each new
+	## sticker opens her book. Between the knocks the whole script waits on her.
 	await _wait(CAT_DELAY)
-	var room: Hallway = router.room_node as Hallway
-	if room == null:
+	if not _alive():
 		return
-	var before := cat.shelf_knocks if cat != null and is_instance_valid(cat) else 0
+	var room: Hallway = router.room_node as Hallway
+	if room == null or cat == null or not is_instance_valid(cat):
+		return
 	room.send_cat(cat)
-	# The loop also ends if the pot is already down: her own rescue errand can beat the
-	# script to the shelf, and the glitter still has to come down.
-	while cat == null or not is_instance_valid(cat) or (cat.shelf_knocks <= before and room.shelf_prop() != null):
-		await get_tree().process_frame
-	# She sweeps the whole shelf, not one pot: the jar of glitter and the two sticker
-	# tins all have to come down, or there is no spell to fight the goblins with.
-	while not room.shelf_clear():
-		if cat == null or not is_instance_valid(cat):
-			break
-		await get_tree().process_frame
-	hud.guide_text = ""
-	room.release_shelf_items()
-	dialog.say_line(Names.witch, "Oh, no, %s! Always knocking things off!" % Names.cat)
+	# The first line comes once she is up on the shelf.
+	while is_instance_valid(cat) and cat.state != Cat.State.ON_SHELF:
+		if not await _frame():
+			return
+	_say(LINE_HALLWAY % Names.cat)
 	await dialog.finished
-	hud.guide_text = "Pick up the glitter jar and the two stickers."
+	if not _alive():
+		return
 
-
-func _first_sticker() -> void:
-	## The Silver sticker is the first one in her book, so the book opens on it. She
-	## drags it into potion 1, and that is a spell she can cast.
-	while not ComponentPocket.has_glitter(SpellSpec.Glitter.SILVER):
-		await get_tree().process_frame
-	dialog.say_line(Names.witch, "I love glitter! I use it in all my spells!")
+	# The Silver glitter sticker comes down first. She drags it into potion 1 herself.
+	await _shelf_knock(cat, room.silver_sticker)
+	if not _alive():
+		return
+	_say(LINE_FIRST_STICKER)
 	await dialog.finished
-	if not spellbook.is_open():
-		spellbook.open(true)
-	spellbook.set_hint("drag the silver sticker and the salt sticker into potion 1")
-	hud.guide_text = ""
-	while not _placed and spellbook.is_open():
-		await get_tree().process_frame
-	_placed = false
-	spellbook.set_hint("")
+	if not _alive():
+		return
+	await _drag_to_potion("Drag the silver glitter sticker into potion 1.", 0,
+		SpellSticker.Kind.GLITTER, SpellSpec.Glitter.SILVER)
+	if not _alive():
+		return
+	await _close_book()
+	if not _alive():
+		return
+
+	# The jar of Silver glitter comes down next.
+	await _shelf_knock(cat, room.glitter_jar)
+	if not _alive():
+		return
+	_say(LINE_GLITTER)
+	await dialog.finished
+	if not _alive():
+		return
+
+	# The Pinch of Salt sticker comes down last. She drags it into potion 1 as well,
+	# so she has a spell ready the moment the book shuts.
+	await _shelf_knock(cat, room.salt_sticker)
+	if not _alive():
+		return
+	_say(LINE_SECOND_STICKER)
+	await dialog.finished
+	if not _alive():
+		return
+	await _drag_to_potion("Drag the salt sticker into potion 1.", 0,
+		SpellSticker.Kind.CARRIER, SpellSpec.Carrier.PINCH)
+	if not _alive():
+		return
+	await _close_book()
+	if not _alive():
+		return
+	if is_instance_valid(cat):
+		cat.finish_shelf_story()
 
 
-func _goblins_on_the_stairs() -> void:
+func _hallway_goblins() -> void:
 	## Goblins come up the stairs while she is still holding her first potion.
 	_spawn_goblins()
-	dialog.say_line(Names.witch, "Goblins! At home!")
+	_say(LINE_HALLWAY_GOBLINS)
 	await dialog.finished
+	if not _alive():
+		return
 	hud.guide_text = "Left click casts. With a goblin close, it swings the wand instead."
 	while _goblins_alive():
-		await get_tree().process_frame
+		if not await _frame():
+			return
 	var room: Hallway = router.room_node as Hallway
 	if room != null:
 		room.open_stairs()
@@ -134,30 +178,56 @@ func _goblins_on_the_stairs() -> void:
 
 func _down_to_the_kitchen() -> void:
 	while router.room != "kitchen":
-		await get_tree().process_frame
+		if not await _frame():
+			return
 	hud.guide_text = ""
-	dialog.say(Names.witch, [
-		"Alphabet soup! Yuck!",
-		"Mom's idea of a good lunch. Add some glitter, though, and I can make a potion.",
-	])
+	_say(LINE_SOUP)
 	await dialog.finished
+	if not _alive():
+		return
 	hud.guide_text = "Pick up the soup sticker from the table."
 	while not ComponentPocket.has_carrier(SpellSpec.Carrier.ALPHABET_SOUP):
-		await get_tree().process_frame
-	dialog.say_line(Names.witch, "I wonder what it will do.")
+		if not await _frame():
+			return
+	hud.guide_text = ""
+	# Picking up the new soup sticker opens her book. She drags the soup over the salt
+	# in potion 1, which is the one old sticker this chapter covers.
+	_say(LINE_SOUP_STICK)
 	await dialog.finished
-	hud.guide_text = "Esc or Space closes the book. Then go out the back door."
+	if not _alive():
+		return
+	await _drag_to_potion("Drag the alphabet soup sticker into potion 1. It will replace the salt.",
+		0, SpellSticker.Kind.CARRIER, SpellSpec.Carrier.ALPHABET_SOUP)
+	if not _alive():
+		return
+	await _close_book()
+	if not _alive():
+		return
+
+	# Three goblins come into the kitchen, none of them pogo kids.
+	var kitchen: Kitchen = router.room_node as Kitchen
+	if kitchen != null:
+		kitchen.spawn_story_goblins()
+		hud.guide_text = "Left click casts. Clear the goblins from the kitchen."
+		while is_instance_valid(kitchen) and kitchen.goblins_left() > 0:
+			if not await _frame():
+				return
+	hud.guide_text = "Go to the back door. Space or Esc opens it."
+	while router.room != "backyard":
+		if not await _frame():
+			return
+	hud.guide_text = ""
 
 
 func _out_to_the_yard() -> void:
 	while router.room != "backyard":
-		await get_tree().process_frame
+		if not await _frame():
+			return
 	hud.guide_text = ""
-	dialog.say(Names.witch, [
-		"Goblins! In my own back yard!",
-		"Right click jumps. Right click again in the air is the second jump.",
-	])
+	_say(LINE_YARD_GOBLINS)
 	await dialog.finished
+	if not _alive():
+		return
 	hud.guide_text = "Jump the fence: right click."
 
 
@@ -165,25 +235,35 @@ func _over_the_fences() -> void:
 	## The low fence she can jump with one click. The tall one needs the second jump,
 	## and she is told so before she gets there.
 	while player.global_position.z > LOW_FENCE_NEAR:
-		await get_tree().process_frame
-	dialog.say_line(Names.witch, "A fence. Right click to jump over it.")
-	await dialog.finished
+		if not await _frame():
+			return
+	hud.guide_text = "A fence. Right click to jump over it."
 	while player.global_position.z > LOW_FENCE_PAST:
-		await get_tree().process_frame
+		if not await _frame():
+			return
 	while player.global_position.z > TALL_FENCE_NEAR:
-		await get_tree().process_frame
-	dialog.say_line(Names.witch, "A taller fence. Jump, then right click again in the air.")
-	await dialog.finished
+		if not await _frame():
+			return
+	hud.guide_text = "A taller fence. Jump, then right click again in the air."
 	while player.global_position.z > TALL_FENCE_PAST:
-		await get_tree().process_frame
-	dialog.say_line(Names.witch, "More goblins! And look, a toad sticker.")
+		if not await _frame():
+			return
+	hud.guide_text = ""
+	while player.global_position.z > PIT_EDGE_NEAR:
+		if not await _frame():
+			return
+	hud.guide_text = "And look, a toad sticker."
+	_say("And look, a toad sticker.")
 	await dialog.finished
+	if not _alive():
+		return
 	hud.guide_text = "Go on through the gate to the playground."
 
 
 func _to_the_playground() -> void:
 	while router.room != "playground":
-		await get_tree().process_frame
+		if not await _frame():
+			return
 	hud.guide_text = ""
 	if not ComponentPocket.has_carrier(SpellSpec.Carrier.PINCH):
 		var room: Node3D = router.room_node
@@ -191,14 +271,72 @@ func _to_the_playground() -> void:
 			ComponentCache.make(room, SALT_AT, SpellSpec.Carrier.PINCH)
 		hud.guide_text = "The saltshaker is by the gate. Pick it up."
 		while not ComponentPocket.has_carrier(SpellSpec.Carrier.PINCH):
-			await get_tree().process_frame
-	dialog.say_line(Names.witch, SALT_TEXT)
+			if not await _frame():
+				return
+	_say(SALT_TEXT)
 	await dialog.finished
 
 
 func _finish() -> void:
 	hud.guide_text = ""
+	if cat != null and is_instance_valid(cat):
+		cat._errand_cool = 0.0
 	queue_free()
+
+
+## ------------------------------------------------------------------ the shelf
+
+func _shelf_knock(cat_ref: Cat, item: Pickup) -> void:
+	## Ask the cat for the next thing on the shelf, wait for it to come down, then take
+	## it at once. It is hers before it has stopped bouncing.
+	if cat_ref == null or not is_instance_valid(cat_ref) or item == null or not is_instance_valid(item):
+		return
+	if item.is_high_shelf():
+		cat_ref.knock_item(item)
+	while is_instance_valid(item) and item.is_high_shelf():
+		if not await _frame():
+			return
+	while is_instance_valid(item) and item.is_falling():
+		if not await _frame():
+			return
+	if _alive() and is_instance_valid(item) and not item.is_collected():
+		item.collect_now()
+
+
+func _drag_to_potion(guide: String, index: int, kind: int, value: int) -> void:
+	## She drags the sticker from the shoebox into the potion stack herself. The book
+	## stays open on the stickers page until the sticker is in place. If she shuts the
+	## book first, it opens again for her.
+	hud.guide_text = guide
+	spellbook.set_hint(guide)
+	while true:
+		if not _alive():
+			return
+		var recipe: Vector3i = spellbook.stack_recipe(index)
+		var placed: int = recipe.x if kind == SpellSticker.Kind.GLITTER else recipe.y
+		if placed == value:
+			break
+		if not spellbook.is_open():
+			spellbook.open(true)
+			spellbook.show_page(0)
+			spellbook.set_hint(guide)
+		if not await _frame():
+			return
+	spellbook.set_hint("")
+	hud.guide_text = ""
+
+
+func _close_book() -> void:
+	## The witch closes the book herself. Esc or Space does it, and the beat goes on.
+	hud.guide_text = "Esc or Space closes the book."
+	while spellbook.is_open():
+		if not await _frame():
+			return
+	hud.guide_text = ""
+
+
+func _say(line: String) -> void:
+	dialog.say_line(Names.witch, line)
 
 
 ## ------------------------------------------------------------------ the fight
@@ -230,5 +368,21 @@ func _goblins_alive() -> bool:
 
 ## ------------------------------------------------------------------ waiting
 
+func _alive() -> bool:
+	## False once the scene is being torn down for a restart.
+	return is_inside_tree()
+
+
+func _frame() -> bool:
+	## Wait one frame. False when the tutorial has left the tree, so a restart
+	## stops the story cleanly instead of waking a freed script.
+	if not is_inside_tree():
+		return false
+	await get_tree().process_frame
+	return is_inside_tree()
+
+
 func _wait(seconds: float) -> void:
+	if not is_inside_tree():
+		return
 	await get_tree().create_timer(seconds).timeout

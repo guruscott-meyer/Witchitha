@@ -1,13 +1,13 @@
 class_name Shoebox extends Control
-## The cardboard box under the potions. Every sticker she is not using sits here in a
-## loose, random pile. The stickers use a jittered grid, so they touch and overlap a
-## little but never hide each other.
+## The cardboard box under the potions. Every loose sticker copy sits here in a
+## random pile, duplicates included. The stickers use a jittered grid, so they touch
+## and overlap a little but never hide each other.
 
 signal sticker_dropped(sticker: SpellSticker)
 
-## Twelve one-inch stickers across and two rows deep, so a full book fits.
-const COLS := 12
-const ROWS := 2
+## Sixteen stickers across and three rows deep, so a box full of duplicates fits.
+const COLS := 16
+const ROWS := 3
 const PAD := Vector2(24.0, 40.0)
 const PAD_BOTTOM := 10.0
 
@@ -109,7 +109,8 @@ func _can_drop_data(_at_position: Vector2, data: Variant) -> bool:
 	if not (data is Dictionary):
 		return false
 	var dict: Dictionary = data
-	return dict.get("sticker") is SpellSticker
+	var sticker := dict.get("sticker") as SpellSticker
+	return sticker != null and sticker.in_box
 
 
 func _drop_data(_at_position: Vector2, data: Variant) -> void:

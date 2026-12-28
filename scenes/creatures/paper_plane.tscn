@@ -1,0 +1,52 @@
+[gd_scene format=3]
+
+[sub_resource type="StandardMaterial3D" id="StandardMaterial3D_wgs1s"]
+albedo_color = Color(0.94, 0.91, 0.82, 1)
+roughness = 0.95
+
+[sub_resource type="BoxMesh" id="BoxMesh_2ghin"]
+size = Vector3(0.11, 0.05, 0.68)
+
+[sub_resource type="BoxMesh" id="BoxMesh_ifnbq"]
+size = Vector3(0.48, 0.025, 0.3)
+
+[sub_resource type="BoxMesh" id="BoxMesh_ljv10"]
+size = Vector3(0.48, 0.025, 0.3)
+
+[sub_resource type="StandardMaterial3D" id="StandardMaterial3D_gttho"]
+albedo_color = Color(0.82, 0.78, 0.68, 1)
+roughness = 0.95
+
+[sub_resource type="BoxMesh" id="BoxMesh_gyn4p"]
+size = Vector3(0.2, 0.02, 0.2)
+
+[sub_resource type="BoxMesh" id="BoxMesh_gtxkb"]
+size = Vector3(0.045, 0.14, 0.22)
+
+[node name="PaperPlane" type="Node3D" unique_id=843544137]
+
+[node name="Visual" type="Node3D" parent="." unique_id=2003750377]
+
+[node name="Spine" type="MeshInstance3D" parent="Visual" unique_id=1133154199]
+material_override = SubResource("StandardMaterial3D_wgs1s")
+mesh = SubResource("BoxMesh_2ghin")
+
+[node name="WingLeft" type="MeshInstance3D" parent="Visual" unique_id=1719852001]
+transform = Transform3D(0.9838437, -0.17902958, 0, 0.17902958, 0.9838437, 0, 0, 0, 1, -0.25, 0.02, 0.03)
+material_override = SubResource("StandardMaterial3D_wgs1s")
+mesh = SubResource("BoxMesh_ifnbq")
+
+[node name="WingRight" type="MeshInstance3D" parent="Visual" unique_id=716685390]
+transform = Transform3D(0.9838437, 0.17902958, 0, -0.17902958, 0.9838437, 0, 0, 0, 1, 0.25, 0.02, 0.03)
+material_override = SubResource("StandardMaterial3D_wgs1s")
+mesh = SubResource("BoxMesh_ljv10")
+
+[node name="Keel" type="MeshInstance3D" parent="Visual" unique_id=1684286203]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0, 0.025, 0.26)
+material_override = SubResource("StandardMaterial3D_gttho")
+mesh = SubResource("BoxMesh_gyn4p")
+
+[node name="Fin" type="MeshInstance3D" parent="Visual" unique_id=246177212]
+transform = Transform3D(1, 0, 0, 0, 0.9800666, -0.19866933, 0, 0.19866933, 0.9800666, 0, 0.085, 0.22)
+material_override = SubResource("StandardMaterial3D_gttho")
+mesh = SubResource("BoxMesh_gtxkb")

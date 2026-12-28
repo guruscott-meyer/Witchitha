@@ -1,0 +1,64 @@
+[gd_scene format=3]
+
+[sub_resource type="StandardMaterial3D" id="StandardMaterial3D_dq0dd"]
+albedo_color = Color(0.2, 0.24, 0.42, 1)
+roughness = 0.95
+
+[sub_resource type="CylinderMesh" id="CylinderMesh_kabig"]
+top_radius = 0.165
+bottom_radius = 0.165
+height = 0.022
+radial_segments = 12
+
+[sub_resource type="CylinderMesh" id="CylinderMesh_0c182"]
+top_radius = 0.006
+bottom_radius = 0.1
+height = 0.18
+radial_segments = 12
+
+[sub_resource type="StandardMaterial3D" id="StandardMaterial3D_lqyo5"]
+albedo_color = Color(0.88, 0.88, 0.94, 1)
+roughness = 0.95
+
+[sub_resource type="CylinderMesh" id="CylinderMesh_5im4b"]
+top_radius = 0.104
+bottom_radius = 0.104
+height = 0.035
+radial_segments = 12
+
+[sub_resource type="StandardMaterial3D" id="StandardMaterial3D_p6j7x"]
+albedo_color = Color(0.95, 0.9, 0.7, 1)
+roughness = 0.95
+
+[sub_resource type="SphereMesh" id="SphereMesh_icvqf"]
+radius = 0.03
+height = 0.06
+radial_segments = 12
+rings = 6
+
+[node name="Hat" type="Node3D" unique_id=1708260583]
+
+[node name="Head" type="Node3D" parent="." unique_id=75509385]
+
+[node name="Pivot" type="Node3D" parent="Head" unique_id=917253175]
+transform = Transform3D(0.9959527, 0.08987855, 0, -0.08987855, 0.9959527, 0, 0, 0, 1, 0, 0.055, 0)
+
+[node name="Brim" type="MeshInstance3D" parent="Head/Pivot" unique_id=71885468]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0, 0.015, 0)
+material_override = SubResource("StandardMaterial3D_dq0dd")
+mesh = SubResource("CylinderMesh_kabig")
+
+[node name="Crown" type="MeshInstance3D" parent="Head/Pivot" unique_id=944894255]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0, 0.11, 0)
+material_override = SubResource("StandardMaterial3D_dq0dd")
+mesh = SubResource("CylinderMesh_0c182")
+
+[node name="Band" type="MeshInstance3D" parent="Head/Pivot" unique_id=2146367134]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0, 0.045, 0)
+material_override = SubResource("StandardMaterial3D_lqyo5")
+mesh = SubResource("CylinderMesh_5im4b")
+
+[node name="Star" type="MeshInstance3D" parent="Head/Pivot" unique_id=1317504473]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0, 0.21, 0)
+material_override = SubResource("StandardMaterial3D_p6j7x")
+mesh = SubResource("SphereMesh_icvqf")

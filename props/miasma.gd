@@ -1,6 +1,7 @@
 class_name Miasma extends Node3D
-## A cloud of sick air. Any monster that stands in it gets sick for a few seconds,
-## and a sick monster takes 50% more damage from every hit. It has no collision.
+## A cloud of sick air. Any monster or the witch that stands in it gets sick for a few
+## seconds. A sick monster moves slower and attacks less often, and a sick witch
+## moves and casts slower. It has no collision.
 
 ## How long a monster stays sick after leaving the cloud.
 const SICK_TIME := 6.0
@@ -52,14 +53,23 @@ func _physics_process(delta: float) -> void:
 	_check = CHECK_TIME
 	for node in get_tree().get_nodes_in_group("monster"):
 		var monster := node as BaseMonster
-		if monster == null or monster.dead:
-			continue
-		var gap := Vector2(monster.global_position.x - global_position.x,
-			monster.global_position.z - global_position.z).length()
-		if gap > radius:
-			continue
-		if absf(monster.global_position.y - global_position.y) > SICK_HEIGHT:
+		if monster == null or monster.dead or not _in_cloud(monster.global_position):
 			continue
 		if monster.apply_poison(SICK_TIME) and not GameState.sick_hint_shown:
 			GameState.sick_hint_shown = true
-			GameState.toast.emit("Sick monsters take 50% more damage!")
+			GameState.toast.emit("Sick monsters move slower and attack less often!")
+	var girl := get_tree().get_first_node_in_group("player") as Girl
+	if girl != null and _in_cloud(girl.global_position):
+		var was_well := girl.poisoned <= 0.0
+		girl.apply_poison(SICK_TIME)
+		if was_well and not GameState.player_sick_hint_shown:
+			GameState.player_sick_hint_shown = true
+			GameState.toast.emit("You are sick! You move and cast slower.")
+
+
+func _in_cloud(at: Vector3) -> bool:
+	## True for a point inside the cloud's reach: wide, but only near the floor.
+	var gap := Vector2(at.x - global_position.x, at.z - global_position.z).length()
+	if gap > radius:
+		return false
+	return absf(at.y - global_position.y) <= SICK_HEIGHT

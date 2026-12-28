@@ -17,6 +17,8 @@ class_name BoilerGolem extends BaseMonster
 
 signal defeated
 
+const SCENE := preload("res://scenes/creatures/boiler_golem.tscn")
+
 const BOSS_HP := 900.0
 const BOSS_SPEED := 2.1
 ## The golem is built at this scale, so it towers over the goblins.
@@ -43,15 +45,6 @@ const SLAM_COOLDOWN := 5.2
 const PUDDLE_RADIUS := 3.0
 const MAX_PUDDLES := 3
 
-const IRON := Color(0.5, 0.56, 0.63)
-const IRON_DARK := Color(0.31, 0.35, 0.41)
-const PLATE := Color(0.6, 0.66, 0.72)
-const RUST := Color(0.66, 0.38, 0.26)
-const COPPER := Color(0.78, 0.56, 0.34)
-const BRASS := Color(0.88, 0.72, 0.36)
-const COAL := Color(0.15, 0.14, 0.15)
-const DIAL := Color(0.94, 0.92, 0.84)
-const NEEDLE := Color(0.8, 0.22, 0.2)
 const EMBER := Color(1.0, 0.5, 0.2)
 
 var display_name := "Boiler Golem"
@@ -67,7 +60,6 @@ var _slam_wait := 2.4
 var _slam_air := false
 var _slam_time := 0.0
 var _wobble := 0.0
-var _bob_phase := 0.0
 var _puddles: Array[Puddle] = []
 ## The goblin henchmen that come out while it lives.
 var _henchmen: BossHenchmen
@@ -100,154 +92,16 @@ func _build() -> void:
 	shape.shape = capsule
 	shape.position.y = capsule.height * 0.5
 	add_child(shape)
-	_build_body()
-
-
-func _build_body() -> void:
-	_visual = Node3D.new()
-	_visual.name = "Visual"
-	add_child(_visual)
-	_visual.scale = Vector3.ONE * BODY_SCALE
-
-	# heavy flat feet: boiler base plates, with a pipe shin and a copper knee
-	for side in [-1.0, 1.0]:
-		var sx: float = side
-		register_mesh(Grey.mesh_box(_visual, Vector3(sx * 0.26, 0.08, 0.06),
-			Vector3(0.36, 0.16, 0.5), IRON_DARK), IRON_DARK)
-		register_mesh(Grey.mesh_cylinder(_visual, Vector3(sx * 0.26, 0.2, 0.02),
-			0.19, 0.08, RUST), RUST)
-		register_mesh(Grey.mesh_cylinder(_visual, Vector3(sx * 0.26, 0.4, 0.0),
-			0.13, 0.36, IRON), IRON)
-		register_mesh(Grey.mesh_sphere(_visual, Vector3(sx * 0.26, 0.63, 0.0),
-			0.16, COPPER), COPPER)
-
-	# a wide pipe manifold for hips, with a rusted flange at each end
-	register_mesh(Grey.mesh_cylinder(_visual, Vector3(0.0, 0.74, 0.0),
-		0.16, 0.68, IRON_DARK, Vector3(0.0, 0.0, PI * 0.5)), IRON_DARK)
-	for side in [-1.0, 1.0]:
-		var sx: float = side
-		register_mesh(Grey.mesh_cylinder(_visual, Vector3(sx * 0.33, 0.74, 0.0),
-			0.19, 0.07, RUST, Vector3(0.0, 0.0, PI * 0.5)), RUST)
-
-	# the big upright boiler: belly and chest, with riveted bands and a capped top
-	register_mesh(Grey.mesh_cylinder(_visual, Vector3(0.0, 1.16, 0.0),
-		0.4, 0.86, PLATE, Vector3.ZERO, 0.34), PLATE)
-	register_mesh(Grey.mesh_cylinder(_visual, Vector3(0.0, 0.88, 0.0),
-		0.43, 0.08, RUST), RUST)
-	register_mesh(Grey.mesh_cylinder(_visual, Vector3(0.0, 1.42, 0.0),
-		0.38, 0.07, RUST), RUST)
-	register_mesh(Grey.mesh_cylinder(_visual, Vector3(0.0, 1.64, 0.0),
-		0.3, 0.12, IRON_DARK, Vector3.ZERO, 0.22), IRON_DARK)
-	for rx in [-0.3, -0.18, -0.06, 0.06, 0.18, 0.3]:
-		var rz := sqrt(maxf(0.38 * 0.38 - rx * rx, 0.0))
-		Grey.mesh_sphere(_visual, Vector3(rx, 1.42, rz + 0.01), 0.026, IRON_DARK)
-
-	# the furnace door on its chest, glowing hot behind iron grate bars
-	register_mesh(Grey.mesh_box(_visual, Vector3(0.0, 1.1, 0.375),
-		Vector3(0.44, 0.38, 0.07), IRON_DARK), IRON_DARK)
-	var fire := Grey.mesh_box(_visual, Vector3(0.0, 1.1, 0.415),
-		Vector3(0.3, 0.22, 0.03), EMBER)
-	fire.material_override = Grey.mat(EMBER, true, 1.4)
-	for gy in [1.03, 1.1, 1.17]:
-		Grey.mesh_box(_visual, Vector3(0.0, gy, 0.435),
-			Vector3(0.32, 0.035, 0.03), IRON_DARK)
-	for rx in [-0.18, 0.18]:
-		for ry in [0.96, 1.24]:
-			Grey.mesh_sphere(_visual, Vector3(rx, ry, 0.375), 0.026, PLATE)
-	# a brass pressure gauge beside the door and a copper maker's plate
-	Grey.mesh_cylinder(_visual, Vector3(0.24, 1.4, 0.3),
-		0.085, 0.06, BRASS, Vector3(PI * 0.5, 0.0, 0.0))
-	Grey.mesh_cylinder(_visual, Vector3(0.24, 1.4, 0.335),
-		0.065, 0.02, DIAL, Vector3(PI * 0.5, 0.0, 0.0))
-	Grey.mesh_box(_visual, Vector3(0.24, 1.41, 0.35),
-		Vector3(0.02, 0.075, 0.015), NEEDLE, Vector3(0.0, 0.0, 0.55))
-	register_mesh(Grey.mesh_box(_visual, Vector3(-0.22, 1.42, 0.29),
-		Vector3(0.14, 0.08, 0.02), BRASS), BRASS)
-
-	# a short pipe neck and a small round boiler for a head
-	register_mesh(Grey.mesh_cylinder(_visual, Vector3(0.0, 1.71, 0.0),
-		0.11, 0.12, IRON_DARK), IRON_DARK)
-	register_mesh(Grey.mesh_cylinder(_visual, Vector3(0.0, 1.87, 0.0),
-		0.23, 0.36, PLATE, Vector3.ZERO, 0.2), PLATE)
-	register_mesh(Grey.mesh_cylinder(_visual, Vector3(0.0, 1.7, 0.0),
-		0.25, 0.06, RUST), RUST)
-	register_mesh(Grey.mesh_cylinder(_visual, Vector3(0.0, 2.06, 0.0),
-		0.2, 0.07, IRON_DARK, Vector3.ZERO, 0.12), IRON_DARK)
-	# a dark visor slot with two hot ember eyes
-	register_mesh(Grey.mesh_box(_visual, Vector3(0.0, 1.93, 0.19),
-		Vector3(0.32, 0.11, 0.06), COAL), COAL)
-	for side in [-1.0, 1.0]:
-		var sx: float = side
-		var eye := Grey.mesh_sphere(_visual, Vector3(sx * 0.09, 1.93, 0.215), 0.048, EMBER)
-		eye.material_override = Grey.mat(EMBER, true, 1.5)
-	# a riveted mouth hatch with one glowing slit
-	register_mesh(Grey.mesh_box(_visual, Vector3(0.0, 1.79, 0.19),
-		Vector3(0.2, 0.1, 0.05), IRON_DARK), IRON_DARK)
-	var mouth_slit := Grey.mesh_box(_visual, Vector3(0.0, 1.79, 0.22),
-		Vector3(0.13, 0.03, 0.02), EMBER)
-	mouth_slit.material_override = Grey.mat(EMBER, true, 1.3)
-	# a short chimney on top of its head, with a glowing coal
-	register_mesh(Grey.mesh_cylinder(_visual, Vector3(0.09, 2.18, -0.04),
-		0.08, 0.24, IRON_DARK), IRON_DARK)
-	register_mesh(Grey.mesh_cylinder(_visual, Vector3(0.09, 2.31, -0.04),
-		0.11, 0.05, RUST), RUST)
-	var top_coal := Grey.mesh_sphere(_visual, Vector3(0.09, 2.33, -0.04), 0.055, EMBER)
-	top_coal.material_override = Grey.mat(EMBER, true, 1.5)
-
-	# round flange shoulders and pipe arms with copper elbow joints
-	for side in [-1.0, 1.0]:
-		var sx: float = side
-		register_mesh(Grey.mesh_sphere(_visual, Vector3(sx * 0.47, 1.5, 0.0),
-			0.2, IRON_DARK), IRON_DARK)
-		register_mesh(Grey.mesh_cylinder(_visual, Vector3(sx * 0.62, 1.5, 0.0),
-			0.16, 0.08, RUST, Vector3(0.0, 0.0, PI * 0.5)), RUST)
-		register_mesh(Grey.mesh_cylinder(_visual, Vector3(sx * 0.64, 1.27, 0.02),
-			0.1, 0.44, IRON), IRON)
-		register_mesh(Grey.mesh_sphere(_visual, Vector3(sx * 0.64, 1.04, 0.03),
-			0.14, COPPER), COPPER)
-		register_mesh(Grey.mesh_cylinder(_visual, Vector3(sx * 0.64, 0.86, 0.13),
-			0.11, 0.4, IRON_DARK, Vector3(0.45, 0.0, 0.0)), IRON_DARK)
-		register_mesh(Grey.mesh_box(_visual, Vector3(sx * 0.64, 0.65, 0.23),
-			Vector3(0.22, 0.16, 0.22), IRON_DARK), IRON_DARK)
-
-	# the left hand is a two-prong pipe clamp
-	for fz in [-0.07, 0.07]:
-		register_mesh(Grey.mesh_cylinder(_visual, Vector3(-0.64, 0.55, 0.24 + fz),
-			0.045, 0.2, IRON, Vector3.ZERO, 0.03), IRON)
-	# the right hand grips a heavy pipe club with a rusted coupling at the end
-	register_mesh(Grey.mesh_cylinder(_visual, Vector3(0.68, 0.78, 0.32),
-		0.065, 1.05, IRON_DARK, Vector3(PI * 0.38, 0.0, 0.18)), IRON_DARK)
-	register_mesh(Grey.mesh_cylinder(_visual, Vector3(0.75, 1.06, 0.46),
-		0.13, 0.05, COPPER, Vector3(PI * 0.38, 0.0, 0.18)), COPPER)
-	register_mesh(Grey.mesh_cylinder(_visual, Vector3(0.78, 1.14, 0.53),
-		0.11, 0.18, RUST, Vector3(PI * 0.38, 0.0, 0.18)), RUST)
-
-	# a heavy tank across its back, with rivet flanges and two smoking chimneys
-	register_mesh(Grey.mesh_cylinder(_visual, Vector3(0.0, 1.28, -0.42),
-		0.25, 0.74, IRON_DARK, Vector3(0.0, 0.0, PI * 0.5)), IRON_DARK)
-	for side in [-1.0, 1.0]:
-		var sx: float = side
-		register_mesh(Grey.mesh_cylinder(_visual, Vector3(sx * 0.39, 1.28, -0.42),
-			0.28, 0.08, RUST, Vector3(0.0, 0.0, PI * 0.5)), RUST)
-		register_mesh(Grey.mesh_cylinder(_visual, Vector3(sx * 0.2, 1.62, -0.42),
-			0.06, 0.3, IRON_DARK), IRON_DARK)
-		register_mesh(Grey.mesh_cylinder(_visual, Vector3(sx * 0.2, 1.78, -0.42),
-			0.08, 0.05, RUST), RUST)
-		var coal := Grey.mesh_sphere(_visual, Vector3(sx * 0.2, 1.8, -0.42), 0.05, EMBER)
-		coal.material_override = Grey.mat(EMBER, true, 1.5)
-		# copper pipes run from the back tank down to the hips
-		register_mesh(Grey.mesh_cylinder(_visual, Vector3(sx * 0.32, 0.95, -0.3),
-			0.045, 0.52, COPPER), COPPER)
-	register_mesh(Grey.mesh_cylinder(_visual, Vector3(0.0, 1.6, -0.3),
-		0.045, 0.42, COPPER), COPPER)
+	_visual = _use_visual(SCENE)
+	_anim.play("bob")
+	_anim.speed_scale = 6.0
 
 
 func _think(delta: float) -> void:
 	if player == null or not is_instance_valid(player):
 		return
-	_bob_phase += delta * 6.0
-	if _visual != null:
-		_visual.position.y = absf(sin(_bob_phase)) * 0.06
+	if _anim != null:
+		_anim.speed_scale = 6.0
 	_attack_wait = maxf(_attack_wait - delta, 0.0)
 	_volley_wait = maxf(_volley_wait - delta, 0.0)
 	_slam_wait = maxf(_slam_wait - delta, 0.0)
@@ -300,7 +154,8 @@ func _think(delta: float) -> void:
 		rotation.y = atan2(dir.x, dir.z)
 	if is_on_floor():
 		velocity.y = 2.4
-	_bob_phase += delta * 2.0
+	if _anim != null:
+		_anim.speed_scale = 8.0
 
 
 func _update_statuses(delta: float) -> void:
@@ -330,7 +185,8 @@ func _return_home() -> void:
 		velocity.x = dir.x * move_speed
 		velocity.z = dir.z * move_speed
 		rotation.y = atan2(dir.x, dir.z)
-		_bob_phase += 0.2
+		if _anim != null:
+			_anim.speed_scale = 8.0
 		return
 	velocity.x = 0.0
 	velocity.z = 0.0
@@ -402,7 +258,8 @@ func _land_slam() -> void:
 		var gap := Vector2(player.global_position.x - global_position.x,
 			player.global_position.z - global_position.z).length()
 		if gap <= SLAM_HIT_RADIUS and absf(player.global_position.y - global_position.y) < 1.8:
-			player.take_damage()
+			# The hot slam sets her alight.
+			player.take_damage(GameState.PIECE_HP, ReactionTable.monster_status(SpellSpec.Glitter.RED))
 	_spawn_puddle()
 	_slam_wait = SLAM_COOLDOWN
 	_attack_wait = ATTACK_GAP

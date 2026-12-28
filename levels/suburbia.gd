@@ -2,8 +2,8 @@ class_name Suburbia extends Node3D
 ## The hub world: the streets of suburbia. Main Street runs across the map, High Street
 ## runs north from it to the town square, and the way back to the playground is on the
 ## south side of Main Street. Ogres spawn on a timer, and some bring goblins along.
-## There are no spell stickers here: breaks pay glitter and hearts, and jars of glitter
-## stand about the town. The hospital, the open air market, the school, the laundromat
+## No spell stickers are placed here, though breaks can throw out a random one; jars
+## of glitter stand about the town. The hospital, the open air market, the school, the laundromat
 ## and fire station, the town hall and the hidden lane are shut until the playground or
 ## the story opens them.
 

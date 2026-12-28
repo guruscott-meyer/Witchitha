@@ -18,6 +18,8 @@ class_name SnowGlobeQueen extends BaseMonster
 
 signal defeated
 
+const SCENE := preload("res://scenes/creatures/snow_globe_queen.tscn")
+
 const BOSS_HP := 900.0
 const BOSS_SPEED := 2.3
 ## The Queen is tall and slender, so she towers over the goblins.
@@ -47,17 +49,9 @@ const SLIDE_SPEED := 11.0
 const SLIDE_MAX := 0.9
 const DRESS_PIECES := 12
 
-const GLASS := Color(0.64, 0.86, 0.94)
 const GLASS_LIGHT := Color(0.82, 0.95, 1.0)
 const CERAMIC := Color(0.86, 0.52, 0.38)
-const CERAMIC_COOL := Color(0.58, 0.68, 0.84)
-const CREAM := Color(0.92, 0.88, 0.8)
-const SNOW := Color(0.95, 0.97, 1.0)
 const ICE := Color(0.72, 0.92, 1.0)
-const SKIN := Color(0.94, 0.84, 0.76)
-const HAIR := Color(0.78, 0.88, 0.96)
-const GOLD := Color(0.88, 0.76, 0.4)
-const DARK := Color(0.18, 0.18, 0.24)
 
 var display_name := "Snow Globe Queen"
 ## The HUD boss bar takes this colour.
@@ -67,13 +61,12 @@ var home := Vector3.ZERO
 
 var _visual: Node3D
 var _staff: Node3D
+var _staff_anim: AnimationPlayer
 var _frozen_mark: Node3D
 var _dress_pieces: Array[MeshInstance3D] = []
 var _dress_kept := 0
 var _attack_wait := 1.0
 var _cast_wait := 1.8
-var _raise := 0.0
-var _bob_phase := 0.0
 var _wobble := 0.0
 var _sliding := false
 var _slide_time := 0.0
@@ -111,99 +104,22 @@ func _build() -> void:
 	shape.shape = capsule
 	shape.position.y = capsule.height * 0.5
 	add_child(shape)
-	_build_body()
-	_build_frozen_mark()
-
-
-func _build_body() -> void:
-	_visual = Node3D.new()
-	_visual.name = "Visual"
-	add_child(_visual)
-	_visual.scale = Vector3.ONE * BODY_SCALE
-
-	# The snow globe: a ceramic base, a glass globe for the skirt, and snow inside it.
-	register_mesh(Grey.mesh_cylinder(_visual, Vector3(0.0, 0.12, 0.0), 0.52, 0.24, CERAMIC), CERAMIC)
-	register_mesh(Grey.mesh_cylinder(_visual, Vector3(0.0, 0.27, 0.0), 0.56, 0.07, CREAM), CREAM)
-	var globe := Grey.mesh_sphere(_visual, Vector3(0.0, 0.74, 0.0), 0.5, GLASS)
-	globe.scale = Vector3(1.0, 1.12, 1.0)
-	register_mesh(globe, GLASS)
-	for spot in [
-		Vector3(0.3, 0.95, 0.32), Vector3(-0.34, 0.82, 0.26), Vector3(0.12, 0.56, 0.48),
-		Vector3(-0.22, 0.62, -0.42), Vector3(0.4, 0.68, -0.2), Vector3(0.0, 1.08, 0.3),
-		Vector3(-0.12, 0.42, 0.45), Vector3(0.25, 0.45, -0.42),
-	]:
-		Grey.mesh_sphere(_visual, spot, 0.055, SNOW)
-
-	# Glass shards and ceramic plates dress the globe. They break off as she loses hearts.
-	for i in DRESS_PIECES:
-		var angle := TAU * float(i) / float(DRESS_PIECES)
-		var radius := 0.5
-		var y := 0.46 + float(i % 3) * 0.21
-		var piece_colour := GLASS_LIGHT if i % 2 == 0 else (CERAMIC_COOL if i % 4 == 1 else CERAMIC)
-		var piece_size := Vector3(0.16, 0.36, 0.06) if i % 2 == 0 else Vector3(0.22, 0.26, 0.07)
-		var piece_pos := Vector3(cos(angle) * radius, y, sin(angle) * radius)
-		var piece_rot := Vector3(0.14 * float(i % 3 - 1), -angle + PI * 0.5, 0.2 * float(i % 2 * 2 - 1))
-		var piece := Grey.mesh_box(_visual, piece_pos, piece_size, piece_colour, piece_rot)
-		register_mesh(piece, piece_colour)
-		_dress_pieces.append(piece)
+	_visual = _use_visual(SCENE)
+	_staff = _visual.get_node("Staff") as Node3D
+	_frozen_mark = _scene_root.get_node("Frozen") as Node3D
+	_staff_anim = _scene_root.get_node("StaffPlayer") as AnimationPlayer
+	_dress_pieces.clear()
+	for node in _scene_root.find_children("*", "MeshInstance3D", true, false):
+		if node.has_meta("dress_piece"):
+			_dress_pieces.append(node as MeshInstance3D)
+	_dress_pieces.sort_custom(_by_dress_index)
 	_dress_kept = _dress_pieces.size()
-
-	# Waist, ceramic bodice and glass shoulders.
-	register_mesh(Grey.mesh_cylinder(_visual, Vector3(0.0, 1.16, 0.0), 0.3, 0.14, CERAMIC), CERAMIC)
-	register_mesh(Grey.mesh_cylinder(_visual, Vector3(0.0, 1.43, 0.0), 0.3, 0.5, CERAMIC_COOL, Vector3.ZERO, 0.2), CERAMIC_COOL)
-	register_mesh(Grey.mesh_sphere(_visual, Vector3(-0.27, 1.65, 0.0), 0.13, GLASS_LIGHT), GLASS_LIGHT)
-	register_mesh(Grey.mesh_sphere(_visual, Vector3(0.27, 1.65, 0.0), 0.13, GLASS_LIGHT), GLASS_LIGHT)
-	# Arms: the left hangs, the right lifts the glass staff.
-	register_mesh(Grey.mesh_cylinder(_visual, Vector3(-0.35, 1.4, 0.05), 0.065, 0.5, CERAMIC_COOL, Vector3(0.1, 0.0, 0.22)), CERAMIC_COOL)
-	register_mesh(Grey.mesh_sphere(_visual, Vector3(-0.41, 1.13, 0.08), 0.07, SKIN), SKIN)
-	register_mesh(Grey.mesh_cylinder(_visual, Vector3(0.38, 1.42, 0.12), 0.065, 0.46, CERAMIC_COOL, Vector3(0.45, 0.0, -0.35)), CERAMIC_COOL)
-	register_mesh(Grey.mesh_sphere(_visual, Vector3(0.52, 1.28, 0.25), 0.07, SKIN), SKIN)
-	# Neck, face, icy hair and a small crown.
-	register_mesh(Grey.mesh_cylinder(_visual, Vector3(0.0, 1.73, 0.0), 0.07, 0.1, SKIN), SKIN)
-	register_mesh(Grey.mesh_sphere(_visual, Vector3(0.0, 1.9, 0.0), 0.19, SKIN), SKIN)
-	register_mesh(Grey.mesh_sphere(_visual, Vector3(0.0, 1.94, -0.06), 0.21, HAIR), HAIR)
-	register_mesh(Grey.mesh_sphere(_visual, Vector3(0.0, 2.08, -0.08), 0.12, HAIR), HAIR)
-	register_mesh(Grey.mesh_cylinder(_visual, Vector3(0.0, 1.62, -0.16), 0.14, 0.62, HAIR, Vector3(0.12, 0.0, 0.0), 0.08), HAIR)
-	for side in [-1.0, 1.0]:
-		var sx: float = side
-		Grey.mesh_sphere(_visual, Vector3(sx * 0.07, 1.93, 0.17), 0.026, DARK)
-	register_mesh(Grey.mesh_cylinder(_visual, Vector3(0.0, 2.17, 0.0), 0.16, 0.07, GOLD), GOLD)
-	for i in 4:
-		var ca := TAU * float(i) / 4.0 + PI * 0.25
-		var spike_colour := GLASS_LIGHT if i % 2 == 0 else CERAMIC
-		register_mesh(Grey.mesh_cylinder(_visual, Vector3(cos(ca) * 0.12, 2.26, sin(ca) * 0.12),
-			0.05, 0.17, spike_colour, Vector3.ZERO, 0.005), spike_colour)
-
-	# The glass staff: a long glass rod with a glowing snow-star on top.
-	_staff = Node3D.new()
-	_staff.name = "Staff"
-	_visual.add_child(_staff)
-	_staff.position = Vector3(0.54, 0.0, 0.2)
-	register_mesh(Grey.mesh_cylinder(_staff, Vector3(0.0, 1.3, 0.0), 0.035, 2.4, GLASS_LIGHT), GLASS_LIGHT)
-	register_mesh(Grey.mesh_sphere(_staff, Vector3(0.0, 0.08, 0.0), 0.06, GLASS), GLASS)
-	var orb := Grey.mesh_sphere(_staff, Vector3(0.0, 2.56, 0.0), 0.14, GLASS_LIGHT)
-	var glow := Grey.mat(GLASS_LIGHT, true, 1.2)
-	orb.material_override = glow
-	for spoke_rot in [Vector3.ZERO, Vector3(0.0, 0.0, PI * 0.25), Vector3(0.0, 0.0, PI * 0.5), Vector3(0.0, 0.0, PI * 0.75)]:
-		var spoke := Grey.mesh_box(_staff, Vector3(0.0, 2.56, 0.0), Vector3(0.44, 0.045, 0.045), GLASS_LIGHT, spoke_rot)
-		spoke.material_override = glow
+	_anim.play("bob")
+	_anim.speed_scale = 1.0
 
 
-func _build_frozen_mark() -> void:
-	## A ring of ice spikes that shows while she is frozen.
-	_frozen_mark = Node3D.new()
-	_frozen_mark.name = "Frozen"
-	add_child(_frozen_mark)
-	var ice := Grey.mat(ICE, true, 1.1)
-	var ring := Grey.mesh_cylinder(_frozen_mark, Vector3(0.0, 0.06, 0.0), 0.72, 0.025, ICE)
-	ring.material_override = ice
-	for i in 6:
-		var a := TAU * float(i) / 6.0
-		var shard := Grey.mesh_cylinder(_frozen_mark,
-			Vector3(cos(a) * 0.62, 0.5 + 0.18 * float(i % 3), sin(a) * 0.62),
-			0.1, 0.7 + 0.25 * float(i % 2), ICE, Vector3(0.18 * sin(a), 0.0, -0.18 * cos(a)), 0.01)
-		shard.material_override = ice
-	_frozen_mark.visible = false
+func _by_dress_index(a: MeshInstance3D, b: MeshInstance3D) -> bool:
+	return int(a.get_meta("dress_index", 0)) < int(b.get_meta("dress_index", 0))
 
 
 func _update_statuses(delta: float) -> void:
@@ -212,16 +128,9 @@ func _update_statuses(delta: float) -> void:
 		return
 	if _henchmen != null:
 		_henchmen.update(delta, self)
-	# The ice rings and her poise keep going even while she is frozen or stunned.
+	# The ice rings and her frozen mark keep going even while she is frozen or stunned.
 	_update_patches(delta)
 	_sync_frozen_mark()
-	_raise = move_toward(_raise, 0.0, delta * 2.4)
-	if _staff != null:
-		_staff.position.y = 0.32 * _raise
-		_staff.rotation.x = 0.3 * _raise
-	if _visual != null:
-		_bob_phase += delta * 2.0
-		_visual.position.y = 0.03 + absf(sin(_bob_phase)) * 0.05
 
 
 func _sync_frozen_mark() -> void:
@@ -312,7 +221,11 @@ func _return_home() -> void:
 	velocity.z = 0.0
 	_attack_wait = 1.0
 	_cast_wait = 1.8
-	_raise = 0.0
+	if _staff_anim != null:
+		_staff_anim.stop()
+	if _staff != null:
+		_staff.position = Vector3(0.54, 0.0, 0.2)
+		_staff.rotation = Vector3.ZERO
 	if hp < max_hp or wet > 0.0 or burning > 0.0 or poisoned > 0.0 or frozen > 0.0 \
 			or stunned > 0.0 or toading > 0.0:
 		hp = max_hp
@@ -346,7 +259,8 @@ func _cast_freeze() -> void:
 	## burst, and anything standing in one takes a hit.
 	if player == null or not is_instance_valid(player):
 		return
-	_raise = 1.0
+	if _staff_anim != null:
+		_staff_anim.play("raise")
 	if _staff != null:
 		DestructionManager.spawn_flash(_staff.to_global(Vector3(0.0, 2.56, 0.0)), GLASS_LIGHT, 0.35)
 	var target := player.global_position
@@ -429,7 +343,8 @@ func _burst_patch(pos: Vector3) -> void:
 		return
 	var gap := Vector2(player.global_position.x - pos.x, player.global_position.z - pos.z).length()
 	if gap <= FREEZE_RADIUS and absf(player.global_position.y - pos.y) < 1.8:
-		player.take_damage()
+		# Her freezing burst freezes the witch too.
+		player.take_damage(GameState.PIECE_HP, ReactionTable.monster_status(SpellSpec.Glitter.BLUE))
 
 
 func _clear_patches() -> void:

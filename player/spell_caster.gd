@@ -15,7 +15,7 @@ const BASE_COOLDOWN := 0.34
 ## Pinch is the cheap, single-shot potion, so it fires more than twice as often as
 ## the others. This is why she keeps it: the fastest damage per second in her book.
 const PINCH_COOLDOWN := 0.18
-## Each potion bottle she finds is one saved spell in her book. The 1-4 keys or the
+## Each potion bottle she finds is one saved spell in her book. The 1-5 keys or the
 ## scroll wheel pick one, and a key only reaches a bottle she owns.
 ## Her aim is the level camera line, so a spell only bends toward a target near it.
 const AIM_ASSIST_DEGREES := 18.0
@@ -25,6 +25,13 @@ const AIM_RANGE := 40.0
 const AIM_HEIGHT := 0.3
 ## How far along her line the reticle sits when nothing is close.
 const RETICLE_REACH := 16.0
+## Twin: the second shot leaves this long after the first. A twin ribbon looks this far
+## from the first target for the target of its second ribbon.
+const TWIN_DELAY := 0.1
+const RIBBON_TWIN_RANGE := 12.0
+## Bubbles drift slowly, so their twin burst waits longer. At 0.1 s the first six have
+## moved only half a metre and the second six land inside them, reading as one spread.
+const BUBBLE_TWIN_DELAY := 0.35
 
 var girl: Girl
 var potion := 0
@@ -90,11 +97,13 @@ func potion_count() -> int:
 
 
 func _process(delta: float) -> void:
-	_cooldown = maxf(_cooldown - delta, 0.0)
-	_muzzle = maxf(_muzzle - delta, 0.0)
+	# Sick slows her cast cooldown, so she casts less often.
+	var pace := girl.status_pace() if girl != null else 1.0
+	_cooldown = maxf(_cooldown - delta * pace, 0.0)
+	_muzzle = maxf(_muzzle - delta * pace, 0.0)
 	if girl == null:
 		return
-	if GameState.running and not suppressed and Input.is_action_pressed("cast"):
+	if GameState.running and not suppressed and not girl.incapacitated() and Input.is_action_pressed("cast"):
 		if girl.has_melee_target():
 			# Close enough to touch: the click is a rake swing, not a cast.
 			girl.melee()
@@ -232,6 +241,10 @@ func cast() -> bool:
 	var data := SpellResolver.resolve(_rolled_colour(paid), carrier, twist)
 	data.paid_colour = paid
 
+	# One yo-yo at a time: she waits for the string to come back to her hand.
+	if data.returning and _yoyo_out():
+		return false
+
 	# Glitter is the only cost. The carrier and the twist are stickers she keeps.
 	GlitterPouch.spend(paid, SpellSpec.SPELL_COST)
 
@@ -249,6 +262,13 @@ func cast_recipe(recipe: Vector3i) -> bool:
 	selection_changed.emit()
 	_cooldown = 0.0
 	return cast()
+
+
+func _yoyo_out() -> bool:
+	for projectile in ProjectilePool.live():
+		if projectile != null and projectile.is_out_for(girl):
+			return true
+	return false
 
 
 func _rolled_colour(paid: int) -> int:
@@ -290,13 +310,23 @@ func _fire(data: SpellData) -> void:
 
 	if data.family == SpellSpec.Family.TETHER:
 		RibbonBeam.spawn(girl.get_parent(), data, origin, dir)
+		if data.twin:
+			_ribbon_twin(data, origin, dir)
 		flash_muzzle(origin, data)
 		return
 
+	_launch_volley(data, origin, dir)
+	if data.twin:
+		_fire_second(data, origin, dir)
+	flash_muzzle(origin, data)
+
+
+func _launch_volley(data: SpellData, origin: Vector3, dir: Vector3) -> void:
+	## One full volley of the carrier: the glyph offsets for soup, a random spread for
+	## bubbles. Twin fires this whole volley again, not one extra shot.
 	var basis := girl.aim_basis()
 	var right := basis.x.normalized()
 	var up := basis.y.normalized()
-
 	for i in data.count:
 		var spawn := origin
 		var shot_dir := dir
@@ -313,22 +343,67 @@ func _fire(data: SpellData) -> void:
 		var projectile := ProjectilePool.acquire()
 		if projectile == null:
 			return
-		projectile.launch(data, spawn, shot_dir)
-
-	if data.twin:
-		_fire_second(data, origin, dir)
-	flash_muzzle(origin, data)
+		projectile.launch(data, spawn, shot_dir, 0, 1.0, girl)
 
 
 func _fire_second(data: SpellData, origin: Vector3, dir: Vector3) -> void:
-	await get_tree().create_timer(0.1).timeout
-	if not is_inside_tree():
+	var delay := BUBBLE_TWIN_DELAY if data.carrier == SpellSpec.Carrier.BUBBLE_SOLUTION else TWIN_DELAY
+	await get_tree().create_timer(delay).timeout
+	if not is_inside_tree() or girl == null:
 		return
 	var copy := data.duplicate_data()
-	for i in copy.count:
-		var p := ProjectilePool.acquire()
-		if p != null:
-			p.launch(copy, origin, dir)
+	_launch_volley(copy, origin, dir)
+
+
+func _ribbon_twin(data: SpellData, origin: Vector3, dir: Vector3) -> void:
+	## Twin ribbon: the first ribbon flies at the targeted enemy or object. The second
+	## ribbon flies at the closest enemy or object to that one.
+	var target := aim_target()
+	var target_point := Vector3.ZERO
+	var exclude: Array = []
+	if target != null:
+		target_point = _aim_point(target)
+		exclude.append(target)
+	else:
+		# No lock: the spot the first ribbon lands on is the target.
+		var far := origin + dir * AIM_RANGE
+		var query := PhysicsRayQueryParameters3D.create(origin, far, Grey.LAYER_WORLD | Grey.LAYER_MONSTER)
+		var hit := girl.get_world_3d().direct_space_state.intersect_ray(query)
+		target_point = far
+		if not hit.is_empty():
+			target_point = hit.get("position")
+			exclude.append(hit.get("collider"))
+	var neighbour: Node3D = null
+	var best := RIBBON_TWIN_RANGE
+	for group in ["monster", "breakable"]:
+		for node in get_tree().get_nodes_in_group(group):
+			var body := node as Node3D
+			if body == null or body in exclude or not body.has_method("take_hit") or body.is_queued_for_deletion():
+				continue
+			if body.is_in_group("high_shelf"):
+				continue
+			var point := _aim_point(body)
+			# The second ribbon has to reach it from her hand as well.
+			if origin.distance_to(point) > AIM_RANGE:
+				continue
+			var gap := target_point.distance_to(point)
+			if gap < best:
+				best = gap
+				neighbour = body
+	_ribbon_second(data, origin, dir, neighbour, target_point)
+
+
+func _ribbon_second(data: SpellData, origin: Vector3, dir: Vector3, target: Node3D, fallback: Vector3) -> void:
+	await get_tree().create_timer(TWIN_DELAY).timeout
+	if not is_inside_tree() or girl == null:
+		return
+	var aim := fallback
+	if target != null and is_instance_valid(target) and not target.is_queued_for_deletion():
+		aim = _aim_point(target)
+	var way := aim - origin
+	if way.length_squared() < 0.0001:
+		way = dir
+	RibbonBeam.spawn(girl.get_parent(), data.duplicate_data(), origin, way.normalized())
 
 
 func flash_muzzle(origin: Vector3, data: SpellData) -> void:

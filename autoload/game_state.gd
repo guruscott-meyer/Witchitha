@@ -13,6 +13,8 @@ signal toast(text: String)
 signal new_sticker_found(kind: int, value: int)
 ## A potion bottle was added to her book and the HUD.
 signal potions_changed
+## A new potion page is open for a bottle she just found, so the book can show it.
+signal new_potion_found(index: int)
 
 ## One full heart is 20 hit points. A heart sticker is cut into four pieces, so a
 ## torn piece is 5 points and a whole sticker fills one heart.
@@ -21,6 +23,9 @@ const HEART_PIECES := 4
 const PIECE_HP := HP_PER_HEART / float(HEART_PIECES)
 ## She starts with one heart container sticker, and it is full.
 const START_HEART_CONTAINERS := 1
+## Every heart container the full game can give: one at the start, the playground piñata,
+## and one random find plus one boss prize in each of the four town levels.
+const FULL_GAME_HEART_CONTAINERS := 10
 const INVULN_TIME := 1.2
 const REGEN_DELAY := 8.0
 
@@ -40,11 +45,14 @@ var regen_timer := 0.0
 
 var checkpoint := Vector3.ZERO
 var has_checkpoint := false
-## The smoke test loads the playground straight away. The chapter itself always opens
-## in her bedroom, so this is only for a scripted run.
-var skip_tutorial := false
+## Demo mode is the default: the playground on its own, with every sticker, every heart
+## container and all five potion bottles. Full game mode starts in her bedroom with the
+## opening chapter and the town. F2 switches mode and restarts.
+var demo_mode := true
 ## The one-time hint when the player hits a shelf prop. It is per run, not per prop.
 var shelf_hint_shown := false
+## The soup goblins in the kitchen come in once per run, not every time she walks back in.
+var soup_goblins_spawned := false
 ## One-time hints for the laundromat and fire station: Yellow breaks metal, and a wet
 ## monster takes double from Yellow.
 var metal_hint_shown := false
@@ -53,15 +61,23 @@ var puddle_hint_shown := false
 ## monster takes double from the next hit.
 var blue_immune_hint_shown := false
 var blue_freeze_hint_shown := false
-## One-time hints for the hospital: Green softens stone, and a sick monster takes 50%
-## more damage from every hit.
+## One-time hints for the hospital: Green softens stone, and a sick monster moves
+## slower and attacks less often.
 var soften_hint_shown := false
 var sick_hint_shown := false
+## One-time hints for statuses on the witch: sick air makes her sick, a burning prop
+## sets her alight, a heavy hit stuns her, and a freezing burst ices her.
+var player_sick_hint_shown := false
+var player_burn_hint_shown := false
+var player_stun_hint_shown := false
+var player_freeze_hint_shown := false
 ## One-time hints for the school: Red sets paper and wood on fire, fire spreads, and
 ## burning monsters keep taking damage.
 var red_fire_hint_shown := false
 var fire_spread_hint_shown := false
 var red_burn_hint_shown := false
+## One-time hint when a hit does nothing because the overalls match the element.
+var affinity_hint_shown := false
 
 ## §5.5: everything the slice ships with is available in this demo so the whole
 ## 6 x 6 x 9 matrix can be tried by hand. The real campaign unlocks one per chapter.
@@ -100,14 +116,15 @@ var unlocked_twists: Array[int] = [
 var open_exit := ""
 
 ## A potion bottle is a rare find, not a starting gift: she begins with one and can
-## carry four. Each bottle is a page in her book, with three sticker spaces under it.
+## carry five. Each bottle is a page in her book, with three sticker spaces under it.
 const START_POTIONS := 1
-const MAX_POTIONS := 4
+const MAX_POTIONS := 5
 var potions: int = START_POTIONS
 
 ## The saved recipes are the strategy layer (§5.6): Vector3i(glitter, carrier, twist).
 ## A potion starts empty: its carrier and twist stickers have to be found first.
 var recipes: Array[Vector3i] = [
+	Vector3i(-1, -1, -1),
 	Vector3i(-1, -1, -1),
 	Vector3i(-1, -1, -1),
 	Vector3i(-1, -1, -1),
@@ -136,13 +153,16 @@ func add_potion() -> bool:
 		return false
 	potions += 1
 	potions_changed.emit()
+	new_potion_found.emit(potions - 1)
 	return true
 
 
 func reset_run() -> void:
-	potions = START_POTIONS
+	potions = MAX_POTIONS if demo_mode else START_POTIONS
+	for i in recipes.size():
+		recipes[i] = Vector3i(-1, -1, -1)
 	open_exit = ""
-	max_hearts = START_HEART_CONTAINERS
+	max_hearts = FULL_GAME_HEART_CONTAINERS if demo_mode else START_HEART_CONTAINERS
 	hp = max_hp()
 	hearts_lost = 0
 	props_broken = 0
@@ -156,15 +176,21 @@ func reset_run() -> void:
 	checkpoint = Vector3.ZERO
 	has_checkpoint = false
 	shelf_hint_shown = false
+	soup_goblins_spawned = false
 	metal_hint_shown = false
 	puddle_hint_shown = false
 	blue_immune_hint_shown = false
 	blue_freeze_hint_shown = false
 	soften_hint_shown = false
 	sick_hint_shown = false
+	player_sick_hint_shown = false
+	player_burn_hint_shown = false
+	player_stun_hint_shown = false
+	player_freeze_hint_shown = false
 	red_fire_hint_shown = false
 	fire_spread_hint_shown = false
 	red_burn_hint_shown = false
+	affinity_hint_shown = false
 	vitals_changed.emit(hp, max_hp())
 	stats_changed.emit()
 
@@ -190,13 +216,17 @@ func pieces_in_heart(index: int) -> int:
 	return clampi(ceili(left / PIECE_HP), 0, HEART_PIECES)
 
 
-func hurt(amount: float = HP_PER_HEART) -> void:
-	## amount is in hit points. One gravel hit takes one piece.
-	if not running or finished or is_invulnerable() or hp <= 0.0:
+func hurt(amount: float = HP_PER_HEART, pierce_invuln: bool = false) -> void:
+	## amount is in hit points. One gravel hit takes one piece. A burn tick passes
+	## pierce_invuln, so damage over time is not blocked by her hit invulnerability.
+	if not running or finished or hp <= 0.0:
+		return
+	if not pierce_invuln and is_invulnerable():
 		return
 	hp -= amount
 	hearts_lost += 1
-	invuln_timer = INVULN_TIME
+	if not pierce_invuln:
+		invuln_timer = INVULN_TIME
 	regen_timer = 0.0
 	if hp <= 0.0:
 		hp = 0.0

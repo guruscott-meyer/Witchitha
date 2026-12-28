@@ -2,10 +2,10 @@ class_name PaperPlane extends Area3D
 ## A paper plane thrown by the Paper Headmaster. It glides fast on a shallow arc,
 ## breaks on the floor or a wall, and costs one torn heart piece on a clean hit.
 
+const SCENE := preload("res://scenes/creatures/paper_plane.tscn")
 const GRAVITY := 6.0
 const LIFE := 4.0
 const PAPER := Color(0.94, 0.91, 0.82)
-const PAPER_SHADE := Color(0.82, 0.78, 0.68)
 
 var velocity := Vector3.ZERO
 var life := LIFE
@@ -35,20 +35,10 @@ func _ready() -> void:
 	sphere.radius = 0.3
 	shape.shape = sphere
 	add_child(shape)
-
-	# A flat folded paper dart: a narrow spine, two swept wings and a shallow keel.
-	# It points down its own -Z axis, so look_at turns it along its flight.
-	_visual = Node3D.new()
-	add_child(_visual)
-	var spine := Grey.mesh_box(_visual, Vector3(0.0, 0.0, 0.0), Vector3(0.11, 0.05, 0.68), PAPER)
-	spine.material_override = Grey.mat(PAPER)
-	Grey.mesh_box(_visual, Vector3(-0.25, 0.02, 0.03), Vector3(0.48, 0.025, 0.3), PAPER,
-		Vector3(0.0, 0.0, 0.18))
-	Grey.mesh_box(_visual, Vector3(0.25, 0.02, 0.03), Vector3(0.48, 0.025, 0.3), PAPER,
-		Vector3(0.0, 0.0, -0.18))
-	Grey.mesh_box(_visual, Vector3(0.0, 0.025, 0.26), Vector3(0.2, 0.02, 0.2), PAPER_SHADE)
-	Grey.mesh_box(_visual, Vector3(0.0, 0.085, 0.22), Vector3(0.045, 0.14, 0.22), PAPER_SHADE,
-		Vector3(0.2, 0.0, 0.0))
+	# The folded dart points down its own -Z axis, so look_at turns it along its flight.
+	var look := SCENE.instantiate() as Node3D
+	add_child(look)
+	_visual = look.get_node("Visual") as Node3D
 	_face_velocity()
 
 

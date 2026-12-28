@@ -40,6 +40,9 @@ const GROUP_MAX := 4
 const GROUP_LEADER := 0.75
 ## How long the king waits after his group falls before another group runs out.
 const ESCORT_WAVE_GAP := 1.6
+## Demo mode only: how long the yard waits after the king falls before the goblins
+## come back for another round.
+const LOOP_RESET_DELAY := 1.0
 ## The yard pays its own dress and hat once every enemy in it is a toad.
 const LEVEL_ID := "playground"
 
@@ -104,6 +107,8 @@ var _boss_defeated := false
 ## The goblins that came out with the king. More come when this group is gone.
 var _escorts: Array = []
 var _escort_delay := 0.0
+## Seconds until the demo yard fills again after the king falls.
+var _loop_reset_wait := 0.0
 var _gate_left: Node3D
 var _gate_right: Node3D
 var _gate_block: StaticBody3D
@@ -869,8 +874,8 @@ func _build_spawn_sites() -> void:
 func _build_caches() -> void:
 	## The level gives exactly three stickers: one new glitter colour, one new carrier
 	## and one new twist. The seed picks which three and which authored spot each one
-	## takes, so no roll can softlock the level. Breaks and monsters never drop a spell
-	## sticker: they pay glitter and hearts.
+	## takes, so no roll can softlock the level. Breaks and monsters can throw out random
+	## stickers of their own, mostly carriers and twists.
 	var rolled := ComponentPocket.roll_playground_stickers()
 	chosen_glitter = int(rolled.get("glitter", -1))
 	chosen_carrier = int(rolled.get("carrier", -1))
@@ -959,6 +964,10 @@ func _process(delta: float) -> void:
 		return
 	if _boss_defeated:
 		_check_all_toaded()
+		if GameState.demo_mode:
+			_loop_reset_wait -= delta
+			if _loop_reset_wait <= 0.0:
+				_reset_enemy_loop()
 		return
 	if not boss_alive():
 		return
@@ -1018,15 +1027,19 @@ func _spawn_boss() -> void:
 
 
 func _spawn_escorts(site: Dictionary) -> void:
-	## A standard group of goblins, like any group the director lets out.
+	## A standard group of goblins, like any group the director lets out, with one
+	## slingshot kid in it as well.
 	var spread: float = site.spread
 	var count := SeedRNG.randi_range(GROUP_MIN, GROUP_MAX)
 	var leader := SeedRNG.randf() < GROUP_LEADER
+	var sling := SeedRNG.randi_range(1 if leader else 0, count - 1)
 	for i in count:
 		var goblin := Goblin.new()
+		# set before the body is built, so he wears his gear from the first frame
 		if leader and i == 0:
-			# set before the body is built, so he wears the crown from the first frame
 			goblin.kind = Goblin.Kind.LEADER
+		elif i == sling:
+			goblin.kind = Goblin.Kind.SLINGSHOT
 		_spawn_root.add_child(goblin)
 		var offset := Vector3(SeedRNG.randf_range(-spread, spread), 0.0, SeedRNG.randf_range(-spread, spread))
 		goblin.global_position = site.pos + offset + Vector3.UP * 0.1
@@ -1040,9 +1053,37 @@ func _on_boss_defeated() -> void:
 	if _boss_defeated:
 		return
 	_boss_defeated = true
-	_open_back_gate()
 	DestructionManager.fanfare()
+	if GameState.demo_mode:
+		# Demo mode loops: the goblins come back for another round, with the same
+		# budget and the king at the end again.
+		_loop_reset_wait = LOOP_RESET_DELAY
+		GameState.toast.emit("The Goblin King is beaten! The goblins come back for another round. F2 for the full game.")
+		return
+	_open_back_gate()
 	GameState.toast.emit("The Goblin King is beaten! The back gate is open.")
+
+
+func _reset_enemy_loop() -> void:
+	## Demo mode only: the yard is an endless loop. The goblins still in the yard go,
+	## and the budget starts again with the same count, so the king comes back at the
+	## end. Everything else stays as it is: broken props, drops on the floor, caches
+	## and toads.
+	for child in _spawn_root.get_children():
+		if child.is_in_group("monster") and not child.is_queued_for_deletion():
+			child.queue_free()
+	if boss != null and is_instance_valid(boss) and not boss.is_queued_for_deletion():
+		boss.queue_free()
+	boss = null
+	_escorts.clear()
+	_escort_delay = 0.0
+	_boss_spawned = false
+	_boss_defeated = false
+	_goblins_left = GOBLIN_BUDGET
+	_director_timer = 0.0
+	_spawned = 0
+	_toads_from = GameState.toads_made
+	_loop_reset_wait = 0.0
 
 
 func _open_back_gate() -> void:
@@ -1061,6 +1102,9 @@ func _open_back_gate() -> void:
 
 
 func _go_suburbia() -> void:
+	if GameState.demo_mode:
+		GameState.toast.emit("The town is in full game mode. Press F2 for the full game.")
+		return
 	if not _boss_defeated:
 		return
 	var router := get_tree().get_first_node_in_group("room_router")
@@ -1090,24 +1134,27 @@ func _pick_site() -> Dictionary:
 
 
 func _spawn_group(site: Dictionary) -> void:
-	## A group of goblins. Three groups in four bring the paper-crown leader, so a pack
-	## is a mix and not a row of the same kind of kid.
+	## A group of goblins. Three groups in four bring the paper-crown leader, and every
+	## group holds one slingshot kid, so the long-range threat always turns up.
 	var count := SeedRNG.randi_range(GROUP_MIN, GROUP_MAX)
 	var leader := SeedRNG.randf() < GROUP_LEADER
+	var sling := SeedRNG.randi_range(1 if leader else 0, count - 1)
 	for i in count:
 		if _goblins_left <= 0:
 			break
 		# one goblin of the group wears the crown the others listen to
-		_spawn_goblin(site, leader and i == 0)
+		_spawn_goblin(site, leader and i == 0, i == sling)
 
 
-func _spawn_goblin(site: Dictionary, leader: bool) -> void:
+func _spawn_goblin(site: Dictionary, leader: bool, slingshot: bool = false) -> void:
 	var spread: float = site.spread
 	var offset := Vector3(SeedRNG.randf_range(-spread, spread), 0.0, SeedRNG.randf_range(-spread, spread))
 	var goblin := Goblin.new()
+	# set before the body is built, so he wears his gear from the first frame
 	if leader:
-		# set before the body is built, so he wears the crown from the first frame
 		goblin.kind = Goblin.Kind.LEADER
+	elif slingshot:
+		goblin.kind = Goblin.Kind.SLINGSHOT
 	_spawn_root.add_child(goblin)
 	goblin.global_position = site.pos + offset + Vector3.UP * 0.1
 	if site.platform:
@@ -1136,6 +1183,9 @@ func _build_room_door() -> void:
 
 
 func _enter_room() -> void:
+	if GameState.demo_mode:
+		GameState.toast.emit("Her room is in full game mode. Press F2 for the full game.")
+		return
 	var router := get_tree().get_first_node_in_group("room_router")
 	if router != null and router.has_method("enter_room"):
 		router.call("enter_room", "bedroom")

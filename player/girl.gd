@@ -39,6 +39,19 @@ const KICK_MAX := 0.07
 
 ## She turns at this rate, both when she walks and when she stands and aims.
 const TURN_RATE := 12.0
+## A fall below this height is out of the world, so she goes back to the checkpoint.
+const FALL_LIMIT := -12.0
+
+## Status effects on her: the same burn, freeze, stun and sickness the monsters get.
+## Sick slows her steps and her casting; burn, freeze and stun come from burning props
+## and from heavy enemy hits.
+const BURN_TIME := 3.0
+const BURN_DPS := 5.0
+const BURN_TICK := 0.4
+## How close a burning prop may be before she catches fire.
+const BURN_REACH := 1.5
+const BURN_HEIGHT := 1.4
+const BURN_CHECK := 0.12
 
 var caster: SpellCaster
 var camera: Camera3D
@@ -63,6 +76,23 @@ var _kick := 0.0
 ## Time to the next footstep.
 var _step_timer := 0.0
 
+## Status effects on her, in seconds left.
+var burning := 0.0
+var frozen := 0.0
+var stunned := 0.0
+var poisoned := 0.0
+## The full length of each status while it runs, so the HUD can fill its timer bar.
+var burn_total := 0.0
+var freeze_total := 0.0
+var stun_total := 0.0
+var poison_total := 0.0
+var _burn_tick := 0.0
+var _burn_check := 0.0
+var _sick_mark: MeshInstance3D
+var _burn_mark: MeshInstance3D
+var _stun_mark: MeshInstance3D
+var _frozen_mark: MeshInstance3D
+
 
 func _ready() -> void:
 	add_to_group("player")
@@ -80,6 +110,7 @@ func _ready() -> void:
 	add_child(shape)
 
 	_build_visual()
+	_build_status_marks()
 	_build_camera()
 
 	caster = SpellCaster.new()
@@ -96,6 +127,25 @@ func _build_visual() -> void:
 	_body = WitchBody.new()
 	_body.name = "Body"
 	add_child(_body)
+
+
+func _build_status_marks() -> void:
+	## A small coloured bubble over her head for each status, and an ice shell while she
+	## is frozen, so the player can read what she has at a glance.
+	_sick_mark = Grey.mesh_sphere(self, Vector3(0.0, 1.35, 0.0), 0.11, Color(0.62, 0.92, 0.4))
+	_sick_mark.material_override = Grey.mat(Color(0.62, 0.92, 0.4), true, 0.8)
+	_burn_mark = Grey.mesh_sphere(self, Vector3(0.22, 1.35, 0.0), 0.11, Color(1.0, 0.55, 0.2))
+	_burn_mark.material_override = Grey.mat(Color(1.0, 0.55, 0.2), true, 0.9)
+	_stun_mark = Grey.mesh_sphere(self, Vector3(-0.22, 1.35, 0.0), 0.11, Color(1.0, 0.92, 0.35))
+	_stun_mark.material_override = Grey.mat(Color(1.0, 0.92, 0.35), true, 0.9)
+	_frozen_mark = Grey.mesh_sphere(self, Vector3(0.0, 0.45, 0.0), 0.42, Color(0.65, 0.88, 1.0))
+	var ice := StandardMaterial3D.new()
+	ice.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
+	ice.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA
+	ice.albedo_color = Color(0.65, 0.88, 1.0, 0.35)
+	_frozen_mark.material_override = ice
+	_frozen_mark.scale = Vector3(0.8, 1.2, 0.8)
+	_sync_marks()
 
 
 func _on_cast_fired() -> void:
@@ -145,13 +195,30 @@ func look_delta(relative: Vector2) -> Vector2:
 
 func _physics_process(delta: float) -> void:
 	_update_camera(delta)
+	if global_position.y < FALL_LIMIT:
+		_recover_from_fall()
 
-	_melee_cooldown = maxf(_melee_cooldown - delta, 0.0)
+	if GameState.running and not GameState.finished:
+		_update_statuses(delta)
+	_melee_cooldown = maxf(_melee_cooldown - delta * status_pace(), 0.0)
 
 	if not GameState.running:
 		velocity = Vector3.ZERO
 		move_and_slide()
 		_body.animate(delta, 0.0, true, false)
+		return
+
+	if incapacitated():
+		# Frozen or stunned: she cannot walk, jump, dash, swing or cast. Gravity still pulls.
+		_dash_time = 0.0
+		velocity.x = 0.0
+		velocity.z = 0.0
+		if is_on_floor():
+			velocity.y = 0.0
+		else:
+			velocity.y = maxf(velocity.y - GRAVITY_FALL * delta, -TERMINAL_VELOCITY)
+		move_and_slide()
+		_body.animate(delta, 0.0, is_on_floor(), false)
 		return
 
 	_dash_cooldown = maxf(_dash_cooldown - delta, 0.0)
@@ -173,8 +240,8 @@ func _physics_process(delta: float) -> void:
 		_dash_time = DASH_TIME
 		_dash_cooldown = DASH_COOLDOWN
 		var dir := wish if wish.length_squared() > 0.01 else Vector3(sin(_facing), 0, cos(_facing))
-		velocity.x = dir.x * DASH_SPEED
-		velocity.z = dir.z * DASH_SPEED
+		velocity.x = dir.x * DASH_SPEED * status_pace()
+		velocity.z = dir.z * DASH_SPEED * status_pace()
 		velocity.y = 0.0
 		_body.flare(1.4)
 		DestructionManager.dash(global_position)
@@ -184,11 +251,11 @@ func _physics_process(delta: float) -> void:
 		velocity.y = 0.0
 		move_and_slide()
 		_update_facing(delta, velocity)
-		_body.animate(delta, DASH_SPEED, is_on_floor(), false)
+		_body.animate(delta, DASH_SPEED * status_pace(), is_on_floor(), false)
 		return
 
-	# Horizontal: snappy acceleration, a little slide on the way down.
-	var target := wish * (RUN_SPEED if is_on_floor() else AIR_SPEED)
+	# Horizontal: snappy acceleration, a little slide on the way down. Sick slows her.
+	var target := wish * (RUN_SPEED if is_on_floor() else AIR_SPEED) * status_pace()
 	var rate := ACCEL if is_on_floor() else AIR_ACCEL
 	if wish.length_squared() < 0.01 and is_on_floor():
 		rate = DECEL
@@ -341,7 +408,7 @@ func has_melee_target() -> bool:
 
 func melee() -> bool:
 	## One rake swing. She turns to the nearest enemy or prop in reach and hits it.
-	if not GameState.running or _melee_cooldown > 0.0:
+	if not GameState.running or _melee_cooldown > 0.0 or incapacitated():
 		return false
 	_melee_cooldown = MELEE_COOLDOWN
 	_body.swing_rake()
@@ -385,21 +452,171 @@ func melee_target() -> Node3D:
 	return best
 
 
-func take_damage(amount: float = GameState.PIECE_HP) -> void:
+func status_pace() -> float:
+	## How fast her steps and her cooldowns run. Sick slows both.
+	return ReactionTable.SICK_SCALE if poisoned > 0.0 else 1.0
+
+
+func incapacitated() -> bool:
+	## Frozen or stunned: she cannot walk, jump, dash, swing or cast.
+	return frozen > 0.0 or stunned > 0.0
+
+
+func apply_burn(seconds: float) -> void:
+	var was_cool := burning <= 0.0
+	burning = maxf(burning, seconds)
+	burn_total = maxf(burn_total, seconds)
+	_sync_marks()
+	if was_cool and not GameState.player_burn_hint_shown:
+		GameState.player_burn_hint_shown = true
+		GameState.toast.emit("You caught fire! Step away from burning props.")
+
+
+func apply_poison(seconds: float) -> void:
+	## Sick, as monsters get sick.
+	poisoned = maxf(poisoned, seconds)
+	poison_total = maxf(poison_total, seconds)
+	_sync_marks()
+
+
+func apply_stun(seconds: float) -> void:
+	var was_clear := stunned <= 0.0
+	stunned = maxf(stunned, seconds)
+	stun_total = maxf(stun_total, seconds)
+	_sync_marks()
+	if was_clear and not GameState.player_stun_hint_shown:
+		GameState.player_stun_hint_shown = true
+		GameState.toast.emit("Stunned! You cannot move or cast until it wears off.")
+
+
+func apply_freeze(seconds: float) -> void:
+	var was_clear := frozen <= 0.0
+	frozen = maxf(frozen, seconds)
+	freeze_total = maxf(freeze_total, seconds)
+	_sync_marks()
+	if was_clear and not GameState.player_freeze_hint_shown:
+		GameState.player_freeze_hint_shown = true
+		GameState.toast.emit("Frozen! You cannot move or cast until the ice breaks.")
+
+
+func clear_statuses() -> void:
+	burning = 0.0
+	frozen = 0.0
+	stunned = 0.0
+	poisoned = 0.0
+	burn_total = 0.0
+	freeze_total = 0.0
+	stun_total = 0.0
+	poison_total = 0.0
+	_burn_tick = 0.0
+	_sync_marks()
+
+
+func _sync_marks() -> void:
+	if _sick_mark != null:
+		_sick_mark.visible = poisoned > 0.0
+	if _burn_mark != null:
+		_burn_mark.visible = burning > 0.0
+	if _stun_mark != null:
+		_stun_mark.visible = stunned > 0.0
+	if _frozen_mark != null:
+		_frozen_mark.visible = frozen > 0.0
+
+
+func _update_statuses(delta: float) -> void:
+	if frozen > 0.0:
+		frozen = maxf(frozen - delta, 0.0)
+		if frozen <= 0.0:
+			freeze_total = 0.0
+	if stunned > 0.0:
+		stunned = maxf(stunned - delta, 0.0)
+		if stunned <= 0.0:
+			stun_total = 0.0
+	if poisoned > 0.0:
+		poisoned = maxf(poisoned - delta, 0.0)
+		if poisoned <= 0.0:
+			poison_total = 0.0
+	_burn_check -= delta
+	if _burn_check <= 0.0:
+		_burn_check = BURN_CHECK
+		if _near_burning_prop():
+			# Standing right beside a burning prop sets her alight.
+			apply_burn(BURN_TIME)
+	if burning > 0.0:
+		burning -= delta
+		_burn_tick -= delta
+		while _burn_tick <= 0.0 and burning > 0.0 and GameState.hp > 0.0:
+			_burn_tick += BURN_TICK
+			# A burn tick goes past her hit invulnerability, or the fire would stall.
+			GameState.hurt(BURN_DPS * BURN_TICK, true)
+			DestructionManager.spawn_flash(global_position + Vector3.UP * 0.45, Color(0.95, 0.45, 0.2), 0.16)
+		if burning <= 0.0:
+			burning = 0.0
+			burn_total = 0.0
+			_burn_tick = 0.0
+	_sync_marks()
+
+
+func _near_burning_prop() -> bool:
+	## True while she stands close enough to a burning prop to catch fire.
+	for node in get_tree().get_nodes_in_group("breakable"):
+		var prop := node as Destructible
+		if prop == null or not is_instance_valid(prop) or not prop.burning:
+			continue
+		var gap := Vector2(prop.global_position.x - global_position.x,
+			prop.global_position.z - global_position.z).length()
+		if gap > BURN_REACH + maxf(prop.size.x, prop.size.z) * 0.5:
+			continue
+		if absf(prop.global_position.y - global_position.y) > BURN_HEIGHT:
+			continue
+		return true
+	return false
+
+
+func take_damage(amount: float = GameState.PIECE_HP, status: Dictionary = {}) -> void:
 	## amount is in hit points. The default is one piece of a heart sticker.
+	## status holds the status timers the hit adds, keyed as a spell hit keys them.
 	if GameState.is_invulnerable():
 		return
+	if frozen > 0.0:
+		# A frozen witch shatters like a frozen monster: the next hit does double.
+		amount *= 2.0
+		frozen = 0.0
+		freeze_total = 0.0
+		DestructionManager.spawn_flash(global_position + Vector3.UP * 0.5, Color(0.72, 0.9, 1.0), 0.35)
 	GameState.hurt(amount)
 	_bonk = 0.45
 	DestructionManager.hurt(global_position + Vector3.UP * 0.6)
 	DestructionManager.spawn_flash(global_position + Vector3.UP * 0.5, Color(1.0, 0.4, 0.4), 0.35)
+	for key in status.keys():
+		var value: float = status[key]
+		match key:
+			"burn":
+				apply_burn(value)
+			"freeze":
+				apply_freeze(value)
+			"stun":
+				apply_stun(value)
+			"poison":
+				apply_poison(value)
+	_sync_marks()
 
 
 func respawn() -> void:
 	var point := GameState.checkpoint if GameState.has_checkpoint else spawn_point
 	global_position = point + Vector3.UP * 0.1
 	velocity = Vector3.ZERO
+	clear_statuses()
 	GameState.revive_at_checkpoint()
+
+
+func _recover_from_fall() -> void:
+	## Safety net: if she ever leaves the floor through a gap, put her back on it.
+	var point := GameState.checkpoint if GameState.has_checkpoint else spawn_point
+	global_position = point + Vector3.UP * 0.1
+	velocity = Vector3.ZERO
+	_jumps_used = 0
+	clear_statuses()
 
 
 func _on_died() -> void:

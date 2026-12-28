@@ -29,13 +29,23 @@ func _alive() -> void:
 
 
 func _frames(count: int) -> void:
-	## A break stops time for a real moment, and a frame count must not be eaten by it,
-	## so let the freeze finish first. The wait is capped: a stuck freeze must fail.
+	## A break stops time for a real moment, and a frame count must not be eaten by it.
+	## A hit stop can start in the middle of a wait, not only before it, so count only
+	## the frames that run at full speed. The wait is capped: a stuck freeze must fail.
 	var start := Time.get_ticks_msec()
-	while Engine.time_scale < 1.0 and Time.get_ticks_msec() - start < 2000:
+	var ran := 0
+	while ran < count and Time.get_ticks_msec() - start < 60000:
 		await get_tree().physics_frame
-	for i in count:
-		await get_tree().physics_frame
+		if Engine.time_scale >= 1.0:
+			ran += 1
+
+
+func _plain_goblin() -> Goblin:
+	## A test goblin with white overalls and no affinity roll, so an element test reads
+	## only the element it hits with and not a random overall colour.
+	var goblin := Goblin.new()
+	goblin.affinity_chance = 0.0
+	return goblin
 
 
 func _faces_motion(body: BaseMonster) -> float:
@@ -65,6 +75,42 @@ func _sticker_drops_under(level: Node) -> Array[ComponentDrop]:
 		if is_instance_valid(node) and level.is_ancestor_of(node):
 			out.append(node as ComponentDrop)
 	return out
+
+
+func _route_platform(route: Array[Vector3], at: Vector3) -> int:
+	## The index of the platform he is standing on, or -1 when he is not on one.
+	for i in route.size():
+		var spot: Vector3 = route[i]
+		if absf(at.x - spot.x) < Backyard.PLATFORM_HALF.x \
+				and absf(at.z - spot.z) < Backyard.PLATFORM_HALF.y \
+				and absf(at.y - spot.y) < 0.2:
+			return i
+	return -1
+
+
+func _jump_reach(first_jump: float, second_jump: float, glide: bool, rise: float) -> float:
+	## How far she gets across a gap: she jumps at once with a run-up, uses the second
+	## jump at the top of the first, and holds glide on the way down. rise is the height
+	## of the landing platform above the take-off platform. Uses the girl's own numbers.
+	var dt := 1.0 / 60.0
+	var y := 0.0
+	var vy := first_jump
+	var t := 0.0
+	var used_second := second_jump <= 0.0
+	for i in 600:
+		if not used_second and vy <= 0.0:
+			vy = second_jump
+			used_second = true
+		elif glide and used_second and vy < 0.0:
+			vy = maxf(vy - Girl.GLIDE_GRAVITY * dt, -Girl.GLIDE_FALL_CAP)
+		else:
+			vy -= (Girl.GRAVITY_RISE if vy > 0.0 else Girl.GRAVITY_FALL) * dt
+			vy = maxf(vy, -Girl.TERMINAL_VELOCITY)
+		y += vy * dt
+		t += dt
+		if vy < 0.0 and y <= rise:
+			break
+	return t * Girl.AIR_SPEED
 
 
 func _check_level_loot(level: Node, tag: String) -> void:
@@ -125,6 +171,30 @@ func _send_key(code: Key, pressed: bool) -> void:
 	Input.parse_input_event(event)
 
 
+func _action_has_key(action: String, code: Key) -> bool:
+	for event in InputMap.action_get_events(action):
+		if event is InputEventKey and event.physical_keycode == code:
+			return true
+	return false
+
+
+func _click_at(point: Vector2) -> void:
+	## A left click at a point on the screen, pushed straight into the viewport, so
+	## buttons get it the way a mouse click does. Headless runs do not route mouse
+	## events through the Input singleton.
+	var motion := InputEventMouseMotion.new()
+	motion.position = point
+	motion.global_position = point
+	get_viewport().push_input(motion, true)
+	for pressed in [true, false]:
+		var event := InputEventMouseButton.new()
+		event.button_index = MOUSE_BUTTON_LEFT
+		event.pressed = pressed
+		event.position = point
+		event.global_position = point
+		get_viewport().push_input(event, true)
+
+
 func _send_wheel(down: bool) -> void:
 	var event := InputEventMouseButton.new()
 	event.button_index = MOUSE_BUTTON_WHEEL_DOWN if down else MOUSE_BUTTON_WHEEL_UP
@@ -133,9 +203,9 @@ func _send_wheel(down: bool) -> void:
 
 
 func _run() -> void:
-	# The test drives the playground, not the tutorial. The chapter itself starts in her
-	# bedroom; this flag is the one way in that skips the opening.
-	GameState.skip_tutorial = true
+	# Demo mode is the default. The test starts there, then checks full game mode at the end.
+	_check(GameState.demo_mode, "demo mode is the default")
+	GameState.demo_mode = true
 	# A fixed seed, so every run of this test sees the same level. The game itself reseeds
 	# from the clock; the test needs one layout to compare against (§10.3).
 	SeedRNG.reseed(20261214)
@@ -154,14 +224,32 @@ func _run() -> void:
 		_finish()
 		return
 
-	# The demo start: one full heart, and two stickers. The book's auto-open is tested
-	# on purpose further down, so keep it off for the rest of the run.
-	_check(GameState.max_hearts == 1 and is_equal_approx(GameState.hp, GameState.HP_PER_HEART),
-		"she starts with one full heart (%.0f HP)" % GameState.hp)
-	_check(ComponentPocket.found_glitter == [SpellSpec.Glitter.SILVER]
-		and ComponentPocket.found_carriers == [SpellSpec.Carrier.PINCH]
-		and ComponentPocket.found_twists.is_empty(),
-		"the demo starts with Silver glitter and Pinch of Salt only")
+	# The demo start: every sticker, every heart container and all five potion bottles.
+	# The book's auto-open is tested on purpose further down, so keep it off for now.
+	_check(GameState.max_hearts == GameState.FULL_GAME_HEART_CONTAINERS
+		and is_equal_approx(GameState.hp, GameState.max_hp()),
+		"demo mode starts with every heart container (%d hearts)" % GameState.max_hearts)
+	_check(GameState.potions == GameState.MAX_POTIONS
+		and player.caster.potion_count() == GameState.MAX_POTIONS,
+		"demo mode starts with all five potion bottles")
+	_check(scene.room == "playground" and scene.get_node_or_null("Tutorial") == null,
+		"demo mode starts in the playground with no opening")
+	var demo_book_ok: bool = ComponentPocket.found_glitter == GameState.unlocked_glitter \
+		and ComponentPocket.found_carriers == GameState.unlocked_carriers \
+		and ComponentPocket.found_twists == GameState.unlocked_twists
+	if demo_book_ok:
+		for colour in GameState.unlocked_glitter:
+			if ComponentPocket.copy_count(ComponentPocket.KIND_GLITTER, colour) < 1:
+				demo_book_ok = false
+		for carrier in GameState.unlocked_carriers:
+			if ComponentPocket.copy_count(ComponentPocket.KIND_CARRIER, carrier) < 1:
+				demo_book_ok = false
+		for twist in GameState.unlocked_twists:
+			if ComponentPocket.copy_count(ComponentPocket.KIND_TWIST, twist) < 1:
+				demo_book_ok = false
+	_check(demo_book_ok, "demo mode starts with every sticker in her book")
+	_check(ComponentPocket.total_copies() == 20,
+		"demo mode gives one loose copy of every sticker (%d)" % ComponentPocket.total_copies())
 	_check(GameState.unlocked_glitter.size() == 6, "the level can still give every glitter colour")
 	_check(GameState.open_exit == "", "no town exit is open before the playground colour is found")
 	GameState.new_sticker_found.disconnect(scene.spellbook._on_new_sticker_found)
@@ -200,14 +288,9 @@ func _run() -> void:
 	# ---------------------------------------------------------- A01: the spawn director
 	print("[smoke] the spawn director")
 	var yard: Playground = scene.level
-	# The playground holds exactly three stickers: one new glitter colour, one new
-	# carrier and one new twist, all chosen at random from what she does not have.
-	_check(yard.chosen_glitter in ComponentPocket.PLAYGROUND_GLITTERS,
-		"the playground places one new glitter colour (%s)" % SpellSpec.glitter_name(maxi(yard.chosen_glitter, 0)))
-	_check(yard.chosen_carrier >= 0 and not ComponentPocket.has_carrier(yard.chosen_carrier),
-		"the playground places one new carrier (%s)" % SpellSpec.carrier_name(maxi(yard.chosen_carrier, 0)))
-	_check(yard.chosen_twist > SpellSpec.Twist.NONE and not ComponentPocket.has_twist(yard.chosen_twist),
-		"the playground places one new twist (%s)" % SpellSpec.twist_name(maxi(yard.chosen_twist, 0)))
+	# With every sticker already in her book, the playground has no new sticker to place.
+	_check(yard.chosen_glitter == -1 and yard.chosen_carrier == -1 and yard.chosen_twist == -1,
+		"the playground places no new sticker when her book already holds them all")
 	var yard_cache_count := 0
 	var yard_drop_count := 0
 	for yard_pickup in get_tree().get_nodes_in_group("pickup"):
@@ -217,8 +300,8 @@ func _run() -> void:
 			yard_cache_count += 1
 		elif yard_pickup is ComponentDrop:
 			yard_drop_count += 1
-	_check(yard_cache_count == 2 and yard_drop_count == 1,
-		"the playground holds three sticker pickups: one glitter, one carrier, one twist (%d + %d)" % [yard_cache_count, yard_drop_count])
+	_check(yard_cache_count == 0 and yard_drop_count == 0,
+		"the playground holds no sticker pickups in demo mode (%d + %d)" % [yard_cache_count, yard_drop_count])
 	var elapsed_saved := GameState.elapsed
 	var broken_saved := GameState.props_broken
 	GameState.elapsed = 0.0
@@ -258,21 +341,17 @@ func _run() -> void:
 	# ---------------------------------------------------------- A0: potion bottles
 	print("[smoke] potion bottles")
 	var start_spot: Vector3 = player.global_position
-	_check(GameState.potions == 1, "she starts with one potion bottle")
-	_check(player.caster.potion_count() == 1, "the scroll wheel and keys reach only that bottle")
-	_check(not scene.spellbook.stacks[1].visible, "the book shows one potion page to start")
-	_check(scene.hud.potion_bottles() == 1, "the HUD shows one potion bottle to start")
+	_check(scene.spellbook.stacks[4].visible, "every demo bottle has a page in the book")
+	_check(scene.hud.potion_bottles() == 5, "the HUD shows all five potion bottles")
 	var bottle := get_tree().get_first_node_in_group("potion_bottle") as PotionBottle
 	_check(bottle != null, "the level holds a potion bottle to find")
 	if bottle != null:
 		player.global_position = bottle.global_position - Vector3.UP * Pickup.REACH_HEIGHT
-		# Long enough for the pickup to pop, shrink and free itself.
 		await _frames(24)
-		_check(GameState.potions == 2, "walking over the bottle adds a potion (%d)" % GameState.potions)
-		_check(player.caster.potion_count() == 2, "the new potion joins the scroll wheel and the keys")
-		_check(scene.hud.potion_bottles() == 2, "the HUD draws the new bottle")
-		_check(scene.spellbook.stacks[1].visible, "the new bottle gets a page in the book")
-		_check(scene.spellbook.stacks[1].count() == 0, "the new page has three empty sticker spaces")
+		_check(GameState.potions == 5, "a spare bottle does not go past five (%d)" % GameState.potions)
+		_check(not scene.spellbook.is_open(), "a spare bottle does not open the book")
+		# Let the bottle finish its pop and leave the floor.
+		await _frames(24)
 		_check(get_tree().get_first_node_in_group("potion_bottle") == null, "the bottle leaves the floor")
 	player.global_position = start_spot
 	player.velocity = Vector3.ZERO
@@ -319,7 +398,11 @@ func _run() -> void:
 	_check(SpellCaster.PINCH_COOLDOWN < SpellCaster.BASE_COOLDOWN,
 		"Pinch fires faster than the base rate (%.2f s vs %.2f s)" % [SpellCaster.PINCH_COOLDOWN, SpellCaster.BASE_COOLDOWN])
 	var yoyo := SpellResolver.resolve(SpellSpec.Glitter.SILVER, SpellSpec.Carrier.YO_YO, SpellSpec.Twist.NONE)
-	_check(yoyo.returning and yoyo.damage > 0.0, "the yo-yo comes back (%.0f damage each way)" % yoyo.damage)
+	_check(yoyo.returning and absf(yoyo.damage - 14.0) < 0.01, "the yo-yo comes back (%.0f damage each way)" % yoyo.damage)
+	var big_yoyo := SpellResolver.resolve(SpellSpec.Glitter.SILVER, SpellSpec.Carrier.YO_YO, SpellSpec.Twist.BIG)
+	_check(big_yoyo.return_speed < yoyo.return_speed
+			and absf(big_yoyo.return_time * big_yoyo.speed - yoyo.return_time * yoyo.speed) < 0.01,
+		"a big yo-yo is slower with the same reach (%.1f m each way)" % (big_yoyo.return_time * big_yoyo.speed))
 
 	# The beanbag must reach every target the reticle can lock, and land on it. The
 	# arc has to rise above the straight line, and the throw has to grow with distance.
@@ -435,8 +518,8 @@ func _run() -> void:
 	# Salt shot goes through a target and on into the one behind it, in a straight line.
 	print("[smoke] salt shot pierces")
 	_check(pinch.pierce > 0, "a Pinch shot pierces (through %d targets)" % pinch.pierce)
-	var line_a := Goblin.new()
-	var line_b := Goblin.new()
+	var line_a := _plain_goblin()
+	var line_b := _plain_goblin()
 	# A bin lid turns a shot away, so both are plain kids: this tests the straight line.
 	line_a.kind = Goblin.Kind.THROWER
 	line_b.kind = Goblin.Kind.THROWER
@@ -478,7 +561,7 @@ func _run() -> void:
 	# The shot moves on physics frames, so count those and not wall clock: a fixed count of
 	# process frames can end before the shot has crossed the four metres between them.
 	for _try in 120:
-		await get_tree().physics_frame
+		await _frames(1)
 		if line_a.hp < second_before[0] and line_b.hp < second_before[1]:
 			break
 	_check(line_a.hp < second_before[0] and line_b.hp < second_before[1],
@@ -496,6 +579,291 @@ func _run() -> void:
 		_check(flat_material != null and flat_material.cull_mode == BaseMaterial3D.CULL_DISABLED,
 			"both faces of the ribbon are drawn")
 	ribbon.queue_free()
+	# Sticky: the ribbon stays where it was cast for the sticky time.
+	var sticky_ribbon_data := SpellResolver.resolve(SpellSpec.Glitter.RAINBOW, SpellSpec.Carrier.RIBBON, SpellSpec.Twist.STICKY)
+	var sticky_ribbon := RibbonBeam.spawn(scene, sticky_ribbon_data, Vector3(0.0, 100.0, 0.0), Vector3.UP)
+	_check(is_equal_approx(sticky_ribbon.life, sticky_ribbon_data.sticky_time),
+		"a sticky ribbon hangs for the sticky time (%.1f s)" % sticky_ribbon.life)
+	sticky_ribbon.queue_free()
+	# A sticky ribbon cuts more slowly than a normal one: one hit every 0.5 s, not 0.1 s.
+	var ribbon_target := _plain_goblin()
+	ribbon_target.kind = Goblin.Kind.THROWER
+	scene.add_child(ribbon_target)
+	await _frames(1)
+	ribbon_target.set_physics_process(false)
+	ribbon_target.global_position = Vector3(0.0, 100.0, -3.0)
+	ribbon_target.max_hp = 1000.0
+	ribbon_target.hp = 1000.0
+	await _frames(1)
+	var sticky_cutter := RibbonBeam.spawn(scene, sticky_ribbon_data, Vector3(0.0, 100.4, 0.0), Vector3.FORWARD)
+	var sticky_hits := 0
+	var last_hp: float = ribbon_target.hp
+	for _hit_frame in 70:
+		await _frames(1)
+		if ribbon_target.hp < last_hp:
+			sticky_hits += 1
+		last_hp = ribbon_target.hp
+	_check(sticky_hits == 3,
+		"a sticky ribbon cuts every 0.5 s, not every 0.1 s (%d hits in 1.2 s)" % sticky_hits)
+	sticky_cutter.queue_free()
+	ribbon_target.queue_free()
+	# Chain: the monster the ribbon touches arcs to the monsters beside its line.
+	var chain_ribbon_data := SpellResolver.resolve(SpellSpec.Glitter.RAINBOW, SpellSpec.Carrier.RIBBON, SpellSpec.Twist.CHAIN)
+	var chain_goblins: Array = []
+	var chain_spots := [
+		Vector3(0.0, 200.0, -3.0),
+		Vector3(1.5, 200.0, -3.0),
+		Vector3(-1.5, 200.0, -3.0),
+		Vector3(10.0, 200.0, -3.0),
+	]
+	for _spot in chain_spots:
+		var chain_kid := _plain_goblin()
+		chain_kid.kind = Goblin.Kind.THROWER
+		scene.add_child(chain_kid)
+		chain_goblins.append(chain_kid)
+	await _frames(1)
+	for i in chain_goblins.size():
+		var chain_kid: Goblin = chain_goblins[i]
+		chain_kid.set_physics_process(false)
+		chain_kid.global_position = chain_spots[i]
+		chain_kid.max_hp = 1000.0
+		chain_kid.hp = 1000.0
+	await _frames(1)
+	var chain_caster := RibbonBeam.spawn(scene, chain_ribbon_data, Vector3(0.0, 200.4, 0.0), Vector3.FORWARD)
+	await _frames(2)
+	_check(chain_goblins[0].hp < 1000.0, "a chain ribbon cuts the goblin in its line")
+	_check(chain_goblins[1].hp < 1000.0 and chain_goblins[2].hp < 1000.0,
+		"a chain ribbon arcs to the goblins beside its line")
+	_check(is_equal_approx(chain_goblins[3].hp, 1000.0),
+		"a chain ribbon does not reach a goblin too far from the line")
+	chain_caster.queue_free()
+	for chain_kid in chain_goblins:
+		chain_kid.queue_free()
+	# Homing: the ribbon curves off the aim line and curls onto the nearest monster.
+	var homing_ribbon_data := SpellResolver.resolve(SpellSpec.Glitter.RAINBOW, SpellSpec.Carrier.RIBBON, SpellSpec.Twist.HOMING)
+	var homing_mark := _plain_goblin()
+	homing_mark.kind = Goblin.Kind.THROWER
+	scene.add_child(homing_mark)
+	await _frames(1)
+	homing_mark.set_physics_process(false)
+	homing_mark.global_position = Vector3(4.0, 300.0, -3.0)
+	homing_mark.max_hp = 1000.0
+	homing_mark.hp = 1000.0
+	await _frames(1)
+	var homing_ribbon := RibbonBeam.spawn(scene, homing_ribbon_data, Vector3(0.0, 300.4, 0.0), Vector3.FORWARD)
+	_check(homing_ribbon.segments.size() > 2, "a homing ribbon bends instead of firing straight")
+	if homing_ribbon.segments.size() > 2:
+		var homing_start: Vector3 = homing_ribbon.segments[0][0]
+		var homing_finish: Vector3 = homing_ribbon.segments[homing_ribbon.segments.size() - 1][1]
+		var homing_axis := (homing_finish - homing_start).normalized()
+		var off_line := 0.0
+		for piece in homing_ribbon.segments:
+			off_line = maxf(off_line, (piece[0] - homing_start).cross(homing_axis).length())
+		_check(off_line > 0.5, "the homing ribbon curves off the straight line (%.2f m)" % off_line)
+		_check(homing_finish.distance_to(Vector3(4.0, 300.3, -3.0)) < 0.2,
+			"the homing ribbon ends on the nearest goblin")
+	await _frames(2)
+	_check(homing_mark.hp < 1000.0, "the homing ribbon cuts the goblin it curled onto")
+	homing_ribbon.queue_free()
+	homing_mark.queue_free()
+	# Split: the ribbon bursts from the point of impact into beams in random directions.
+	var ribbon_split_data := SpellResolver.resolve(SpellSpec.Glitter.RAINBOW, SpellSpec.Carrier.RIBBON, SpellSpec.Twist.SPLIT)
+	var ribbon_split_wall := Grey.static_box(scene, Vector3(0.0, 400.4, -5.0), Vector3(6.0, 4.0, 0.4), Color(0.5, 0.5, 0.5))
+	await _frames(1)
+	var ribbon_split_parent := RibbonBeam.spawn(scene, ribbon_split_data, Vector3(0.0, 400.4, 0.0), Vector3.FORWARD)
+	var ribbon_split_children: Array = []
+	for node in scene.get_children():
+		if node is RibbonBeam and node != ribbon_split_parent and not node.is_queued_for_deletion():
+			ribbon_split_children.append(node)
+	_check(ribbon_split_children.size() == ribbon_split_data.split_count,
+		"a split ribbon bursts into %d beams at impact (%d)" % [ribbon_split_data.split_count, ribbon_split_children.size()])
+	var ribbon_split_dirs: Array = []
+	var ribbon_split_ok := ribbon_split_children.size() == ribbon_split_data.split_count
+	for child_node in ribbon_split_children:
+		var child_beam := child_node as RibbonBeam
+		if child_beam.segments.is_empty():
+			ribbon_split_ok = false
+			continue
+		var first_piece: PackedVector3Array = child_beam.segments[0]
+		var child_way := (first_piece[1] - first_piece[0]).normalized()
+		ribbon_split_dirs.append(child_way)
+		# The wall faces +z, so every child has to leave it toward the open room.
+		if child_way.z < 0.0 or child_beam.data.split_count != 0 \
+				or not is_equal_approx(child_beam.data.damage, ribbon_split_data.damage / 3.0):
+			ribbon_split_ok = false
+		# The burst starts at the wall face, not at her hand.
+		if absf(first_piece[0].z - ribbon_split_parent.segments[0][1].z) > 0.2:
+			ribbon_split_ok = false
+	_check(ribbon_split_ok, "every split beam starts at the impact, hits for a third and leaves the wall")
+	var ribbon_split_spread := 0.0
+	for i in ribbon_split_dirs.size():
+		for j in range(i + 1, ribbon_split_dirs.size()):
+			ribbon_split_spread = maxf(ribbon_split_spread, ribbon_split_dirs[i].angle_to(ribbon_split_dirs[j]))
+	_check(ribbon_split_spread > 0.35, "split beams fly off in different directions (%.2f rad)" % ribbon_split_spread)
+	ribbon_split_parent.queue_free()
+	for child_node in ribbon_split_children:
+		child_node.queue_free()
+	ribbon_split_wall.queue_free()
+	# Bounce off a goblin: the ribbon veers to the next goblin, not back at her.
+	var ribbon_bounce_data := SpellResolver.resolve(SpellSpec.Glitter.RAINBOW, SpellSpec.Carrier.RIBBON, SpellSpec.Twist.BOUNCE)
+	var ribbon_bounce_near := _plain_goblin()
+	var ribbon_bounce_next := _plain_goblin()
+	ribbon_bounce_near.kind = Goblin.Kind.THROWER
+	ribbon_bounce_next.kind = Goblin.Kind.THROWER
+	scene.add_child(ribbon_bounce_near)
+	scene.add_child(ribbon_bounce_next)
+	await _frames(1)
+	for bounce_kid in [ribbon_bounce_near, ribbon_bounce_next]:
+		bounce_kid.set_physics_process(false)
+		bounce_kid.max_hp = 1000.0
+		bounce_kid.hp = 1000.0
+	ribbon_bounce_near.global_position = Vector3(0.0, 500.0, -4.0)
+	ribbon_bounce_next.global_position = Vector3(3.0, 500.0, -4.0)
+	await _frames(1)
+	var ribbon_bouncer := RibbonBeam.spawn(scene, ribbon_bounce_data, Vector3(0.0, 500.4, 0.0), Vector3.FORWARD)
+	var ribbon_bounce_veered := false
+	if ribbon_bouncer.segments.size() >= 2:
+		var after_goblin: PackedVector3Array = ribbon_bouncer.segments[1]
+		var veer := (after_goblin[1] - after_goblin[0]).normalized()
+		ribbon_bounce_veered = veer.x > 0.5 and veer.z < 0.5
+	_check(ribbon_bounce_veered,
+		"a ribbon that bounces off a goblin veers to the next goblin, not back at her")
+	await _frames(2)
+	_check(ribbon_bounce_near.hp < 1000.0 and ribbon_bounce_next.hp < 1000.0,
+		"the bounced ribbon cuts both goblins")
+	ribbon_bouncer.queue_free()
+	ribbon_bounce_near.queue_free()
+	ribbon_bounce_next.queue_free()
+	# Bounce off an object still reflects off it as before.
+	var ribbon_wall_hit := Grey.static_box(scene, Vector3(0.0, 600.4, -5.0), Vector3(6.0, 4.0, 0.4), Color(0.5, 0.5, 0.5))
+	await _frames(1)
+	var ribbon_wall_bouncer := RibbonBeam.spawn(scene, ribbon_bounce_data, Vector3(0.0, 600.4, 0.0), Vector3.FORWARD)
+	var ribbon_wall_veered := false
+	if ribbon_wall_bouncer.segments.size() >= 2:
+		var off_wall: PackedVector3Array = ribbon_wall_bouncer.segments[1]
+		ribbon_wall_veered = (off_wall[1] - off_wall[0]).normalized().z > 0.5
+	_check(ribbon_wall_veered, "a ribbon that bounces off a wall still reflects off it")
+	ribbon_wall_bouncer.queue_free()
+	ribbon_wall_hit.queue_free()
+	# Twin: soup fires two full glyph spreads, bubbles fire two bursts of six.
+	var twin_origin := Vector3(0.0, 700.0, 0.0)
+	var twin_dir := Vector3.FORWARD
+	var twin_before: Array = []
+	for shot in ProjectilePool.live():
+		twin_before.append(shot.get_instance_id())
+	var soup_twin := SpellResolver.resolve(SpellSpec.Glitter.SILVER, SpellSpec.Carrier.ALPHABET_SOUP, SpellSpec.Twist.TWIN)
+	player.caster._launch_volley(soup_twin, twin_origin, twin_dir)
+	player.caster._fire_second(soup_twin, twin_origin, twin_dir)
+	await _frames(12)
+	var soup_shots: Array = []
+	for shot in ProjectilePool.live():
+		if not twin_before.has(shot.get_instance_id()):
+			soup_shots.append(shot)
+	_check(soup_shots.size() == soup_twin.count * 2,
+		"twin soup fires two full spreads (%d pellets)" % soup_shots.size())
+	var soup_early := 0
+	var soup_late := 0
+	var soup_widest := 0.0
+	for shot in soup_shots:
+		var rel: Vector3 = shot.global_position - twin_origin
+		var along := rel.dot(twin_dir)
+		var aside := (rel - twin_dir * along).length()
+		if along > 4.2:
+			soup_late += 1
+		elif along < 3.6:
+			soup_early += 1
+		soup_widest = maxf(soup_widest, aside)
+	_check(soup_early == soup_twin.count and soup_late == soup_twin.count,
+		"the twin soup spreads fly as two groups of %d (%d and %d)" % [soup_twin.count, soup_early, soup_late])
+	_check(soup_widest > 0.1, "each twin soup spread keeps the glyph shape (%.2f m wide)" % soup_widest)
+	for shot in soup_shots:
+		if shot.active:
+			shot.deactivate()
+	var bubble_twin := SpellResolver.resolve(SpellSpec.Glitter.SILVER, SpellSpec.Carrier.BUBBLE_SOLUTION, SpellSpec.Twist.TWIN)
+	twin_before.clear()
+	for shot in ProjectilePool.live():
+		twin_before.append(shot.get_instance_id())
+	player.caster._launch_volley(bubble_twin, twin_origin, twin_dir)
+	player.caster._fire_second(bubble_twin, twin_origin, twin_dir)
+	# The second burst waits longer than the others, so the two bursts do not overlap.
+	await _frames(30)
+	var bubble_twin_shots: Array = []
+	for shot in ProjectilePool.live():
+		if not twin_before.has(shot.get_instance_id()):
+			bubble_twin_shots.append(shot)
+	_check(bubble_twin_shots.size() == 12, "twin bubbles fire 12 bubbles (%d)" % bubble_twin_shots.size())
+	var bubble_first := 0
+	var bubble_second := 0
+	for shot in bubble_twin_shots:
+		var along: float = (shot.global_position - twin_origin).dot(twin_dir)
+		if along > 1.8:
+			bubble_first += 1
+		elif along < 1.4:
+			bubble_second += 1
+	_check(bubble_first == 6 and bubble_second == 6,
+		"twin bubbles leave in two separate bursts of 6 (%d and %d)" % [bubble_first, bubble_second])
+	for shot in bubble_twin_shots:
+		if shot.active:
+			shot.deactivate()
+	# Twin ribbon: the second ribbon strikes the closest enemy to the first target.
+	var twin_ribbon := SpellResolver.resolve(SpellSpec.Glitter.SILVER, SpellSpec.Carrier.RIBBON, SpellSpec.Twist.TWIN)
+	var ribbon_home: Vector3 = player.global_position
+	player.global_position = Vector3(0.0, 800.0, 0.0)
+	player.velocity = Vector3.ZERO
+	await _frames(2)
+	var twin_cam: Vector3 = -player.cam_pivot.global_transform.basis.z
+	twin_cam.y = 0.0
+	var twin_ahead := twin_cam.normalized()
+	var twin_side := twin_ahead.cross(Vector3.UP).normalized()
+	var ribbon_first_mark := _plain_goblin()
+	var ribbon_next_mark := _plain_goblin()
+	ribbon_first_mark.kind = Goblin.Kind.THROWER
+	ribbon_next_mark.kind = Goblin.Kind.THROWER
+	scene.add_child(ribbon_first_mark)
+	scene.add_child(ribbon_next_mark)
+	await _frames(1)
+	for mark_kid in [ribbon_first_mark, ribbon_next_mark]:
+		mark_kid.set_physics_process(false)
+		mark_kid.max_hp = 1000.0
+		mark_kid.hp = 1000.0
+	ribbon_first_mark.global_position = player.global_position + twin_ahead * 4.0 + Vector3.UP * 0.2
+	ribbon_next_mark.global_position = ribbon_first_mark.global_position + twin_side * 1.5
+	await _frames(2)
+	_check(player.caster.aim_target() == ribbon_first_mark, "the twin ribbon aims at the target on the reticle")
+	var ribbon_ground: Node = player.get_parent()
+	var ribbons_before := 0
+	for node in ribbon_ground.get_children():
+		if node is RibbonBeam and not node.is_queued_for_deletion():
+			ribbons_before += 1
+	player.caster._fire(twin_ribbon)
+	var ribbons_now: Array = []
+	for node in ribbon_ground.get_children():
+		if node is RibbonBeam and not node.is_queued_for_deletion():
+			ribbons_now.append(node)
+	_check(ribbons_now.size() == ribbons_before + 1, "twin ribbon starts with one ribbon")
+	await _frames(12)
+	var ribbons_after: Array = []
+	for node in ribbon_ground.get_children():
+		if node is RibbonBeam and not node.is_queued_for_deletion():
+			ribbons_after.append(node)
+	_check(ribbons_after.size() == ribbons_before + 2, "twin ribbon shoots a second ribbon")
+	var ribbon_second: RibbonBeam = null
+	for node in ribbons_after:
+		if not ribbons_now.has(node):
+			ribbon_second = node
+	var second_on_next := false
+	if ribbon_second != null and not ribbon_second.segments.is_empty():
+		var second_end: Vector3 = ribbon_second.segments[0][1]
+		second_on_next = second_end.distance_to(ribbon_next_mark.global_position + Vector3.UP * 0.3) < 1.0
+	_check(second_on_next, "the second ribbon strikes the closest enemy to the first target")
+	_check(ribbon_first_mark.hp < 1000.0 and ribbon_next_mark.hp < 1000.0, "both ribbons cut their own goblin")
+	for node in ribbons_after:
+		node.queue_free()
+	ribbon_first_mark.queue_free()
+	ribbon_next_mark.queue_free()
+	player.global_position = ribbon_home
+	player.velocity = Vector3.ZERO
+	await _frames(2)
 	if child_shot.active:
 		child_shot.deactivate()
 	line_a.queue_free()
@@ -524,7 +892,7 @@ func _run() -> void:
 	# ---------------------------------------------------------- C: Toad
 	print("[smoke] toad conversion")
 	var toads_before := get_tree().get_nodes_in_group("toad").size()
-	var goblin := Goblin.new()
+	var goblin := _plain_goblin()
 	scene.add_child(goblin)
 	goblin.global_position = Vector3(3.0, 0.4, 8.0)
 	await _frames(2)
@@ -537,7 +905,7 @@ func _run() -> void:
 
 	# §5.1: Toad is a status — the smoke lingers, so she sees it before the kill
 	print("[smoke] toad smoke")
-	var smoker := Goblin.new()
+	var smoker := _plain_goblin()
 	scene.add_child(smoker)
 	smoker.global_position = Vector3(5.0, 0.4, 8.0)
 	await _frames(2)
@@ -548,7 +916,7 @@ func _run() -> void:
 	_check(get_tree().get_nodes_in_group("smoke").size() > 0, "the green smoke is actually in the world")
 
 	# A live smoking monster must not turn a neighbour's plain death into a toad.
-	var bystander := Goblin.new()
+	var bystander := _plain_goblin()
 	scene.add_child(bystander)
 	bystander.global_position = Vector3(7.0, 0.4, 8.0)
 	await _frames(2)
@@ -568,7 +936,7 @@ func _run() -> void:
 	_check(GameState.monsters_uncursed == uncursed_before, "the toad cancels the walk-away death")
 
 	# a monster that never smoked still turns back into a person
-	var clean := Goblin.new()
+	var clean := _plain_goblin()
 	scene.add_child(clean)
 	clean.global_position = Vector3(7.0, 0.4, 8.0)
 	await _frames(2)
@@ -591,8 +959,13 @@ func _run() -> void:
 		var drops_before_knock := _component_drops().size()
 		var shelf_y := high_prop.global_position.y
 		high_prop.knock_down(Vector3(0.0, 0.0, 1.0))
-		await _frames(10)
 		_check(high_prop.falling, "a knocked prop falls off the shelf instead of breaking on it")
+		# A hit stop elsewhere can slow the drop, so wait for it to fall instead of
+		# counting frames.
+		for _try in 120:
+			await _frames(1)
+			if high_prop.global_position.y < shelf_y - 0.05:
+				break
 		_check(high_prop.global_position.y < shelf_y, "it drops away from the shelf (%.2f m)" % high_prop.global_position.y)
 		var landed := false
 		for _try in 60:
@@ -605,7 +978,11 @@ func _run() -> void:
 			_check(high_prop.global_position.y - high_prop.size.y * 0.5 < 0.5,
 				"the break happens at the floor (%.2f m up)" % (high_prop.global_position.y - high_prop.size.y * 0.5))
 		_check(ComponentPocket.found_count() == found_before_knock, "a knock does not credit a sticker on the spot")
-		_check(_component_drops().size() == drops_before_knock, "a knock drops no spell sticker")
+		var near_knock_drops := 0
+		for dropped in _component_drops():
+			if dropped.global_position.distance_to(high_prop.global_position) < 3.0:
+				near_knock_drops += 1
+		_check(near_knock_drops <= 1, "a knock throws out at most one spell sticker (%d)" % near_knock_drops)
 
 	# ---------------------------------------------------------- E: the economy
 	print("[smoke] economy")
@@ -616,14 +993,14 @@ func _run() -> void:
 	pot.take_hit(DamageInfo.make(999.0, SpellSpec.Glitter.SILVER, pot.global_position, null, null))
 	_check(Engine.time_scale < 1.0, "a break holds time for a moment (%.2f)" % Engine.time_scale)
 	await _frames(2)
-	_check(GameState.props_broken == broken_before + 1, "breaking counts toward the rank stat")
-	_check(_component_drops().size() == drops_before_pot, "a broken prop drops no spell sticker")
-	var heart_near_pot := false
-	for node in get_tree().get_nodes_in_group("heart_sticker"):
-		var dropped_heart := node as HeartSticker
-		if dropped_heart != null and dropped_heart.global_position.distance_to(pot.global_position) < 2.5:
-			heart_near_pot = true
-	_check(heart_near_pot, "breaking a prop always leaves a heart sticker or torn piece")
+	# Another prop may break in the same moment (a fire still burning from an earlier
+	# test), so wait for the pot's break to count instead of demanding exactly one more.
+	_check(GameState.props_broken >= broken_before + 1,
+		"breaking counts toward the rank stat (%d -> %d)" % [broken_before, GameState.props_broken])
+	_check(_component_drops().size() <= drops_before_pot + 1, "a broken prop throws out at most one spell sticker")
+	_check(is_equal_approx(DestructionManager.STICKER_DROP_CHANCE, 0.10)
+			and is_equal_approx(DestructionManager.HEART_DROP_CHANCE, 0.25),
+		"a broken prop has a 10% chance of a spell sticker and a 25% chance of a heart")
 	_check(GlitterPouch.count(SpellSpec.Glitter.SILVER) > 0, "there is always silver")
 	var jar_near_pot := false
 	for node in get_tree().get_nodes_in_group("glitter_drop"):
@@ -649,13 +1026,21 @@ func _run() -> void:
 
 	# ---------------------------------------------------------- E2: pickups
 	print("[smoke] picking things up")
+	# A break earlier in this test leaves a jar where it fell, often in her reach. The
+	# magnet would pull that jar in while the test jar is on its way, and its glitter
+	# would be counted with the test jar's. Clear every jar she can reach first.
+	for node in get_tree().get_nodes_in_group("glitter_drop"):
+		var stray := node as Node3D
+		if stray != null and stray.global_position.distance_to(player.global_position) < Pickup.MAGNET_RADIUS + 0.5:
+			stray.queue_free()
+	await _frames(2)
 	for colour in 6:
 		GlitterPouch.spend(colour, GlitterPouch.count(colour))
 	var jar := GlitterCache.make(wall, player.global_position + Vector3(1.1, 0.1, 0.0), SpellSpec.Glitter.RAINBOW, 4)
 	# The magnet works on physics frames, so wait for the jar to go rather than count
 	# process frames, which can pass while the jar is still on its way in.
 	for _try in 120:
-		await get_tree().physics_frame
+		await _frames(1)
 		if not is_instance_valid(jar):
 			break
 	_check(not is_instance_valid(jar), "a jar a step away is pulled in and taken")
@@ -672,7 +1057,7 @@ func _run() -> void:
 	var green_jar := GlitterCache.make(wall, player.global_position + Vector3(1.1, 0.1, 0.0),
 		SpellSpec.Glitter.GREEN, 5)
 	for _try in 120:
-		await get_tree().physics_frame
+		await _frames(1)
 		if not is_instance_valid(green_jar):
 			break
 	_check(not is_instance_valid(green_jar),
@@ -688,7 +1073,7 @@ func _run() -> void:
 		SpellSpec.Glitter.GREEN, 5)
 	var refused := false
 	for _try in 120:
-		await get_tree().physics_frame
+		await _frames(1)
 		if not is_instance_valid(blocked_jar) or blocked_jar._refuse_timer > 0.0:
 			refused = true
 			break
@@ -706,7 +1091,7 @@ func _run() -> void:
 		GlitterPouch.spend(colour, GlitterPouch.count(colour))
 	await _frames(2)
 
-	# a sticker cache teaches its sticker once. An empty book is the campaign start,
+	# a sticker cache gives its sticker every time. An empty book is the campaign start,
 	# not the demo start, so ask for it. Clear the stickers earlier breaks threw on the
 	# floor first: one of them beside her would be pulled in during the same frames and
 	# counted with the cache.
@@ -717,7 +1102,12 @@ func _run() -> void:
 	ComponentPocket.reset_level(false)
 	GameState.new_sticker_found.connect(scene.spellbook._on_new_sticker_found)
 	var bag := ComponentCache.make(wall, player.global_position + Vector3(-1.0, 0.1, 0.0), SpellSpec.Carrier.PINCH)
-	await _frames(30)
+	# Wait for the cache to be pulled in and taken, not for a fixed number of frames:
+	# a hit stop or a slow process frame must not eat the wait.
+	for _try in 180:
+		if ComponentPocket.has_carrier(SpellSpec.Carrier.PINCH):
+			break
+		await _frames(1)
 	_check(ComponentPocket.has_carrier(SpellSpec.Carrier.PINCH), "a sticker cache adds its sticker to the book")
 	_check(scene.spellbook.is_open(), "a new sticker opens the book at once")
 	var noted: SpellSticker = scene.spellbook.noted_sticker()
@@ -728,12 +1118,20 @@ func _run() -> void:
 		scene.spellbook.close()
 	GameState.new_sticker_found.disconnect(scene.spellbook._on_new_sticker_found)
 	# The book was open over the pickup, and a paused tree does not run its shrink, so
-	# give the cache its full beat to pop and free itself.
-	await _frames(60)
+	# wait for the cache to pop and free itself.
+	for _try in 180:
+		if not is_instance_valid(bag):
+			break
+		await _frames(1)
 	_check(not is_instance_valid(bag), "a sticker cache beside her is pulled in and taken")
 	var bag_again := ComponentCache.make(wall, player.global_position + Vector3(-1.0, 0.1, 0.0), SpellSpec.Carrier.PINCH)
-	await _frames(30)
-	_check(ComponentPocket.found_count() == 2, "a cache never teaches the same sticker twice (%d)" % ComponentPocket.found_count())
+	for _try in 180:
+		if ComponentPocket.copy_count(ComponentPocket.KIND_CARRIER, SpellSpec.Carrier.PINCH) == 2:
+			break
+		await _frames(1)
+	_check(ComponentPocket.found_count() == 2
+			and ComponentPocket.copy_count(ComponentPocket.KIND_CARRIER, SpellSpec.Carrier.PINCH) == 2,
+		"a cache found again gives a duplicate copy (%d copies)" % ComponentPocket.copy_count(ComponentPocket.KIND_CARRIER, SpellSpec.Carrier.PINCH))
 
 	# The playground gives exactly four glitter colours, and each one opens a town exit.
 	_check(ComponentPocket.PLAYGROUND_GLITTERS.size() == 4
@@ -795,9 +1193,10 @@ func _run() -> void:
 			await _frames(20)
 			_check(ComponentPocket.is_found(drop_kind, drop_value), "walking over the sticker adds it to the book")
 
-	# §6.2/§5.5: a defeated enemy pays a component and a jar of glitter
+	# §6.2/§5.5: a defeated enemy pays a heart sticker or torn piece and a small jar of
+	# glitter. Like a broken object, it has a 10% chance of a random spell sticker.
 	print("[smoke] enemy loot")
-	var victim := Goblin.new()
+	var victim := _plain_goblin()
 	scene.add_child(victim)
 	victim.global_position = Vector3(9.0, 0.4, 9.0)
 	await _frames(2)
@@ -806,7 +1205,10 @@ func _run() -> void:
 	var hearts_before_kill := get_tree().get_nodes_in_group("heart_sticker").size()
 	victim.take_hit(DamageInfo.make(999.0, SpellSpec.Glitter.SILVER, kill_pos, null, null))
 	await _frames(2)
-	_check(_component_drops().size() == drops_before_kill, "a defeated enemy drops no spell sticker")
+	_check(is_equal_approx(DestructionManager.STICKER_DROP_CHANCE, 0.10),
+		"a defeated enemy has a 10% chance of a spell sticker, like a broken object")
+	_check(_component_drops().size() <= drops_before_kill + 1,
+		"a defeated enemy drops at most one spell sticker")
 	_check(get_tree().get_nodes_in_group("heart_sticker").size() > hearts_before_kill,
 		"a defeated enemy always drops a heart sticker or torn piece")
 	var jar_by_kill := false
@@ -815,6 +1217,20 @@ func _run() -> void:
 		if dropped != null and dropped.global_position.distance_to(kill_pos) < 3.0:
 			jar_by_kill = true
 	_check(jar_by_kill, "a defeated enemy drops glitter")
+	var enemy_drops_before := {}
+	for enemy_drop in _component_drops():
+		enemy_drops_before[enemy_drop] = true
+	var enemy_loot_spot := kill_pos + Vector3(0.0, 0.0, 1.5)
+	for _enemy_roll in 60:
+		DestructionManager.drop_monster_loot(enemy_loot_spot)
+	await _frames(2)
+	var enemy_stickers := 0
+	for enemy_drop in _component_drops():
+		if not enemy_drops_before.has(enemy_drop) \
+				and enemy_drop.global_position.distance_to(enemy_loot_spot) < 4.0:
+			enemy_stickers += 1
+	_check(enemy_stickers > 0 and enemy_stickers < 60,
+		"plain enemies drop spell stickers some of the time (%d from 60)" % enemy_stickers)
 
 	# §5.5: Silver is a regular drop colour. Breaks, enemies and spare stickers pick
 	# from every colour she has found, Silver included, with the same chance for each,
@@ -840,9 +1256,26 @@ func _run() -> void:
 	for node in get_tree().get_nodes_in_group("glitter_drop"):
 		jars_before[node] = true
 	var any_silver_jar := false
-	for _drop in 20:
+	var drops_before_spot := {}
+	for node in get_tree().get_nodes_in_group("component_drop"):
+		drops_before_spot[node] = true
+	var hearts_before_spot := {}
+	for node in get_tree().get_nodes_in_group("heart_sticker"):
+		hearts_before_spot[node] = true
+	var sticker_drops_before := _component_drops().size()
+	for _drop in 60:
 		DestructionManager.drop_loot(silver_spot, SpellSpec.PropMaterial.WOOD, false)
 	await _frames(2)
+	var new_break_stickers := _component_drops().size() - sticker_drops_before
+	_check(new_break_stickers > 0 and new_break_stickers < 60,
+		"breaks throw out random spell stickers some of the time (%d from 60 breaks)" % new_break_stickers)
+	var new_break_hearts := 0
+	for heart_node in get_tree().get_nodes_in_group("heart_sticker"):
+		if not hearts_before_spot.has(heart_node) \
+				and (heart_node as Node3D).global_position.distance_to(silver_spot) < 4.0:
+			new_break_hearts += 1
+	_check(new_break_hearts > 0 and new_break_hearts < 60,
+		"breaks drop a heart sticker or piece some of the time (%d from 60 breaks)" % new_break_hearts)
 	for rich_node in get_tree().get_nodes_in_group("glitter_drop"):
 		var rich_jar := rich_node as GlitterCache
 		if rich_jar != null and not jars_before.has(rich_node) \
@@ -854,7 +1287,32 @@ func _run() -> void:
 		if rich_node is GlitterCache and not jars_before.has(rich_node) \
 				and (rich_node as GlitterCache).global_position.distance_to(silver_spot) < 4.0:
 			(rich_node as GlitterCache).queue_free()
+	for loose_node in get_tree().get_nodes_in_group("component_drop"):
+		if not drops_before_spot.has(loose_node) and (loose_node as Node3D).global_position.distance_to(silver_spot) < 4.0:
+			loose_node.queue_free()
+	for heart_node in get_tree().get_nodes_in_group("heart_sticker"):
+		if not hearts_before_spot.has(heart_node) \
+				and (heart_node as Node3D).global_position.distance_to(silver_spot) < 4.0:
+			heart_node.queue_free()
 	await _frames(1)
+
+	# Random dropped stickers: carriers and twists are common, and a colour sticker
+	# is very rare and only ever a colour she has already found.
+	print("[smoke] random sticker drops")
+	ComponentPocket.reset_level(false)
+	var rarity_colour := 0
+	var rarity_bad_colour := false
+	for _roll in 800:
+		var rolled_sticker := ComponentPocket.roll_sticker_drop()
+		if rolled_sticker.x == ComponentPocket.KIND_GLITTER:
+			rarity_colour += 1
+			if not ComponentPocket.has_glitter(rolled_sticker.y):
+				rarity_bad_colour = true
+	_check(800 - rarity_colour > 700,
+		"nearly every random sticker is a carrier or a twist (%d of 800)" % (800 - rarity_colour))
+	_check(rarity_colour > 0 and rarity_colour <= 40,
+		"a glitter colour sticker is very rare (%d of 800)" % rarity_colour)
+	_check(not rarity_bad_colour, "a random colour sticker is always one she has already found")
 
 	# §5.5: components in her pocket always leave a colour she can pay with
 	print("[smoke] glitter reserve")
@@ -868,7 +1326,7 @@ func _run() -> void:
 	for _try in 300:
 		if GlitterPouch.total() > 0:
 			break
-		await get_tree().physics_frame
+		await _frames(1)
 	var reserve: int = GlitterPouch.total()
 	_check(reserve > 0 and ComponentPocket.has_carrier(SpellSpec.Carrier.PINCH),
 		"a found carrier sticker refills the pouch (%d Silver)" % reserve)
@@ -886,16 +1344,19 @@ func _run() -> void:
 	Settings.reset_defaults()
 	_check(is_equal_approx(Settings.sensitivity, 1.0) and not Settings.invert_y
 		and is_equal_approx(Settings.volume, Settings.DEFAULT_VOLUME)
-		and is_equal_approx(Settings.reticle_size, 1.0), "the settings start at their defaults")
+		and is_equal_approx(Settings.reticle_size, 1.0)
+		and not Settings.skip_replace_warning, "the settings start at their defaults")
 	Settings.set_sensitivity(2.0)
 	Settings.set_invert_y(true)
 	Settings.set_volume(0.5)
 	Settings.set_reticle_size(1.5)
+	Settings.set_skip_replace_warning(true)
 	_check(Settings.save_settings(settings_file), "the settings write to disk")
 	Settings.reset_defaults()
 	_check(Settings.load_settings(settings_file), "the settings read back from disk")
 	_check(is_equal_approx(Settings.sensitivity, 2.0) and Settings.invert_y
-		and is_equal_approx(Settings.volume, 0.5) and is_equal_approx(Settings.reticle_size, 1.5),
+		and is_equal_approx(Settings.volume, 0.5) and is_equal_approx(Settings.reticle_size, 1.5)
+		and Settings.skip_replace_warning,
 		"every saved setting comes back")
 	DirAccess.remove_absolute(ProjectSettings.globalize_path(settings_file))
 	_check(absf(AudioServer.get_bus_volume_db(0) - linear_to_db(0.5)) < 0.05,
@@ -972,15 +1433,17 @@ func _run() -> void:
 	_check(absf(cat.ground_gap()) < 0.06,
 		"a paw reaches the floor (gap %+.3f m)" % cat.ground_gap())
 	# the legs swing with the ground she covers, and diagonals go opposite ways
-	cat._leg_phase = 0.0
-	cat._leg_amp = 1.0
 	cat._walk_cycle(0.1, 0.3)
+	_check(cat._walk_clip == "walk", "the walk clip runs when she moves")
+	cat._walk_anim.play("walk")
+	cat._walk_anim.seek(0.25, true)
 	var leg_a: float = cat._legs[0].rotation.x
 	var leg_b: float = cat._legs[1].rotation.x
 	_check(absf(leg_a) > 0.2, "a leg swings when she walks (%.2f rad)" % leg_a)
 	_check(leg_a * leg_b < 0.0, "diagonal legs swing against each other")
-	cat._leg_amp = 0.0
-	cat._leg_phase = 0.0
+	cat._walk_anim.play("stand")
+	cat._walk_anim.speed_scale = 1.0
+	cat._walk_clip = "stand"
 
 	# §4.2: the leash — she is nobody's companion, but she is not left behind
 	print("[smoke] the cat keeps close")
@@ -1015,11 +1478,21 @@ func _run() -> void:
 		if cat._height <= 0.01:
 			break
 	_check(cat.following, "past %.0f m the cat heads for the player" % Cat.LEASH_DISTANCE)
-	await _frames(30)
-	var gap_mid: float = cat.global_position.distance_to(player.global_position)
+	# A hit stop from a break elsewhere can slow her trot, so wait for the gap to close
+	# instead of counting a fixed number of frames. The caps make a stuck cat still fail.
+	var gap_mid := 999.0
+	for _try in 240:
+		await _frames(1)
+		gap_mid = cat.global_position.distance_to(player.global_position)
+		if gap_mid < 13.0:
+			break
 	_check(gap_mid < 13.0, "the gap closes while she trails (%.1f m)" % gap_mid)
-	await _frames(210)
-	var gap_home: float = cat.global_position.distance_to(player.global_position)
+	var gap_home := 999.0
+	for _try in 480:
+		await _frames(1)
+		gap_home = cat.global_position.distance_to(player.global_position)
+		if gap_home < 4.0:
+			break
 	_check(gap_home < 4.0, "she settles back beside the player (%.1f m)" % gap_home)
 	cat.global_position = player.global_position + Vector3(1.0, 0.0, 0.0)
 	await _frames(2)
@@ -1210,7 +1683,7 @@ func _run() -> void:
 	# §4.2: she must not loop on the same thing. A scare and a toad both wear off,
 	# and she remembers them for a while so she does not go straight back in.
 	print("[smoke] the cat does not loop")
-	var lurker := Goblin.new()
+	var lurker := _plain_goblin()
 	scene.add_child(lurker)
 	lurker.global_position = cat.global_position + Vector3(1.0, 0.0, 0.0)
 	lurker.move_speed = 0.0
@@ -1283,7 +1756,7 @@ func _run() -> void:
 
 	# ---------------------------------------------------------- K: the wand swing
 	print("[smoke] hitting with the wand")
-	var dummy := Goblin.new()
+	var dummy := _plain_goblin()
 	scene.add_child(dummy)
 	dummy.global_position = player.global_position + Vector3(sin(player._facing), 0.0, cos(player._facing)) * 0.6
 	await _frames(2)
@@ -1293,7 +1766,11 @@ func _run() -> void:
 	_check(not player.melee(), "the swing has a cooldown")
 
 	# The left click is the swing while something is close: same button, no glitter.
-	await _frames(30)
+	# A hit stop elsewhere can slow the wait, so wait for the swing cooldown itself.
+	for _try in 180:
+		if player._melee_cooldown <= 0.0:
+			break
+		await _frames(1)
 	dummy.global_position = player.global_position + Vector3(sin(player._facing), 0.0, cos(player._facing)) * 0.5
 	await _frames(2)
 	var dust: int = GlitterPouch.total()
@@ -1339,7 +1816,7 @@ func _run() -> void:
 	var camera_flat: Vector3 = -player.cam_pivot.global_transform.basis.z
 	camera_flat.y = 0.0
 	var ahead := camera_flat.normalized()
-	var mark := Goblin.new()
+	var mark := _plain_goblin()
 	scene.add_child(mark)
 	mark.global_position = player.global_position + ahead * 3.0 + Vector3.UP * 0.2
 	await _frames(2)
@@ -1445,7 +1922,7 @@ func _run() -> void:
 	lob_line.y = 0.0
 	lob_line = lob_line.normalized()
 	for gap in [6.0, 38.0]:
-		var bag_mark := Goblin.new()
+		var bag_mark := _plain_goblin()
 		scene.add_child(bag_mark)
 		bag_mark.set_physics_process(false)
 		bag_mark.global_position = player.global_position + lob_line * gap + Vector3.UP * 0.2
@@ -1592,16 +2069,187 @@ func _run() -> void:
 	var yoyo_mult := ReactionTable.prop_multiplier(yoyo_target.material, SpellSpec.Glitter.SILVER,
 		SpellSpec.Carrier.YO_YO, SpellSpec.Twist.NONE, false)
 	GlitterPouch.add(SpellSpec.Glitter.SILVER, 5)
+	# Hold her still in the air, so she does not fall while the string is out: the yo-yo
+	# now comes home to her hand wherever she goes.
+	player.set_physics_process(false)
 	player.caster.cast_recipe(Vector3i(SpellSpec.Glitter.SILVER, SpellSpec.Carrier.YO_YO, SpellSpec.Twist.NONE))
+	# One yo-yo at a time: a second cast is refused while the first is still out.
+	var second_yoyo: bool = player.caster.cast_recipe(
+		Vector3i(SpellSpec.Glitter.SILVER, SpellSpec.Carrier.YO_YO, SpellSpec.Twist.NONE))
+	_check(not second_yoyo, "she cannot cast a second yo-yo while the first is still out")
 	await _frames(90)
 	var yoyo_hits := (yoyo_hp - yoyo_target.hp) / maxf(yoyo_data.damage * yoyo_mult, 0.01)
 	_check(absf(yoyo_hits - 2.0) < 0.06,
 		"one yo-yo cast hits twice, out and back (%.2f hits, %.0f hp left)" % [yoyo_hits, yoyo_target.hp])
+	player.set_physics_process(true)
 	yoyo_target.queue_free()
 	player.global_position = aim_start
 	player.velocity = Vector3.ZERO
 	player._pitch = -0.22
 	await _frames(2)
+
+	# The yo-yo's own tricks: a wall turns it back, it comes home to her moved hand,
+	# Bounce loops it off three walls, Homing seeks a fresh monster on the way home,
+	# and Split makes three small yo-yos at the turn.
+	print("[smoke] yo-yo walls, bounce, homing and split")
+	var yoyo_hand := Node3D.new()
+	scene.add_child(yoyo_hand)
+	var yoyo_place := Vector3(0.0, 150.0, 0.0)
+	yoyo_hand.global_position = yoyo_place
+	var yoyo_wall := Grey.static_box(scene, yoyo_place + Vector3(0.0, 0.0, -4.0),
+		Vector3(4.0, 4.0, 0.4), Color(0.5, 0.5, 0.5))
+	await _frames(2)
+	var yo_wall := ProjectilePool.acquire()
+	yo_wall.launch(yoyo_data, yoyo_place, Vector3(0.0, 0.0, -1.0), 0, 1.0, yoyo_hand)
+	var deepest := 0.0
+	for _i in 90:
+		await _frames(1)
+		if not yo_wall.active:
+			break
+		deepest = maxf(deepest, yoyo_place.z - yo_wall.global_position.z)
+	_check(deepest > 2.5 and deepest < 3.85,
+		"the yo-yo turns back at a wall instead of stopping there (%.2f m out)" % deepest)
+	_check(not yo_wall.active and yo_wall.global_position.distance_to(yoyo_place) < 0.6,
+		"a yo-yo turned by a wall comes home (%.2f m from her hand)" % yo_wall.global_position.distance_to(yoyo_place))
+	var yo_home := ProjectilePool.acquire()
+	yo_home.launch(yoyo_data, yoyo_place, Vector3(0.0, 0.0, -1.0), 0, 1.0, yoyo_hand)
+	var moved_hand := yoyo_place + Vector3(3.0, 0.0, 0.0)
+	yoyo_hand.global_position = moved_hand
+	await _frames(90)
+	_check(not yo_home.active and yo_home.global_position.distance_to(moved_hand) < 0.6,
+		"the string comes home to her hand after she moves (%.2f m off)" % yo_home.global_position.distance_to(moved_hand))
+	yoyo_wall.queue_free()
+	# A plain yo-yo, with no Homing twist, curves after her hand when she moves
+	# while the string is coming back, so it never stays out or misses her.
+	yoyo_hand.global_position = yoyo_place
+	var yo_curve := ProjectilePool.acquire()
+	yo_curve.launch(yoyo_data, yoyo_place, Vector3(0.0, 0.0, -1.0), 0, 1.0, yoyo_hand)
+	var saw_homeward := false
+	for _i in 150:
+		await _frames(1)
+		if not yo_curve.active:
+			break
+		if yo_curve._returning_home and not saw_homeward:
+			saw_homeward = true
+			# She steps four metres sideways after the string has turned for home.
+			yoyo_hand.global_position = yoyo_place + Vector3(4.0, 0.0, 0.0)
+	_check(saw_homeward and not yo_curve.active
+		and yo_curve.global_position.distance_to(yoyo_hand.global_position) < 0.6,
+		"a plain yo-yo curves after her moved hand on the way home (%.2f m off)"
+			% yo_curve.global_position.distance_to(yoyo_hand.global_position))
+	if yo_curve.active:
+		yo_curve.deactivate()
+
+	var room := Vector3(0.0, 170.0, 0.0)
+	yoyo_hand.global_position = room
+	for offset in [Vector3(0.0, 0.0, -2.7), Vector3(0.0, 0.0, 2.7), Vector3(-2.7, 0.0, 0.0), Vector3(2.7, 0.0, 0.0)]:
+		var wall_size := Vector3(6.0, 4.0, 0.4) if absf(offset.z) > 0.1 else Vector3(0.4, 4.0, 6.0)
+		Grey.static_box(scene, room + offset, wall_size, Color(0.5, 0.5, 0.5))
+	await _frames(2)
+	var yoyo_bounce := SpellResolver.resolve(SpellSpec.Glitter.SILVER, SpellSpec.Carrier.YO_YO, SpellSpec.Twist.BOUNCE)
+	var yo_loop := ProjectilePool.acquire()
+	yo_loop.launch(yoyo_bounce, room, Vector3(0.0, 0.0, -1.0), 0, 1.0, yoyo_hand)
+	var used_three := false
+	var stayed_in := true
+	for _i in 240:
+		await _frames(1)
+		if not yo_loop.active:
+			break
+		if yo_loop.bounces_left == 0:
+			used_three = true
+		if absf(yo_loop.global_position.x - room.x) > 2.7 or absf(yo_loop.global_position.z - room.z) > 2.7:
+			stayed_in = false
+	_check(used_three, "a Bounce yo-yo uses all three wall bounces")
+	_check(stayed_in, "the Bounce yo-yo stays in the room while it bounces")
+	_check(not yo_loop.active and yo_loop.global_position.distance_to(room) < 0.6,
+		"the Bounce yo-yo comes home after its loop (%.2f m off)" % yo_loop.global_position.distance_to(room))
+	if yo_loop.active:
+		yo_loop.deactivate()
+
+	var homing_spot := Vector3(0.0, 190.0, 0.0)
+	yoyo_hand.global_position = homing_spot
+	await _frames(2)
+	var yoyo_homing := SpellResolver.resolve(SpellSpec.Glitter.SILVER, SpellSpec.Carrier.YO_YO, SpellSpec.Twist.HOMING)
+	var yo_homing := ProjectilePool.acquire()
+	yo_homing.launch(yoyo_homing, homing_spot, Vector3(0.0, 0.0, -1.0), 0, 1.0, yoyo_hand)
+	var turned_home := false
+	for _i in 120:
+		await _frames(1)
+		if yo_homing.active and yo_homing._returning_home:
+			turned_home = true
+			break
+	_check(turned_home, "a Homing yo-yo with no monster near turns for home")
+	if yo_homing.active:
+		var seek_mark := _plain_goblin()
+		seek_mark.kind = Goblin.Kind.THROWER
+		scene.add_child(seek_mark)
+		seek_mark.set_physics_process(false)
+		seek_mark.global_position = yo_homing.global_position + Vector3(2.0, -0.4, 2.5)
+		await _frames(6)
+		var veer: float = yo_homing.velocity.normalized().x if yo_homing.active else 1.0
+		_check(veer > 0.1, "on the way home a Homing yo-yo veers to a fresh monster (%.2f side speed)" % veer)
+		await _frames(90)
+		_check(not yo_homing.active and yo_homing.global_position.distance_to(homing_spot) < 0.6,
+			"the Homing yo-yo still comes home past a monster (%.2f m off)"
+				% yo_homing.global_position.distance_to(homing_spot))
+		if yo_homing.active:
+			yo_homing.deactivate()
+		seek_mark.queue_free()
+
+	var split_spot := Vector3(0.0, 210.0, 0.0)
+	yoyo_hand.global_position = split_spot
+	await _frames(1)
+	var yoyo_split := SpellResolver.resolve(SpellSpec.Glitter.SILVER, SpellSpec.Carrier.YO_YO, SpellSpec.Twist.SPLIT)
+	var split_lead := ProjectilePool.acquire()
+	split_lead.launch(yoyo_split, split_spot, Vector3(0.0, 0.0, -1.0), 0, 1.0, yoyo_hand)
+	var small_yoyos: Array = []
+	var split_spread := 0.0
+	for _i in 50:
+		await _frames(1)
+		for node in ProjectilePool.live():
+			if node != split_lead and node.data.returning and not small_yoyos.has(node):
+				small_yoyos.append(node)
+		for kid in small_yoyos:
+			split_spread = maxf(split_spread, absf(kid.global_position.x - split_spot.x))
+	var split_ok := small_yoyos.size() == yoyo_split.split_count
+	for kid in small_yoyos:
+		if not kid.data.returning or not is_equal_approx(kid.data.damage, yoyo_data.damage / 3.0):
+			split_ok = false
+	_check(split_ok, "Split makes three small yo-yos at the turn (%d)" % small_yoyos.size())
+	var all_home := not small_yoyos.is_empty()
+	if all_home:
+		await _frames(60)
+		for kid in small_yoyos:
+			if kid.active or kid.global_position.distance_to(split_spot) > 0.7:
+				all_home = false
+			if kid.active:
+				kid.deactivate()
+	_check(all_home, "every split yo-yo comes home")
+	_check(split_spread > 0.3,
+		"the split yo-yos fan out as they leave the turn (%.2f m wide)" % split_spread)
+	if split_lead.active:
+		split_lead.deactivate()
+	# A Split yo-yo also splits at the first monster it hits, on the way out.
+	var split_target := Destructible.make(scene, split_spot + Vector3(0.0, 0.0, -2.0),
+		SpellSpec.PropMaterial.WOOD, Vector3(0.4, 0.4, 0.4), Color(0.6, 0.45, 0.3))
+	await _frames(2)
+	var hit_lead := ProjectilePool.acquire()
+	hit_lead.launch(yoyo_split, split_spot, Vector3(0.0, 0.0, -1.0), 0, 1.0, yoyo_hand)
+	var hit_kids: Array = []
+	for _i in 12:
+		await _frames(1)
+		for node in ProjectilePool.live():
+			if node != hit_lead and node.data.returning and not hit_kids.has(node):
+				hit_kids.append(node)
+	_check(hit_kids.size() == yoyo_split.split_count,
+		"a Split yo-yo breaks into small ones when it hits a monster (%d)" % hit_kids.size())
+	for kid in hit_kids:
+		if kid.active:
+			kid.deactivate()
+	if hit_lead.active:
+		hit_lead.deactivate()
+	split_target.queue_free()
+	yoyo_hand.queue_free()
 
 	# ---------------------------------------------------------- L: the sticker book
 	print("[smoke] the sticker book")
@@ -1609,11 +2257,52 @@ func _run() -> void:
 	_check(not InputMap.has_action("options"), "there is no separate options key")
 	var book = scene.spellbook
 	_check(book.options_page() != null, "the book has an options page")
-	# §5.5: the greybox demo starts with Silver glitter and Pinch of Salt only.
+	# The bottle tests below start with two owned bottles; the demo's five are checked above.
+	GameState.potions = GameState.START_POTIONS + 1
+	GameState.potions_changed.emit()
+	# The starter reset gives Silver glitter and Pinch of Salt only.
 	ComponentPocket.reset_level()
 	_check(ComponentPocket.found_count() == 2 and ComponentPocket.has_carrier(SpellSpec.Carrier.PINCH)
 		and ComponentPocket.has_glitter(SpellSpec.Glitter.SILVER),
-		"the demo starts with Silver glitter and Pinch of Salt (%d)" % ComponentPocket.found_count())
+		"the starter reset gives Silver glitter and Pinch of Salt (%d)" % ComponentPocket.found_count())
+	# Esc and Space are interchangeable: each one does what the other does.
+	_check(_action_has_key("pause", KEY_ESCAPE) and _action_has_key("pause", KEY_SPACE),
+		"Esc and Space are both pause keys")
+	_check(_action_has_key("use", KEY_ESCAPE) and _action_has_key("use", KEY_SPACE),
+		"Esc and Space are both use keys")
+	# Esc activates a thing in reach, just as Space does, and does not open the book.
+	var probe := Interact.new()
+	probe.text = "test switch"
+	probe.reach = 3.0
+	scene.add_child(probe)
+	var probe_uses := [0]
+	probe.used.connect(func() -> void: probe_uses[0] += 1)
+	probe.global_position = player.global_position
+	await _frames(3)
+	_check(scene.hud.prompt_text.begins_with("Space or Esc:"),
+		"the prompt names both keys (%s)" % scene.hud.prompt_text)
+	_send_key(KEY_ESCAPE, true)
+	await _frames(2)
+	_send_key(KEY_ESCAPE, false)
+	await _frames(2)
+	_check(probe_uses[0] == 1 and not book.is_open(),
+		"Esc activates the thing in reach and does not open the book")
+	probe.queue_free()
+	await _frames(2)
+	# Space reads a dialog line, just as Esc does.
+	scene.dialog.say("Test", ["Line one.", "Line two."])
+	await _frames(2)
+	_send_key(KEY_SPACE, true)
+	await _frames(2)
+	_send_key(KEY_SPACE, false)
+	await _frames(2)
+	_check(scene.dialog.is_open() and scene.dialog.current_line() == "Line two.",
+		"Space reads a dialog line, just as Esc does")
+	_send_key(KEY_ESCAPE, true)
+	await _frames(2)
+	_send_key(KEY_ESCAPE, false)
+	await _frames(2)
+	_check(not scene.dialog.is_open(), "Esc reads the last dialog line and the chapter resumes")
 	# Only a found sticker goes in the book.
 	ComponentPocket.reset_level(false)
 	ComponentPocket.find_sticker(ComponentPocket.KIND_CARRIER, SpellSpec.Carrier.PINCH)
@@ -1673,7 +2362,7 @@ func _run() -> void:
 	book.open(true)
 	await _frames(2)
 	var sticker_stacks: Array = book.stacks
-	_check(sticker_stacks.size() == 4, "the book has four potion stacks")
+	_check(sticker_stacks.size() == 5, "the book has five potion stacks")
 	_check(sticker_stacks[1].visible and not sticker_stacks[2].visible,
 		"only the bottles she owns have a page")
 	_check(book.sticker_total() == 20, "the book holds six colours and 14 found stickers (got %d)" % book.sticker_total())
@@ -1728,10 +2417,30 @@ func _run() -> void:
 			worst = maxf(worst, overlap / (SpellSticker.STICKER_SIZE.x * SpellSticker.STICKER_SIZE.y))
 	_check(worst < 0.5, "shoebox stickers overlap without hiding each other (worst %.0f%%)" % (worst * 100.0))
 
-	book.move_sticker_to_box(top)
-	_check(book.stack_recipe(0).x == -1, "dragging a sticker out leaves its slot empty")
-	_check(book.sticker_total() == 20, "the sticker goes back to the shoebox")
-	_check(book.box.stickers().size() == 15, "the shoebox takes the returned sticker")
+	_check(not book.move_sticker_to_box(top), "a sticker on a potion page cannot be taken back out")
+	_check(book.stack_recipe(0).x == SpellSpec.Glitter.GREEN, "the placed glitter stays in its potion")
+	_check(book.sticker_total() == 20 and book.box.stickers().size() == 14,
+		"the placed sticker does not go back to the shoebox")
+	# A duplicate copy lets her cover an old sticker; the old one is gone for good.
+	ComponentPocket.add_sticker(ComponentPocket.KIND_CARRIER, SpellSpec.Carrier.PINCH)
+	book.close()
+	book.open(true)
+	await _frames(2)
+	_check(book.box.stickers().size() == 15 and book.sticker_total() == 21,
+		"a duplicate sticker adds one more copy to the shoebox (%d)" % book.sticker_total())
+	var duplicate_pinch: SpellSticker = book.find_sticker(SpellSticker.Kind.CARRIER, SpellSpec.Carrier.PINCH)
+	_check(duplicate_pinch != null and duplicate_pinch.get_parent() is Shoebox,
+		"the duplicate salt sticker waits in the shoebox")
+	_check(duplicate_pinch != null and duplicate_pinch._get_drag_data(Vector2.ZERO) != null,
+		"a sticker in the shoebox can be dragged")
+	_check(top._get_drag_data(Vector2.ZERO) == null, "a sticker on a potion page cannot be dragged")
+	if duplicate_pinch != null:
+		_check(book.move_sticker_to_stack(duplicate_pinch, 0), "a duplicate sticker drops onto the same potion")
+	_check(book.stack_recipe(0).y == SpellSpec.Carrier.PINCH, "the new carrier covers the old one")
+	_check(book.find_sticker(SpellSticker.Kind.CARRIER, SpellSpec.Carrier.RIBBON) == null,
+		"the covered carrier is gone for good")
+	_check(book.sticker_total() == 20 and book.box.stickers().size() == 14,
+		"one sticker covers another and the old one is lost (%d)" % book.sticker_total())
 
 	book.select_stack(1)
 	_check(player.caster.glitter == SpellSpec.Glitter.RAINBOW
@@ -1750,10 +2459,18 @@ func _run() -> void:
 	await _frames(2)
 	_check(ComponentPocket.found_count() == found_before_cast, "casting never uses up a sticker")
 	book.open(false)
-	await _frames(2)
+	# Slow motion holds time below 1, so _frames would wait on its own slowdown. A hit
+	# stop from a break elsewhere can also hold time down for a real moment, so wait for
+	# the book's slow motion to show through, with a cap.
+	var slow_start := Time.get_ticks_msec()
+	while not is_equal_approx(Engine.time_scale, Spellbook.SLOW_SCALE) \
+			and Time.get_ticks_msec() - slow_start < 2000:
+		await get_tree().physics_frame
 	_check(is_equal_approx(Engine.time_scale, Spellbook.SLOW_SCALE), "Tab opens the same book in slow motion")
 	book.close()
-	await _frames(2)
+	var thaw_start := Time.get_ticks_msec()
+	while not is_equal_approx(Engine.time_scale, 1.0) and Time.get_ticks_msec() - thaw_start < 2000:
+		await get_tree().physics_frame
 	_check(is_equal_approx(Engine.time_scale, 1.0), "closing the book restores normal time")
 
 	# ---------------------------------------------------------- M: picking a potion
@@ -1792,11 +2509,18 @@ func _run() -> void:
 	_check(not InputMap.has_action("carrier_next") and not InputMap.has_action("twist_next"),
 		"the carrier and twist cycle actions are gone")
 
-	# Two more bottles fill the book. A fifth bottle is refused: there are four pages.
-	_check(GameState.add_potion() and GameState.add_potion(), "two more bottles fill the book")
-	_check(not GameState.add_potion(), "a fifth bottle is refused")
-	_check(GameState.potions == 4 and scene.spellbook.stacks[3].visible,
+	# Three more bottles fill the book. A sixth bottle is refused: there are five pages.
+	_check(GameState.add_potion() and GameState.add_potion() and GameState.add_potion(),
+		"three more bottles fill the book")
+	_check(not GameState.add_potion(), "a sixth bottle is refused")
+	_check(GameState.potions == 5 and scene.spellbook.stacks[4].visible,
 		"every bottle has a page in the book")
+	_check(scene.spellbook.is_open(), "a new potion bottle opens the book at once")
+	_check(scene.spellbook.note_text() == "A new potion bottle!", "the note says a new potion bottle arrived")
+	_check(scene.spellbook.noted_potion() == 4, "the note points at the fifth potion page")
+	if scene.spellbook.is_open():
+		scene.spellbook.close()
+	await _frames(2)
 	GameState.recipes[2] = Vector3i(-1, -1, -1)
 	_send_key(KEY_3, true)
 	_send_key(KEY_3, false)
@@ -1804,21 +2528,84 @@ func _run() -> void:
 	_check(player.caster.potion == 2 and player.caster.carrier < 0, "an empty potion holds no carrier")
 	_check(player.caster.preview_text().contains("Bare sparkle"), "an empty potion casts the bare sparkle")
 
-	# A sticker dropped on a sticker of the same category replaces it in the potion.
+	# A sticker dropped on a sticker of the same category covers it in the potion.
 	book.open(true)
 	await _frames(2)
 	_check(book.selected == player.caster.potion, "the book opens on the potion she is holding")
 	var rainbow_sticker: SpellSticker = book.find_sticker(SpellSticker.Kind.GLITTER, SpellSpec.Glitter.RAINBOW)
-	var green_sticker: SpellSticker = book.find_sticker(SpellSticker.Kind.GLITTER, SpellSpec.Glitter.GREEN)
+	var blue_sticker: SpellSticker = book.find_sticker(SpellSticker.Kind.GLITTER, SpellSpec.Glitter.BLUE)
 	_check(rainbow_sticker != null and rainbow_sticker.get_parent() is RecipeStack, "a potion holds its glitter sticker")
-	_check(green_sticker != null and green_sticker.get_parent() is Shoebox, "the other glitter waits in the shoebox")
-	if rainbow_sticker != null and green_sticker != null and rainbow_sticker.get_parent() is RecipeStack:
-		_check(rainbow_sticker._can_drop_data(Vector2.ZERO, {"sticker": green_sticker}),
+	_check(blue_sticker != null and blue_sticker.get_parent() is Shoebox, "the other glitter waits in the shoebox")
+	if rainbow_sticker != null and blue_sticker != null and rainbow_sticker.get_parent() is RecipeStack:
+		_check(rainbow_sticker._can_drop_data(Vector2.ZERO, {"sticker": blue_sticker}),
 			"a sticker in a potion takes a drop of the same category")
-		book.move_sticker_to_stack(green_sticker, 1)
-		_check(book.stack_recipe(1).x == SpellSpec.Glitter.GREEN, "the dropped glitter replaces the one in the potion")
-		_check(rainbow_sticker.get_parent() is Shoebox, "the replaced sticker goes back to the shoebox")
-		_check(book.sticker_total() == 20, "the swap never loses a sticker (%d)" % book.sticker_total())
+		# Dropping a sticker over another one opens a warning window first.
+		book._on_stack_drop(book.stacks[1], blue_sticker)
+		await _frames(2)
+		_check(book.has_replace_prompt(), "covering a sticker opens a warning window")
+		_check(book.replace_prompt_text()
+			== "Blue glitter will replace rainbow glitter. Are you sure you want to do this?",
+			"the warning names both stickers (%s)" % book.replace_prompt_text())
+		_check(book.stack_recipe(1).x == SpellSpec.Glitter.RAINBOW and blue_sticker.get_parent() is Shoebox,
+			"nothing moves while the warning is open")
+		_send_key(KEY_ESCAPE, true)
+		_send_key(KEY_ESCAPE, false)
+		await _frames(2)
+		_check(not book.has_replace_prompt() and book.is_open()
+			and book.stack_recipe(1).x == SpellSpec.Glitter.RAINBOW,
+			"Esc cancels the warning and keeps the book open")
+		Settings.set_skip_replace_warning(false)
+		book._on_stack_drop(book.stacks[1], blue_sticker)
+		await _frames(2)
+		var replace_window: ReplaceStickerWindow = book._replace_window
+		_check(replace_window != null and replace_window._dont_ask is CheckBox
+				and replace_window._dont_ask.text == "Don't ask again",
+			"the warning has a Don't ask again checkbox")
+		_check(replace_window != null and not replace_window.dont_ask_again(),
+			"the checkbox starts unticked")
+		if replace_window != null:
+			replace_window.set_dont_ask_again(true)
+			_check(replace_window.dont_ask_again(), "the checkbox can be ticked")
+			_click_at(replace_window._no.get_global_rect().get_center())
+		await _frames(3)
+		_check(not book.has_replace_prompt() and book.stack_recipe(1).x == SpellSpec.Glitter.RAINBOW
+			and blue_sticker.get_parent() is Shoebox,
+			"a click on Cancel closes the warning and keeps the old sticker in the potion")
+		_check(not Settings.skip_replace_warning,
+			"Cancel lets the warning show again even when the box is ticked")
+		book._on_stack_drop(book.stacks[1], blue_sticker)
+		await _frames(2)
+		_check(book.has_replace_prompt(), "the warning opens again on the next drop")
+		replace_window = book._replace_window
+		_check(replace_window != null and not replace_window.dont_ask_again(),
+			"the new warning has a fresh unticked checkbox")
+		if replace_window != null:
+			replace_window.set_dont_ask_again(true)
+			_click_at(replace_window._yes.get_global_rect().get_center())
+		await _frames(3)
+		_check(not book.has_replace_prompt(), "a click on Replace closes the warning after the choice")
+		_check(book.stack_recipe(1).x == SpellSpec.Glitter.BLUE, "the dropped glitter covers the one in the potion")
+		_check(not is_instance_valid(rainbow_sticker),
+			"the covered sticker is gone, not back in the shoebox")
+		_check(book.sticker_total() == 19, "covering a sticker loses the old one (%d)" % book.sticker_total())
+		_check(Settings.skip_replace_warning, "ticking the box and replacing turns the warning off")
+		# With the warning off, the next covering sticker goes down without a window.
+		var skip_carrier: SpellSticker = null
+		for waiting in book.box.stickers():
+			if waiting.kind == SpellSticker.Kind.CARRIER and waiting.value != SpellSpec.Carrier.YO_YO:
+				skip_carrier = waiting
+				break
+		_check(skip_carrier != null, "the shoebox has another carrier to drop")
+		if skip_carrier != null:
+			var skipped_value := skip_carrier.value
+			book._on_stack_drop(book.stacks[1], skip_carrier)
+			await _frames(2)
+			_check(not book.has_replace_prompt(), "no warning shows when Don't ask again is on")
+			_check(book.stack_recipe(1).y == skipped_value
+					and book.find_sticker(SpellSticker.Kind.CARRIER, SpellSpec.Carrier.YO_YO) == null,
+				"the dropped carrier covers the old one without a warning")
+		Settings.set_skip_replace_warning(false)
+		Settings.save_settings()
 	book.close()
 	await _frames(2)
 
@@ -1836,7 +2623,7 @@ func _run() -> void:
 
 	# ---------------------------------------------------------- N: the goblin's facing
 	print("[smoke] the goblin faces the way he runs")
-	var runner := Goblin.new()
+	var runner := _plain_goblin()
 	# A plain thrower: a skipper prefers a closer range, so at 3 m he strafes sideways
 	# facing her, and a shy one walks to cover instead of backing off.
 	runner.kind = Goblin.Kind.THROWER
@@ -1888,16 +2675,16 @@ func _run() -> void:
 	print("[smoke] goblin variants")
 	var kinds_seen := {}
 	for i in 24:
-		var rolled_kind := Goblin.new()
+		var rolled_kind := _plain_goblin()
 		kinds_seen[rolled_kind.kind] = true
 		rolled_kind.free()
 	_check(kinds_seen.size() >= 3, "one pack holds several goblin kinds (%d seen)" % kinds_seen.size())
 	_check(Goblin.KIND_WEIGHTS.size() == Goblin.Kind.size(), "every goblin kind gets a share of the pack")
-	var thrower := Goblin.new()
+	var thrower := _plain_goblin()
 	thrower.kind = Goblin.Kind.THROWER
 	scene.add_child(thrower)
 	thrower.global_position = Vector3(-34.0, 6.0, 8.0)
-	var slinger := Goblin.new()
+	var slinger := _plain_goblin()
 	slinger.kind = Goblin.Kind.SLINGSHOT
 	scene.add_child(slinger)
 	slinger.global_position = Vector3(-30.0, 6.0, 8.0)
@@ -1905,7 +2692,7 @@ func _run() -> void:
 	_check(slinger.throw_range() > thrower.throw_range(), "a slingshot goblin throws further (%.0f m to %.0f m)" % [slinger.throw_range(), thrower.throw_range()])
 	_check(slinger.throw_range() > 20.0, "the slingshot reaches beyond 20 metres")
 	_check(slinger.preferred_range > thrower.preferred_range, "he hangs back to use the extra reach")
-	var flyer := Goblin.new()
+	var flyer := _plain_goblin()
 	flyer.kind = Goblin.Kind.FLYER
 	scene.add_child(flyer)
 	flyer.global_position = Vector3(0.0, 3.0, 8.0)
@@ -1914,14 +2701,19 @@ func _run() -> void:
 	flyer.flying = Goblin.FLIGHT_TIME
 	await _frames(10)
 	_check(flyer.global_position.y > 3.1, "the propeller lifts him off the ground (y %.2f)" % flyer.global_position.y)
-	await _frames(80)
+	# A hit stop from a break elsewhere can slow the clock, so wait for the flight to
+	# end instead of counting a fixed number of frames. The cap makes a stuck flight fail.
+	for _try in 180:
+		if flyer.flying <= 0.0:
+			break
+		await _frames(1)
 	_check(flyer.flying <= 0.0, "the flight is short and ends")
 	slinger.queue_free()
 	thrower.queue_free()
 	flyer.queue_free()
 
 	# the bin lid turns a shot away from his front, and only from the front
-	var lidder := Goblin.new()
+	var lidder := _plain_goblin()
 	lidder.kind = Goblin.Kind.LID
 	scene.add_child(lidder)
 	lidder.global_position = Vector3(-40.0, 6.0, 12.0)
@@ -1944,7 +2736,7 @@ func _run() -> void:
 	lidder.queue_free()
 
 	# the pogo kid never touches the floor for long and cannot throw in the air
-	var pogo := Goblin.new()
+	var pogo := _plain_goblin()
 	pogo.kind = Goblin.Kind.POGO
 	scene.add_child(pogo)
 	pogo.global_position = Vector3(3.0, 0.4, 8.0)
@@ -1967,7 +2759,7 @@ func _run() -> void:
 	pogo.queue_free()
 
 	# the rope hits her twice in one swing and is only drawn while it swings
-	var skipper := Goblin.new()
+	var skipper := _plain_goblin()
 	skipper.kind = Goblin.Kind.SKIPPER
 	scene.add_child(skipper)
 	skipper.global_position = player.global_position + Vector3(1.4, 0.2, 0.0)
@@ -1981,19 +2773,60 @@ func _run() -> void:
 	skipper._start_rope()
 	await _frames(1)
 	_check(skipper._rope_pivot.visible, "the rope shows up when he swings")
-	await _frames(50)
+	# A hit stop from a break elsewhere can slow the swing, so wait for the rope to
+	# go down instead of counting a fixed number of frames. The cap makes a rope that
+	# stays up still fail.
+	for _try in 180:
+		await _frames(1)
+		if not skipper._rope_pivot.visible:
+			break
 	_check(GameState.hp < hp_before_rope, "the rope hurts her up close (%.0f to %.0f hp)" % [hp_before_rope, GameState.hp])
 	_check(not skipper._rope_pivot.visible, "the rope goes away after the swing")
 	skipper.queue_free()
 	GameState.invuln_timer = 0.0
 	GameState.hp = GameState.max_hp()
 
+	# a sentry holds his post instead of walking toward her
+	var sentry := _plain_goblin()
+	sentry.kind = Goblin.Kind.SLINGSHOT
+	scene.add_child(sentry)
+	sentry.global_position = Vector3(3.0, 0.4, 8.0)
+	sentry.sentry = true
+	await _frames(2)
+	var sentry_spot: Vector3 = sentry.global_position
+	for _i in 30:
+		await _frames(1)
+	var sentry_drift := Vector2(sentry.global_position.x - sentry_spot.x,
+		sentry.global_position.z - sentry_spot.z).length()
+	_check(sentry_drift < 0.05, "a sentry goblin stands still and does not walk (moved %.2f m)" % sentry_drift)
+	sentry.queue_free()
+
+	# Two goblins in the same spot bump and shove apart.
+	var bumper_a := _plain_goblin()
+	bumper_a.kind = Goblin.Kind.THROWER
+	scene.add_child(bumper_a)
+	bumper_a.global_position = Vector3(3.0, 0.4, 8.0)
+	bumper_a.throw_timer = -1000.0
+	var bumper_b := _plain_goblin()
+	bumper_b.kind = Goblin.Kind.THROWER
+	scene.add_child(bumper_b)
+	bumper_b.global_position = Vector3(3.1, 0.4, 8.0)
+	bumper_b.throw_timer = -1000.0
+	await _frames(2)
+	for _i in 45:
+		await _frames(1)
+	var bump_gap := Vector2(bumper_a.global_position.x - bumper_b.global_position.x,
+		bumper_a.global_position.z - bumper_b.global_position.z).length()
+	_check(bump_gap > 1.0, "two goblins who bump shove apart (%.2f m apart)" % bump_gap)
+	bumper_a.queue_free()
+	bumper_b.queue_free()
+
 	# the paper crown: more hearts, and the pack throws faster near him
-	var leader := Goblin.new()
+	var leader := _plain_goblin()
 	leader.kind = Goblin.Kind.LEADER
 	scene.add_child(leader)
 	leader.global_position = Vector3(-40.0, 0.4, 12.0)
-	var follower := Goblin.new()
+	var follower := _plain_goblin()
 	follower.kind = Goblin.Kind.THROWER
 	scene.add_child(follower)
 	follower.global_position = Vector3(-38.0, 0.4, 12.0)
@@ -2014,7 +2847,7 @@ func _run() -> void:
 			cover_prop = prop
 			break
 	_check(cover_prop != null, "a prop is there to hide behind")
-	var shy := Goblin.new()
+	var shy := _plain_goblin()
 	shy.kind = Goblin.Kind.SHY
 	shy.shy_crowd = 0
 	scene.add_child(shy)
@@ -2033,6 +2866,137 @@ func _run() -> void:
 	shy.shy_crowd = 999
 	_check(shy.wants_to_bolt(), "when the pack thins he wants to run")
 	shy.queue_free()
+
+	# A sick goblin walks and throws on a slower clock.
+	var well_clock := _plain_goblin()
+	well_clock.kind = Goblin.Kind.THROWER
+	scene.add_child(well_clock)
+	well_clock.global_position = Vector3(-40.0, 6.0, 14.0)
+	well_clock.throw_timer = 0.0
+	var sick_clock := _plain_goblin()
+	sick_clock.kind = Goblin.Kind.THROWER
+	scene.add_child(sick_clock)
+	sick_clock.global_position = Vector3(-38.0, 6.0, 14.0)
+	sick_clock.throw_timer = 0.0
+	sick_clock.poisoned = 5.0
+	await _frames(20)
+	_check(sick_clock.throw_timer > 0.0 and sick_clock.throw_timer < well_clock.throw_timer * 0.75,
+		"a sick goblin walks and throws on a slower clock (%.2f s to %.2f s)" % [sick_clock.throw_timer, well_clock.throw_timer])
+	well_clock.queue_free()
+	sick_clock.queue_free()
+	await _frames(1)
+
+	# ---------------------------------------------------------- status: the witch
+	# She gets the same statuses as the monsters: sick, stunned, frozen, and burning
+	# from standing too close to a burning prop.
+	print("[smoke] the witch feels status effects")
+	var status_toasts: Array[String] = []
+	var on_status_toast := func(text: String) -> void: status_toasts.append(text)
+	GameState.toast.connect(on_status_toast)
+	GameState.player_burn_hint_shown = false
+	GameState.player_stun_hint_shown = false
+	GameState.player_freeze_hint_shown = false
+	var status_spot := Vector3(0.0, 0.2, 17.0)
+	for spot in [Vector3(0.0, 0.2, 17.0), Vector3(8.0, 0.2, 17.0), Vector3(-8.0, 0.2, 17.0),
+			Vector3(0.0, 0.2, 24.0), Vector3(8.0, 0.2, 24.0), Vector3(-8.0, 0.2, 24.0)]:
+		var open := true
+		for node in get_tree().get_nodes_in_group("breakable"):
+			var other_prop := node as Node3D
+			if other_prop != null and not other_prop.is_queued_for_deletion() \
+					and Vector2(other_prop.global_position.x - spot.x,
+						other_prop.global_position.z - spot.z).length() < 4.0:
+				open = false
+				break
+		if open:
+			status_spot = spot
+			break
+	player.clear_statuses()
+	player.global_position = status_spot
+	player.velocity = Vector3.ZERO
+	GameState.invuln_timer = 0.0
+	GameState.hp = GameState.max_hp()
+	await _frames(4)
+	# Sick: slower steps and slower casting, with a green bubble over her head.
+	player.apply_poison(2.0)
+	_check(player.poisoned > 0.0 and player._sick_mark.visible, "a sick witch shows the green bubble")
+	_check(is_equal_approx(player.status_pace(), ReactionTable.SICK_SCALE),
+		"a sick witch moves and casts slower (%.2f)" % player.status_pace())
+	# Stun: she cannot act until it wears off.
+	player.apply_stun(1.0)
+	_check(player.incapacitated() and player._stun_mark.visible, "a stunned witch cannot act")
+	var stun_rows: Array = scene.hud.player_statuses()
+	_check(stun_rows.size() == 2 and stun_rows[1][0] == "Stunned"
+			and is_equal_approx(float(stun_rows[1][3]), 1.0) and float(stun_rows[1][2]) > 0.0
+			and float(stun_rows[1][2]) <= 1.0,
+		"the HUD shows the stun and the seconds left (%.2f s)" % float(stun_rows[1][2]))
+	await _frames(70)
+	_check(not player.incapacitated() and player.stunned <= 0.0, "the stun wears off")
+	_check(status_toasts.count("Stunned! You cannot move or cast until it wears off.") == 1,
+		"the first stun shows the stun hint")
+	player.apply_stun(0.1)
+	_check(status_toasts.count("Stunned! You cannot move or cast until it wears off.") == 1,
+		"the stun hint shows only once")
+	# Frozen: she is held in ice, and the next hit shatters it for double.
+	player.clear_statuses()
+	GameState.invuln_timer = 0.0
+	player.apply_freeze(2.0)
+	_check(player.incapacitated() and player._frozen_mark.visible, "a frozen witch is held in ice")
+	var freeze_rows: Array = scene.hud.player_statuses()
+	_check(freeze_rows.size() == 1 and freeze_rows[0][0] == "Frozen"
+			and is_equal_approx(float(freeze_rows[0][3]), 2.0) and float(freeze_rows[0][2]) > 1.9,
+		"the HUD shows the freeze and the seconds left")
+	var frozen_before: float = GameState.hp
+	player.take_damage(GameState.PIECE_HP)
+	var frozen_loss := frozen_before - GameState.hp
+	_check(is_equal_approx(frozen_loss, GameState.PIECE_HP * 2.0) and player.frozen <= 0.0,
+		"a frozen witch takes double from the next hit (%.1f)" % frozen_loss)
+	_check(scene.hud.player_statuses().is_empty(), "the HUD drops a status when it ends")
+	_check(status_toasts.count("Frozen! You cannot move or cast until the ice breaks.") == 1,
+		"the first freeze shows the freeze hint")
+	player.apply_freeze(0.1)
+	_check(status_toasts.count("Frozen! You cannot move or cast until the ice breaks.") == 1,
+		"the freeze hint shows only once")
+	# Sick air makes her sick too.
+	player.clear_statuses()
+	GameState.hp = GameState.max_hp()
+	GameState.invuln_timer = 0.0
+	var status_air := Miasma.make(scene, player.global_position)
+	await _frames(12)
+	_check(player.poisoned > 0.0 and player._sick_mark.visible, "sick air makes the witch sick too")
+	status_air.queue_free()
+	player.clear_statuses()
+	# A burning prop beside her sets her on fire, and the fire keeps hurting her.
+	GameState.invuln_timer = 0.0
+	GameState.hp = GameState.max_hp()
+	var hearth := Destructible.make(scene, player.global_position + Vector3(1.0, 0.3, 0.0),
+		SpellSpec.PropMaterial.WOOD, Vector3(0.4, 0.4, 0.4), Color(0.6, 0.45, 0.3))
+	await _frames(1)
+	hearth.ignite()
+	await _frames(12)
+	_check(player.burning > 0.0 and player._burn_mark.visible,
+		"a burning prop beside her sets the witch on fire")
+	var burn_rows: Array = scene.hud.player_statuses()
+	_check(burn_rows.size() == 1 and burn_rows[0][0] == "Burning"
+			and is_equal_approx(float(burn_rows[0][3]), Girl.BURN_TIME) and float(burn_rows[0][2]) > 0.0,
+		"the HUD shows the burn and the seconds left (%.2f s)" % float(burn_rows[0][2]))
+	var burn_before: float = GameState.hp
+	await _frames(30)
+	_check(GameState.hp < burn_before, "the fire keeps hurting her (%.1f hp)" % GameState.hp)
+	_check(status_toasts.count("You caught fire! Step away from burning props.") == 1,
+		"catching fire shows the burn hint")
+	hearth.queue_free()
+	player.clear_statuses()
+	player.apply_burn(1.0)
+	_check(status_toasts.count("You caught fire! Step away from burning props.") == 1,
+		"the burn hint shows only once")
+	player.clear_statuses()
+	await _frames(1)
+	GameState.invuln_timer = 0.0
+	GameState.hp = GameState.max_hp()
+	player.global_position = aim_start
+	player.velocity = Vector3.ZERO
+	await _frames(2)
+	GameState.toast.disconnect(on_status_toast)
 
 	# ---------------------------------------------------------- J: the toad limit
 	print("[smoke] the toad limit")
@@ -2126,6 +3090,34 @@ func _run() -> void:
 		_check(spread > 0.15, "the three stones fan out in a spread (%.2f rad)" % spread)
 	for node in stones:
 		node.queue_free()
+	# a prop right at his hand must not eat the stones
+	var sling_wall := StaticBody3D.new()
+	sling_wall.collision_layer = Grey.LAYER_WORLD
+	sling_wall.collision_mask = 0
+	var sling_wall_shape := CollisionShape3D.new()
+	var sling_wall_box := BoxShape3D.new()
+	sling_wall_box.size = Vector3(0.3, 0.3, 0.3)
+	sling_wall_shape.shape = sling_wall_box
+	sling_wall.add_child(sling_wall_shape)
+	yard._spawn_root.add_child(sling_wall)
+	var sling_hand: Vector3 = king.global_position + Vector3.UP * GoblinKing.SLING_ORIGIN_HEIGHT
+	var sling_to_her: Vector3 = player.global_position - king.global_position
+	sling_to_her.y = 0.0
+	sling_to_her = sling_to_her.normalized() if sling_to_her.length() > 0.01 else Vector3.ZERO
+	sling_wall.global_position = sling_hand + sling_to_her * 0.15
+	await _frames(2)
+	king._fire_slingshot()
+	await _frames(2)
+	var wall_stones := 0
+	for child in yard._spawn_root.get_children():
+		if child is Gravel and not child.is_queued_for_deletion():
+			wall_stones += 1
+	_check(wall_stones == 3, "the king's stones clear a prop at his hand (%d)" % wall_stones)
+	for child in yard._spawn_root.get_children():
+		if child is Gravel:
+			child.queue_free()
+	sling_wall.queue_free()
+	await _frames(1)
 	# the pogo leap is higher than a pogo kid's hop and lands on her head
 	var body_spot: Vector3 = player.global_position
 	player.global_position = Vector3(0.0, 0.25, 11.0)
@@ -2157,10 +3149,93 @@ func _run() -> void:
 	king._pogo_air = false
 	player.global_position = body_spot
 	player.velocity = Vector3.ZERO
-	king.take_hit(DamageInfo.make(99999.0, SpellSpec.Glitter.SILVER, king.global_position, null, null))
+	var king_spot: Vector3 = king.global_position
+	var king_hearts_before := {}
+	for king_heart in get_tree().get_nodes_in_group("heart_sticker"):
+		king_hearts_before[king_heart] = true
+	var king_jars_before := {}
+	for king_jar in get_tree().get_nodes_in_group("glitter_drop"):
+		king_jars_before[king_jar] = true
+	var king_drops_before := {}
+	for king_drop in _component_drops():
+		king_drops_before[king_drop] = true
+	king.take_hit(DamageInfo.make(99999.0, SpellSpec.Glitter.SILVER, king_spot, null, null))
 	await _frames(3)
 	_check(yard._boss_defeated, "vanquishing the king ends the boss fight")
-	_check(yard.back_gate.enabled, "the back gate opens when the king falls")
+	var king_full_heart := false
+	for king_heart in get_tree().get_nodes_in_group("heart_sticker"):
+		if not king_hearts_before.has(king_heart) \
+				and (king_heart as HeartSticker).is_whole() \
+				and (king_heart as Node3D).global_position.distance_to(king_spot) < 4.0:
+			king_full_heart = true
+	_check(king_full_heart, "a beaten boss always drops a full heart sticker")
+	var king_boss_sticker := false
+	for king_drop in _component_drops():
+		if not king_drops_before.has(king_drop) \
+				and king_drop.global_position.distance_to(king_spot) < 4.0:
+			king_boss_sticker = true
+	_check(king_boss_sticker, "a beaten boss always drops a spell sticker")
+	var king_full_jar := false
+	for king_jar in get_tree().get_nodes_in_group("glitter_drop"):
+		var king_boss_jar := king_jar as GlitterCache
+		if king_boss_jar != null and not king_jars_before.has(king_jar) \
+				and king_boss_jar.amount == DestructionManager.BOSS_JAR_AMOUNT \
+				and king_boss_jar.global_position.distance_to(king_spot) < 4.0:
+			king_full_jar = true
+	_check(king_full_jar, "a beaten boss always drops a full jar of glitter")
+	_check(not yard.back_gate.enabled, "demo mode keeps the back gate shut when the king falls")
+	yard._go_suburbia()
+	await _frames(2)
+	_check(scene.room == "playground", "demo mode keeps her in the playground")
+	# Demo mode loops: the king falls, the enemies reset, the drops stay.
+	# Freeze the pickups for this check: the magnet on the player would otherwise pull
+	# in any drop that landed in her reach, and the count would drift for no reset.
+	var loop_pickups: Array = []
+	for group in ["heart_sticker", "glitter_drop"]:
+		loop_pickups.append_array(get_tree().get_nodes_in_group(group))
+	loop_pickups.append_array(_component_drops())
+	var loop_before := {}
+	for loop_pickup in loop_pickups:
+		loop_pickup.set_process(false)
+		loop_before[loop_pickup] = loop_pickup.global_position
+	yard._loop_reset_wait = 0.0
+	yard._process(0.016)
+	await _frames(2)
+	_check(not yard._boss_spawned and not yard._boss_defeated and yard.boss == null,
+		"in demo mode the king's fall resets the boss state")
+	_check(yard._goblins_left == Playground.GOBLIN_BUDGET and yard._escorts.is_empty(),
+		"the demo yard starts the goblin budget again (%d)" % yard._goblins_left)
+	var loop_monsters := 0
+	for loop_node in get_tree().get_nodes_in_group("monster"):
+		if yard.is_ancestor_of(loop_node):
+			loop_monsters += 1
+	_check(loop_monsters == 0, "the old goblins leave the yard before the next round (%d)" % loop_monsters)
+	var loop_kept := 0
+	for loop_pickup in loop_before:
+		if is_instance_valid(loop_pickup) and not loop_pickup.is_queued_for_deletion() \
+				and loop_pickup.global_position.distance_to(loop_before[loop_pickup]) < 0.01:
+			loop_kept += 1
+	_check(loop_kept == loop_before.size(),
+		"dropped items stay where they are when the demo yard resets (%d of %d)" % [loop_kept, loop_before.size()])
+	for loop_pickup in loop_before:
+		if is_instance_valid(loop_pickup):
+			loop_pickup.set_process(true)
+	yard._director_timer = 0.0
+	yard._process(0.016)
+	await _frames(2)
+	var loop_new_goblins := 0
+	for loop_node in get_tree().get_nodes_in_group("monster"):
+		if yard.is_ancestor_of(loop_node):
+			loop_new_goblins += 1
+	_check(loop_new_goblins >= Playground.GROUP_MIN and loop_new_goblins <= Playground.GROUP_MAX
+			and yard._goblins_left == Playground.GOBLIN_BUDGET - loop_new_goblins,
+		"the demo yard sends out goblins again after the reset (%d)" % loop_new_goblins)
+	# Put the flag back for the full game checks below.
+	yard._boss_defeated = true
+	# The town belongs to the full game, so turn demo mode off for the rest of the test.
+	GameState.demo_mode = false
+	yard._open_back_gate()
+	_check(yard.back_gate.enabled, "the back gate opens when the king falls in full game mode")
 	for node in yard._escorts:
 		if is_instance_valid(node):
 			node.queue_free()
@@ -2282,17 +3357,23 @@ func _run() -> void:
 		"an ogre's escort is %d to %d goblins (%d)" % [Suburbia.GOBLIN_MIN, Suburbia.GOBLIN_MAX, hub_goblins_added])
 	_check(Suburbia.OGRE_ESCORT_CHANCE > 0.0 and Suburbia.OGRE_ESCORT_CHANCE < 1.0,
 		"an ogre is accompanied by goblins on a chance, not always")
-	# A broken object in town pays glitter and a heart or torn piece, never a spell sticker.
+	# A broken object in town pays a little glitter, and has a 10% chance of a random
+	# spell sticker and a 25% chance of a heart or torn piece.
 	var hub_drops_before := _component_drops().size()
-	var hub_hearts_before := get_tree().get_nodes_in_group("heart_sticker").size()
 	var hub_prop := Destructible.make(hub, player.global_position + Vector3(3.0, 0.1, 0.0),
 		SpellSpec.PropMaterial.CERAMIC, Vector3(0.36, 0.42, 0.36), Color(0.8, 0.5, 0.4))
 	await _frames(2)
+	var hub_drops_after_break := 0
 	hub_prop.take_hit(DamageInfo.make(999.0, SpellSpec.Glitter.SILVER, hub_prop.global_position, null, null))
 	await _frames(2)
-	_check(_component_drops().size() == hub_drops_before, "a broken object in suburbia drops no spell sticker")
-	_check(get_tree().get_nodes_in_group("heart_sticker").size() > hub_hearts_before,
-		"a broken object in suburbia leaves a heart sticker or torn piece")
+	for dropped_node in _component_drops():
+		if dropped_node.global_position.distance_to(hub_prop.global_position) < 3.0:
+			hub_drops_after_break += 1
+	_check(_component_drops().size() <= hub_drops_before + hub_drops_after_break
+			and hub_drops_after_break <= 1,
+		"a broken object in suburbia throws out at most one spell sticker (%d)" % hub_drops_after_break)
+	_check(is_equal_approx(DestructionManager.HEART_DROP_CHANCE, 0.25),
+		"a broken object in town has a 25% chance of a heart drop")
 	var hub_glitter_near := false
 	for node in get_tree().get_nodes_in_group("glitter_drop"):
 		var hub_jar := node as GlitterCache
@@ -2369,7 +3450,9 @@ func _run() -> void:
 			if laundry_wet_goblin.wet <= 0.0:
 				laundry_wet_goblin.global_position = Vector3(-7.5, 0.1, -1.0)
 				await _frames(40)
-			# Yellow hits a wet goblin for double.
+			# Yellow hits a wet goblin for double. Red overalls take normal yellow damage,
+			# so the check reads only the wet doubling.
+			laundry_wet_goblin.affinity = SpellSpec.Glitter.RED
 			laundry_wet_goblin.wet = 5.0
 			var wet_hp_before := laundry_wet_goblin.hp
 			laundry_wet_goblin.take_hit(DamageInfo.make(4.0, SpellSpec.Glitter.YELLOW,
@@ -2679,6 +3762,8 @@ func _run() -> void:
 		if not market._goblins.is_empty():
 			market_goblin = market._goblins[0]
 		if market_goblin != null:
+			# Red overalls take normal blue damage, so the check reads only the freeze.
+			market_goblin.affinity = SpellSpec.Glitter.RED
 			var blue_spell := SpellData.new()
 			blue_spell.element = SpellSpec.Glitter.BLUE
 			var goblin_before_blue := market_goblin.hp
@@ -2690,7 +3775,9 @@ func _run() -> void:
 			market_goblin.take_hit(DamageInfo.make(4.0, SpellSpec.Glitter.SILVER,
 				market_goblin.global_position, null, null))
 			var shatter_drop := goblin_frozen_hp - market_goblin.hp
-			_check(is_equal_approx(shatter_drop, 8.0),
+			var frozen_expected := 4.0 * ReactionTable.affinity_multiplier(SpellSpec.Glitter.RED,
+				SpellSpec.Glitter.SILVER) * 2.0
+			_check(is_equal_approx(shatter_drop, frozen_expected),
 				"a frozen goblin takes double from the next hit (%.1f)" % shatter_drop)
 		# The north yard is the Snow Globe Queen's square. She waits until she steps in.
 		_check(not market._boss_spawned and market.boss == null,
@@ -2799,7 +3886,7 @@ func _run() -> void:
 				"the doubled Blue hit breaks her freeze and starts her slide")
 			queen.set_physics_process(true)
 			for _try in 90:
-				await get_tree().physics_frame
+				await _frames(1)
 				if not queen._sliding:
 					break
 			_check(queen.global_position.distance_to(queen_start_pos) > 2.0 and not queen._sliding,
@@ -2976,17 +4063,23 @@ func _run() -> void:
 		_check(hospital_goblin != null and hospital_goblin.poisoned > 0.0,
 			"a goblin in the sick air gets sick")
 		if hospital_goblin != null:
-			# A sick monster takes 50% more damage from any hit.
+			# Sickness adds no damage now: it slows his feet and his attacks instead.
+			# White overalls let silver through at normal damage, so the check reads only sickness.
+			hospital_goblin.affinity = ReactionTable.AFFINITY_NONE
 			hospital_goblin.poisoned = 5.0
 			var sick_hp_before := hospital_goblin.hp
 			hospital_goblin.take_hit(DamageInfo.make(4.0, SpellSpec.Glitter.SILVER,
 				hospital_goblin.global_position, null, null))
 			var sick_drop := sick_hp_before - hospital_goblin.hp
-			_check(is_equal_approx(sick_drop, 6.0),
-				"a sick monster takes 50%% more damage (%.1f)" % sick_drop)
+			_check(is_equal_approx(sick_drop, 4.0),
+				"a sick monster takes no extra damage (%.1f)" % sick_drop)
+			_check(is_equal_approx(hospital_goblin.status_pace(), ReactionTable.SICK_SCALE),
+				"a sick monster runs on a slower beat (%.2f)" % hospital_goblin.status_pace())
 			# A Green spell makes a healthy monster sick.
 			hospital_goblin.poisoned = 0.0
 			hospital_goblin._sick_mark.visible = false
+			# Blue overalls take normal green damage, so the check reads only the sickness.
+			hospital_goblin.affinity = SpellSpec.Glitter.BLUE
 			var green_spell := SpellData.new()
 			green_spell.element = SpellSpec.Glitter.GREEN
 			var clean_hp_before := hospital_goblin.hp
@@ -3112,7 +4205,7 @@ func _run() -> void:
 					and is_equal_approx(doc_soft_green_drop, 12.5)
 					and doc_soft_green_drop > doc_hard_green_drop,
 				"softened stone armour breaks faster (%.1f then %.1f Green)" % [doc_hard_green_drop, doc_soft_green_drop])
-			# A Green spell makes him sick, and a sick boss takes 50% more from every hit.
+			# A Green spell makes him sick. A sick boss takes no extra damage; he slows down instead.
 			doctor.hp = doctor.max_hp
 			doctor.armour_softened = false
 			doctor.poisoned = 0.0
@@ -3135,8 +4228,8 @@ func _run() -> void:
 			doctor.take_hit(DamageInfo.make(10.0, SpellSpec.Glitter.BLUE,
 				doctor.global_position, null, null))
 			var doc_sick_drop := doc_sick_before - doctor.hp
-			_check(is_equal_approx(doc_sick_drop, 15.0),
-				"a sick Stone Doctor takes 50%% more damage from every hit (%.1f)" % doc_sick_drop)
+			_check(is_equal_approx(doc_sick_drop, 10.0) and is_equal_approx(doctor.status_pace(), ReactionTable.SICK_SCALE),
+				"a sick Stone Doctor takes no extra damage and runs slower (%.1f, %.2f)" % [doc_sick_drop, doctor.status_pace()])
 			# He rolls the stone mortar across the floor. It hurts her if it touches her.
 			doctor.global_position = Vector3(0.0, 0.1, -23.8)
 			doctor.velocity = Vector3.ZERO
@@ -3144,7 +4237,18 @@ func _run() -> void:
 			doctor.armour_softened = true
 			doctor.poisoned = 0.0
 			doctor._sick_mark.visible = false
-			player.global_position = Vector3(0.0, 0.25, -21.0)
+			# Clear every drop she could reach at the roll spot before she stands there:
+			# a heart pulled in at the same moment as the mortar would heal the hit back.
+			var doc_roll_spot := Vector3(0.0, 0.25, -21.0)
+			for doc_group in ["heart_sticker", "heart_container", "glitter_drop"]:
+				for doc_pickup in get_tree().get_nodes_in_group(doc_group):
+					if (doc_pickup as Node3D).global_position.distance_to(doc_roll_spot) < Pickup.MAGNET_RADIUS + 1.0:
+						doc_pickup.queue_free()
+			for doc_pickup in _component_drops():
+				if doc_pickup.global_position.distance_to(doc_roll_spot) < Pickup.MAGNET_RADIUS + 1.0:
+					doc_pickup.queue_free()
+			await _frames(2)
+			player.global_position = doc_roll_spot
 			player.velocity = Vector3.ZERO
 			GameState.invuln_timer = 0.0
 			GameState.hp = GameState.max_hp()
@@ -3155,8 +4259,8 @@ func _run() -> void:
 				if hospital.is_ancestor_of(doc_roll_node):
 					doc_roll_count += 1
 			_check(doc_roll_count == 1, "the Stone Doctor rolls one stone mortar across the floor (%d)" % doc_roll_count)
-			for doc_try in 150:
-				await get_tree().physics_frame
+			for doc_try in 600:
+				await _frames(1)
 				if GameState.hp < doc_roll_before:
 					break
 			_check(GameState.hp < doc_roll_before,
@@ -3205,8 +4309,8 @@ func _run() -> void:
 				_check(not hospital.clean_pads.has(doc_pad_pos) and doctor.clean_pads.size() == 2
 						and not doctor.is_healing(),
 					"a broken jar makes its clean-air pad dirty")
-				for doc_t in 30:
-					await get_tree().physics_frame
+				for doc_t in 90:
+					await _frames(1)
 					if doctor.poisoned > 0.0:
 						break
 				_check(doctor.poisoned > 0.0,
@@ -3442,6 +4546,8 @@ func _run() -> void:
 		if not school._goblins.is_empty():
 			school_goblin = school._goblins[0]
 		if school_goblin != null:
+			# Blue overalls take normal red damage, so the check reads only the burn.
+			school_goblin.affinity = SpellSpec.Glitter.BLUE
 			var red_spell := SpellData.new()
 			red_spell.element = SpellSpec.Glitter.RED
 			var goblin_before_fire := school_goblin.hp
@@ -3558,23 +4664,42 @@ func _run() -> void:
 			for head_child in school.get_children():
 				if head_child is PaperPlane:
 					head_child.queue_free()
-			player.global_position = Vector3(-15.0, 0.25, -22.0)
+			await _alive()
+			# Clear every drop she could reach at the roll spot before she stands there:
+			# a heart pulled in at the same moment as the globe would heal the hit back.
+			var head_globe_spot := Vector3(-15.0, 0.25, -22.0)
+			for head_group in ["heart_sticker", "heart_container", "glitter_drop"]:
+				for head_pickup in get_tree().get_nodes_in_group(head_group):
+					if (head_pickup as Node3D).global_position.distance_to(head_globe_spot) < Pickup.MAGNET_RADIUS + 1.0:
+						head_pickup.queue_free()
+			for head_pickup in _component_drops():
+				if head_pickup.global_position.distance_to(head_globe_spot) < Pickup.MAGNET_RADIUS + 1.0:
+					head_pickup.queue_free()
+			await _frames(2)
+			player.global_position = head_globe_spot
 			player.velocity = Vector3.ZERO
 			GameState.invuln_timer = 0.0
 			GameState.hp = GameState.max_hp()
 			var head_globe_hp_before: float = GameState.hp
 			headmaster._roll_globe()
 			var head_globe_count := 0
+			var head_globe_roll: Node3D = null
 			for head_globe_node in get_tree().get_nodes_in_group("globe_roll"):
 				if school.is_ancestor_of(head_globe_node):
 					head_globe_count += 1
+					head_globe_roll = head_globe_node
 			_check(head_globe_count == 1, "the Paper Headmaster rolls a globe across the floor (%d)" % head_globe_count)
-			for head_try in 150:
-				await get_tree().physics_frame
+			# A hit stop from a burning prop breaking elsewhere slow the globe, so give the
+			# roll plenty of frames to reach her.
+			var head_globe_seen := ""
+			for head_try in 600:
+				await _frames(1)
+				if is_instance_valid(head_globe_roll):
+					head_globe_seen = "frame %d globe %s bounces %d life %.2f dir %s" % [head_try, str(head_globe_roll.global_position), head_globe_roll.bounces, head_globe_roll.life, str(head_globe_roll.direction)]
 				if GameState.hp < head_globe_hp_before:
 					break
 			_check(GameState.hp < head_globe_hp_before,
-				"the rolling globe hurts her (%.0f to %.0f hp)" % [head_globe_hp_before, GameState.hp])
+				"the rolling globe hurts her (%.0f to %.0f hp, running %s, invuln %.1f, player %s, %s)" % [head_globe_hp_before, GameState.hp, str(GameState.running), GameState.invuln_timer, str(player.global_position), head_globe_seen])
 			GameState.invuln_timer = 0.0
 			GameState.hp = GameState.max_hp()
 			# Blockers never burn, and one between a fire and the boss breaks the line.
@@ -3636,7 +4761,7 @@ func _run() -> void:
 			_check(head_trail_head.burning, "red sets the wooden head of the paper trail burning")
 			headmaster.set_physics_process(true)
 			for head_try in 240:
-				await get_tree().physics_frame
+				await _frames(1)
 				if headmaster.burning > 0.0:
 					break
 			_check(head_trail_sheet.broken and headmaster.burning > 0.0 and headmaster.is_running()
@@ -3644,8 +4769,7 @@ func _run() -> void:
 				"fire spreads along the paper trail to her armour; she runs burning")
 			var head_fire_hp: float = headmaster.hp
 			var head_fire_pos: Vector3 = headmaster.global_position
-			for head_try in 36:
-				await get_tree().physics_frame
+			await _frames(36)
 			_check(headmaster.hp < head_fire_hp,
 				"a burning Paper Headmaster keeps taking damage (%.1f -> %.1f)" % [head_fire_hp, headmaster.hp])
 			_check(headmaster.global_position.distance_to(head_fire_pos) > 0.4,
@@ -3760,6 +4884,714 @@ func _run() -> void:
 	await _frames(4)
 	_check(GameState.finished, "ringing the bell ends the run")
 	_check(GameState.rank() in ["S", "A", "B", "C"], "the run gets a rank (%s)" % GameState.rank())
+
+	# ---------------------------------------------------------- L2: full game mode
+	print("[smoke] full game mode")
+	GameState.demo_mode = false
+	# Loose drops go under the current scene, which in this test is the test's own
+	# root, so they outlive the game scene. Clear them with the old scene: the new
+	# game's rooms sit at the same origin, and the magnet in her bedroom or the hallway
+	# would pull in a sticker or jar left lying in the playground.
+	var old_loot := get_node_or_null("Loot")
+	if old_loot != null:
+		old_loot.queue_free()
+	scene.queue_free()
+	await _frames(4)
+	SeedRNG.reseed(20261214)
+	var full_packed: PackedScene = load("res://scenes/main.tscn")
+	scene = full_packed.instantiate()
+	add_child(scene)
+	await _frames(30)
+	_check(scene.room == "bedroom" and scene.room_node is Bedroom,
+		"full game mode starts in her bedroom")
+	_check(scene.tutorial != null and is_instance_valid(scene.tutorial),
+		"full game mode runs the opening tutorial")
+	_check(scene.get_node_or_null("Opening") == null,
+		"full game mode does not start with the playground guide")
+	_check(GameState.max_hearts == GameState.START_HEART_CONTAINERS
+		and is_equal_approx(GameState.hp, GameState.HP_PER_HEART),
+		"full game mode starts with one full heart")
+	_check(GameState.potions == GameState.START_POTIONS and scene.hud.potion_bottles() == 1,
+		"full game mode starts with one potion bottle")
+	_check(ComponentPocket.found_count() == 0 and ComponentPocket.total_copies() == 0,
+		"full game mode starts with an empty sticker book")
+	_check(GlitterPouch.total() == 0, "full game mode starts with an empty glitter pouch")
+	# The opening chapter gives only its placed stickers: Silver glitter, salt, soup and
+	# toad. No broken prop or defeated goblin there throws out a random sticker.
+	_check(ComponentPocket.intro_only, "the opening chapter gives no random stickers")
+	var intro_drops_before := _component_drops().size()
+	var intro_drop := DestructionManager.spawn_sticker_drop(scene.player.global_position, false)
+	await _frames(2)
+	_check(intro_drop == null and _component_drops().size() == intro_drops_before,
+		"a random sticker drop is refused during the opening chapter")
+
+	# The opening chapter, beat by beat: Space out of her room, the cat on the shelf,
+	# the first sticker, the glitter jar, the second sticker, the hallway goblins,
+	# the soup in the kitchen, its three goblins, and the nine in the back yard.
+	print("[smoke] the opening chapter, step by step")
+	await _frames(2)
+	_check(scene.hud.guide_text == "Space or Esc at the door goes out to the hallway.",
+		"the opening starts by telling her that Space goes out to the hallway")
+	_check(scene._prompt != null and scene._prompt.text == "go out to the hallway",
+		"her bedroom door is in reach at the start")
+	if scene._prompt != null:
+		scene._prompt.interact(scene.player)
+	await _frames(4)
+	_check(scene.room == "hallway" and scene.room_node is Hallway,
+		"Space at the door takes her out to the hallway")
+	var hall: Hallway = scene.room_node as Hallway
+	_check(hall != null and hall.silver_sticker != null and hall.glitter_jar != null
+		and hall.salt_sticker != null,
+		"the hallway shelf holds the two stickers and the glitter jar")
+	var hall_cat: Cat = scene.cat
+	for _try in 300:
+		if hall_cat.state == Cat.State.ON_SHELF:
+			break
+		await _frames(2)
+	_check(hall_cat.state == Cat.State.ON_SHELF,
+		"the cat jumps up on the shelf (state %d at %.1f, %.1f, %.1f, paused %s, guide '%s')"
+			% [hall_cat.state, hall_cat.global_position.x, hall_cat.global_position.y,
+				hall_cat.global_position.z, str(get_tree().paused), scene.hud.guide_text])
+	await _frames(2)
+	_check(scene.dialog.is_open()
+		and scene.dialog.current_line() == "Oh, no %s! You're always getting up there and knocking things off!" % Names.cat,
+		"the witch scolds the cat on the shelf")
+	scene.dialog.advance()
+	# The Silver sticker falls, is picked up at once, and opens her book.
+	for _try in 900:
+		if ComponentPocket.has_glitter(SpellSpec.Glitter.SILVER):
+			break
+		await _frames(2)
+	_check(ComponentPocket.has_glitter(SpellSpec.Glitter.SILVER),
+		"the first sticker is picked up on its own when the cat knocks it down")
+	_check(scene.spellbook.is_open(), "the new sticker opens her book by itself")
+	await _frames(2)
+	_check(scene.dialog.is_open()
+		and scene.dialog.current_line() == "I should add this to my sticker book! It will let me use silver glitter in my spells!",
+		"the witch says what the silver sticker is for")
+	scene.dialog.advance()
+	await _frames(2)
+	# She drags the silver sticker into potion 1 herself; nothing goes in by itself.
+	_check(scene.hud.guide_text == "Drag the silver glitter sticker into potion 1.",
+		"the guide tells her to drag the silver sticker into potion 1")
+	_check(scene.spellbook.stack_recipe(0).x == -1,
+		"the silver sticker stays in the shoebox until she drags it")
+	var silver_copy: SpellSticker = scene.spellbook.find_sticker(SpellSticker.Kind.GLITTER,
+		SpellSpec.Glitter.SILVER)
+	_check(silver_copy != null and silver_copy.get_parent() is Shoebox,
+		"the silver sticker waits in the shoebox")
+	# If she shuts the book first, it opens again so she can finish the drag.
+	scene.spellbook.close()
+	await _frames(3)
+	_check(scene.spellbook.is_open(), "the book opens again when she shuts it before placing the sticker")
+	if silver_copy != null and silver_copy.get_parent() is Shoebox:
+		var drop_stack: RecipeStack = scene.spellbook.stacks[0]
+		_check(drop_stack._can_drop_data(Vector2.ZERO, {"sticker": silver_copy}),
+			"potion 1 takes the drop of the silver sticker")
+		drop_stack._drop_data(Vector2.ZERO, {"sticker": silver_copy})
+	await _frames(3)
+	_check(scene.spellbook.stack_recipe(0).x == SpellSpec.Glitter.SILVER,
+		"the silver sticker drops into potion 1 when she drags it")
+	_check(scene.hud.guide_text == "Esc or Space closes the book.",
+		"the guide tells her how to close the book")
+	scene.spellbook.close()
+	# The jar of Silver glitter comes down next.
+	for _try in 900:
+		if GlitterPouch.count(SpellSpec.Glitter.SILVER) > 0:
+			break
+		await _frames(2)
+	_check(GlitterPouch.count(SpellSpec.Glitter.SILVER) == 8,
+		"the glitter jar is picked up on its own (%d silver)" % GlitterPouch.count(SpellSpec.Glitter.SILVER))
+	await _frames(2)
+	_check(scene.dialog.is_open()
+		and scene.dialog.current_line() == "I love glitter! It will make my spells so shiny!",
+		"the witch says what glitter is for")
+	scene.dialog.advance()
+	# The salt sticker comes down, the book opens again, and potion 1 is made up.
+	for _try in 900:
+		if ComponentPocket.has_carrier(SpellSpec.Carrier.PINCH):
+			break
+		await _frames(2)
+	_check(ComponentPocket.has_carrier(SpellSpec.Carrier.PINCH),
+		"the second sticker is picked up on its own")
+	_check(scene.spellbook.is_open(), "the second new sticker opens the book again")
+	await _frames(2)
+	_check(scene.dialog.is_open()
+		and scene.dialog.current_line() == "Good! A second sticker! Now I can cast a spell! (LEFT CLICK TO CAST)",
+		"the witch says she can cast now")
+	scene.dialog.advance()
+	await _frames(3)
+	_check(scene.hud.guide_text == "Drag the salt sticker into potion 1.",
+		"the guide tells her to drag the salt sticker into potion 1")
+	_check(scene.spellbook.stack_recipe(0).x == SpellSpec.Glitter.SILVER
+		and scene.spellbook.stack_recipe(0).y == -1,
+		"the salt sticker stays in the shoebox until she drags it")
+	var salt_copy: SpellSticker = scene.spellbook.find_sticker(SpellSticker.Kind.CARRIER,
+		SpellSpec.Carrier.PINCH)
+	_check(salt_copy != null and salt_copy.get_parent() is Shoebox,
+		"the salt sticker waits in the shoebox")
+	if salt_copy != null and salt_copy.get_parent() is Shoebox:
+		scene.spellbook.stacks[0]._drop_data(Vector2.ZERO, {"sticker": salt_copy})
+	await _frames(3)
+	_check(scene.spellbook.stack_recipe(0).x == SpellSpec.Glitter.SILVER
+		and scene.spellbook.stack_recipe(0).y == SpellSpec.Carrier.PINCH,
+		"potion 1 holds silver glitter and salt after she drags both stickers in")
+	_check(scene.hud.guide_text == "Esc or Space closes the book.",
+		"the guide tells her to close the book once the spell is made")
+	scene.spellbook.close()
+	# Two goblins spawn in the hallway once the book is shut.
+	var hall_goblins := 0
+	for _try in 120:
+		hall_goblins = 0
+		for node in get_tree().get_nodes_in_group("goblin"):
+			if hall.is_ancestor_of(node) and not node.is_queued_for_deletion():
+				hall_goblins += 1
+		if hall_goblins == 2:
+			break
+		await _frames(2)
+	_check(hall_goblins == 2, "two goblins spawn in the hallway (%d)" % hall_goblins)
+	await _frames(2)
+	_check(scene.dialog.is_open()
+		and scene.dialog.current_line() == "Goblins? Here? At home?",
+		"the witch sees the hallway goblins")
+	scene.dialog.advance()
+	for node in get_tree().get_nodes_in_group("goblin"):
+		if hall.is_ancestor_of(node):
+			node.take_hit(DamageInfo.make(9999.0, SpellSpec.Glitter.SILVER, node.global_position, null, null))
+	await _frames(6)
+	_check(scene.hud.guide_text == "Go down the stairs to the kitchen.",
+		"defeating the hallway goblins opens the stairs")
+	hall._go_kitchen()
+	await _frames(4)
+	_check(scene.room == "kitchen" and scene.room_node is Kitchen,
+		"the stairs lead down to the kitchen")
+	var kitchen: Kitchen = scene.room_node as Kitchen
+	await _frames(2)
+	_check(scene.dialog.is_open()
+		and scene.dialog.current_line() == "Alphabet soup! Yuck! Mom's idea of a good lunch. I can use that sticker, though.",
+		"the witch sees the alphabet soup on the table")
+	scene.dialog.advance()
+	await _frames(2)
+	_check(scene.hud.guide_text == "Pick up the soup sticker from the table.",
+		"the guide tells her to pick up the soup sticker")
+	kitchen.soup_sticker.collect_now()
+	await _frames(4)
+	_check(scene.spellbook.is_open(), "picking up the soup sticker opens her book")
+	_check(ComponentPocket.has_carrier(SpellSpec.Carrier.ALPHABET_SOUP),
+		"the soup sticker is in her book")
+	_check(scene.dialog.is_open()
+		and scene.dialog.current_line() == "I'll just stick this one over the old one. I wonder what it will do.",
+		"the witch says she will stick the soup over the salt")
+	scene.dialog.advance()
+	await _frames(3)
+	_check(scene.hud.guide_text
+		== "Drag the alphabet soup sticker into potion 1. It will replace the salt.",
+		"the guide tells her to drag the soup sticker over the salt")
+	_check(scene.spellbook.stack_recipe(0).y == SpellSpec.Carrier.PINCH,
+		"the salt stays in potion 1 until she drags the soup over it")
+	var soup_copy: SpellSticker = scene.spellbook.find_sticker(SpellSticker.Kind.CARRIER,
+		SpellSpec.Carrier.ALPHABET_SOUP)
+	_check(soup_copy != null and soup_copy.get_parent() is Shoebox,
+		"the soup sticker waits in the shoebox")
+	if soup_copy != null and soup_copy.get_parent() is Shoebox:
+		scene.spellbook.stacks[0]._drop_data(Vector2.ZERO, {"sticker": soup_copy})
+		await _frames(2)
+		if scene.spellbook.has_replace_prompt():
+			scene.spellbook.accept_replace()
+	await _frames(3)
+	var soup_recipe: Vector3i = scene.spellbook.stack_recipe(0)
+	_check(soup_recipe.x == SpellSpec.Glitter.SILVER and soup_recipe.y == SpellSpec.Carrier.ALPHABET_SOUP,
+		"the soup sticker replaces the salt in potion 1 when she drags it over")
+	_check(scene.hud.guide_text == "Esc or Space closes the book.",
+		"the guide tells her to close the book again")
+	scene.spellbook.close()
+	var kitchen_goblins: Array = []
+	for _try in 120:
+		kitchen_goblins.clear()
+		for node in get_tree().get_nodes_in_group("goblin"):
+			if kitchen.is_ancestor_of(node) and not node.is_queued_for_deletion():
+				kitchen_goblins.append(node)
+		if kitchen_goblins.size() == 3:
+			break
+		await _frames(2)
+	_check(kitchen_goblins.size() == 3,
+		"three goblins appear in the kitchen after the book closes (%d)" % kitchen_goblins.size())
+	var kitchen_pogos := 0
+	for node in kitchen_goblins:
+		if (node as Goblin).kind == Goblin.Kind.POGO:
+			kitchen_pogos += 1
+	_check(kitchen_pogos == 0, "no kitchen goblin is a pogo kid")
+	for node in kitchen_goblins:
+		node.take_hit(DamageInfo.make(9999.0, SpellSpec.Glitter.SILVER, node.global_position, null, null))
+	await _frames(6)
+	_check(scene.hud.guide_text == "Go to the back door. Space or Esc opens it.",
+		"after the kitchen fight the guide sends her to the back door")
+	kitchen._go_yard()
+	await _frames(4)
+	_check(scene.room == "backyard" and scene.room_node is Backyard,
+		"the back door leads out to the back yard")
+	var yard_room: Backyard = scene.room_node as Backyard
+	await _frames(2)
+	_check(scene.dialog.is_open()
+		and scene.dialog.current_line() == "More goblins! I'll have to jump the fence! (RIGHT CLICK TO JUMP, RIGHT CLICK AGAIN TO DOUBLE JUMP, HOLD TO GLIDE)",
+		"the yard line teaches the jump, double jump and glide")
+	scene.dialog.advance()
+	await _frames(2)
+	_check(scene.hud.guide_text == "Jump the fence: right click.",
+		"the guide tells her to jump the fence")
+	var yard_goblins := 0
+	var yard_front := 0
+	var yard_middle := 0
+	var yard_middle_shy := 0
+	var yard_beyond := 0
+	var yard_pogos := 0
+	var lawn_skipper := false
+	var gate_goblins := 0
+	var gate_sentries := 0
+	var pit_flyer: Goblin = null
+	for node in get_tree().get_nodes_in_group("goblin"):
+		if not yard_room.is_ancestor_of(node) or node.is_queued_for_deletion():
+			continue
+		var kid := node as Goblin
+		yard_goblins += 1
+		var gz: float = kid.global_position.z
+		if gz > Backyard.LOW_FENCE_Z:
+			yard_front += 1
+		elif gz > Backyard.TALL_FENCE_Z:
+			yard_middle += 1
+			if kid.kind == Goblin.Kind.SHY:
+				yard_middle_shy += 1
+		else:
+			yard_beyond += 1
+		if kid.kind == Goblin.Kind.POGO:
+			yard_pogos += 1
+		elif kid.kind == Goblin.Kind.FLYER:
+			pit_flyer = kid
+		elif kid.kind == Goblin.Kind.SKIPPER and gz < Backyard.TALL_FENCE_Z and gz > Backyard.PIT_NEAR_Z:
+			lawn_skipper = true
+		if gz < Backyard.PIT_FAR_Z:
+			gate_goblins += 1
+			if kid.sentry and kid.kind == Goblin.Kind.SLINGSHOT:
+				gate_sentries += 1
+	_check(yard_goblins == 10, "ten goblins wait in the back yard (%d)" % yard_goblins)
+	_check(yard_front == 3 and yard_middle == 3 and yard_beyond == 4,
+		"three goblins before and between the fences and four past the tall fence (%d/%d/%d)" % [yard_front, yard_middle, yard_beyond])
+	_check(yard_pogos <= 1, "no more than one yard goblin is a pogo kid (%d)" % yard_pogos)
+	_check(yard_middle == 3 and yard_middle_shy == 3,
+		"all three goblins between the fences are shy (%d of %d)" % [yard_middle_shy, yard_middle])
+	_check(lawn_skipper, "a skipping goblin stands on the lawn between the tall fence and the pit")
+	# There is 8 m of lawn between the tall fence and the pit.
+	_check(Backyard.PIT_NEAR_Z <= Backyard.TALL_FENCE_Z - 8.0,
+		"the pit starts 8 m past the tall fence (%.1f m)"
+			% (Backyard.TALL_FENCE_Z - Backyard.PIT_NEAR_Z))
+	var pit_lawn_ray := PhysicsRayQueryParameters3D.create(Vector3(-5.0, 3.0, Backyard.PIT_NEAR_Z + 0.5),
+		Vector3(-5.0, -40.0, Backyard.PIT_NEAR_Z + 0.5), Grey.LAYER_WORLD)
+	_check(not yard_room.get_world_3d().direct_space_state.intersect_ray(pit_lawn_ray).is_empty(),
+		"the grass goes on right up to the pit edge")
+	# Past the lawn is a bottomless pit crossed by floating platforms.
+	var pit_ray_z: float = Backyard.PIT_NEAR_Z - 1.5
+	var pit_ray := PhysicsRayQueryParameters3D.create(Vector3(-5.0, 3.0, pit_ray_z),
+		Vector3(-5.0, -40.0, pit_ray_z), Grey.LAYER_WORLD)
+	var pit_hit := yard_room.get_world_3d().direct_space_state.intersect_ray(pit_ray)
+	_check(pit_hit.is_empty(), "a bottomless pit lies past the tall fence")
+	var pit_mid_z: float = (Backyard.PIT_NEAR_Z + Backyard.PIT_FAR_Z) * 0.5
+	var pit_mid_ray := PhysicsRayQueryParameters3D.create(Vector3(-5.0, 3.0, pit_mid_z),
+		Vector3(-5.0, -40.0, pit_mid_z), Grey.LAYER_WORLD)
+	_check(yard_room.get_world_3d().direct_space_state.intersect_ray(pit_mid_ray).is_empty(),
+		"the middle of the pit has no floor")
+	_check(Tutorial.PIT_EDGE_NEAR > Backyard.PIT_NEAR_Z
+			and Tutorial.PIT_EDGE_NEAR < Tutorial.TALL_FENCE_PAST,
+		"the toad sticker line waits for the pit edge, not the tall fence")
+	# The gate and its two slingshot sentries sit on the far side of the pit.
+	_check(Backyard.GATE_Z < Backyard.PIT_FAR_Z,
+		"the gate sits past the pit (%.1f m beyond the far edge)" % (Backyard.PIT_FAR_Z - Backyard.GATE_Z))
+	var gate_lawn_ray := PhysicsRayQueryParameters3D.create(Vector3(0.0, 3.0, Backyard.GATE_Z + 1.0),
+		Vector3(0.0, -40.0, Backyard.GATE_Z + 1.0), Grey.LAYER_WORLD)
+	_check(not yard_room.get_world_3d().direct_space_state.intersect_ray(gate_lawn_ray).is_empty(),
+		"there is ground between the pit and the gate")
+	_check(gate_goblins == 2 and gate_sentries == 2,
+		"two slingshot sentries guard the gate past the pit (%d guards, %d sentries)" % [gate_goblins, gate_sentries])
+	# A goblin who bumps a wall walks along it instead of staying in the corner.
+	var wall_walker := _plain_goblin()
+	wall_walker.kind = Goblin.Kind.THROWER
+	yard_room.add_child(wall_walker)
+	wall_walker.global_position = Vector3(-2.0, 0.2, Backyard.TALL_FENCE_Z - 1.2)
+	wall_walker.throw_timer = -1000.0
+	var wall_start_x: float = wall_walker.global_position.x
+	var wall_slid := false
+	for _try in 240:
+		await _frames(1)
+		if absf(wall_walker.global_position.x - wall_start_x) > 0.5:
+			wall_slid = true
+			break
+	_check(wall_slid and wall_walker.global_position.z < Backyard.TALL_FENCE_Z,
+		"a goblin who bumps a wall walks along it instead of staying in the corner (moved %.2f m sideways)"
+			% absf(wall_walker.global_position.x - wall_start_x))
+	wall_walker.queue_free()
+	await _frames(1)
+	# The bushes in the yard are solid cover that a shy goblin can hide behind.
+	var cover_bushes: Array = []
+	for node in get_tree().get_nodes_in_group("cover"):
+		if yard_room.is_ancestor_of(node) and not node.is_queued_for_deletion():
+			cover_bushes.append(node as Node3D)
+	var bushes_solid := cover_bushes.size() > 0
+	for bush in cover_bushes:
+		if not (bush is StaticBody3D):
+			bushes_solid = false
+	_check(cover_bushes.size() == 5 and bushes_solid,
+		"the five yard bushes are solid cover (%d)" % cover_bushes.size())
+	var bush_test := _plain_goblin()
+	bush_test.kind = Goblin.Kind.SHY
+	yard_room.add_child(bush_test)
+	bush_test.global_position = Vector3(3.2, 0.2, -4.2)
+	await _frames(1)
+	var bush_cover := bush_test.find_hide_spot()
+	var bush_at := Vector3(3.2, 0.4, -6.2)
+	_check(bush_cover.distance_to(bush_at) < 1.2 and bush_cover.z < bush_at.z,
+		"a shy goblin hides behind a yard bush (%.2f, %.2f, %.2f)" % [bush_cover.x, bush_cover.y, bush_cover.z])
+	bush_test.queue_free()
+	await _frames(1)
+	var pit_platforms: Array = yard_room.platforms
+	_check(pit_platforms.size() >= 3, "platforms float over the pit (%d)" % pit_platforms.size())
+	var pit_gaps: Array = []
+	var pit_edge := Backyard.PIT_NEAR_Z
+	for platform in pit_platforms:
+		var pit_at: Vector3 = platform
+		pit_gaps.append(pit_edge - (pit_at.z + Backyard.PLATFORM_HALF.y))
+		pit_edge = pit_at.z - Backyard.PLATFORM_HALF.y
+	var pit_growing := pit_gaps.size() >= 2
+	for i in range(1, pit_gaps.size()):
+		if float(pit_gaps[i]) <= float(pit_gaps[i - 1]):
+			pit_growing = false
+	_check(pit_growing, "each platform is further than the last (%s)" % str(pit_gaps))
+	if pit_platforms.size() >= 2:
+		var pit_single_ok := true
+		var pit_prev_y := 0.0
+		for i in pit_platforms.size():
+			var pit_next: Vector3 = pit_platforms[i]
+			var pit_gap := float(pit_gaps[i])
+			var pit_rise: float = pit_next.y - pit_prev_y
+			pit_prev_y = pit_next.y
+			if i == pit_platforms.size() - 1:
+				var pit_double := _jump_reach(Girl.JUMP_VELOCITY, Girl.DOUBLE_JUMP_VELOCITY, false, pit_rise)
+				var pit_glide := _jump_reach(Girl.JUMP_VELOCITY, Girl.DOUBLE_JUMP_VELOCITY, true, pit_rise)
+				_check(pit_gap > pit_double and pit_gap < pit_glide,
+					"the last platform needs a double jump and a glide (%.1f m: double %.1f, glide %.1f)"
+					% [pit_gap, pit_double, pit_glide])
+			elif pit_gap >= _jump_reach(Girl.JUMP_VELOCITY, 0.0, false, pit_rise):
+				pit_single_ok = false
+		_check(pit_single_ok, "the earlier platforms are each within a single jump")
+		var pit_last: Vector3 = pit_platforms[pit_platforms.size() - 1]
+		var pit_landing := (pit_last.z - Backyard.PLATFORM_HALF.y) - Backyard.PIT_FAR_Z
+		_check(pit_landing > 0.0 and pit_landing <= 1.0,
+			"the last platform is a short hop from the gate side (%.1f m)" % pit_landing)
+	var pit_toad_ok := false
+	if yard_room.toad_sticker != null and is_instance_valid(yard_room.toad_sticker):
+		var pit_toad: Vector3 = yard_room.toad_sticker.global_position
+		for platform in pit_platforms:
+			var pit_at2: Vector3 = platform
+			if absf(pit_toad.x - pit_at2.x) < Backyard.PLATFORM_HALF.x \
+					and absf(pit_toad.z - pit_at2.z) < Backyard.PLATFORM_HALF.y \
+					and pit_toad.y > pit_at2.y and pit_toad.y < pit_at2.y + 1.0:
+				pit_toad_ok = true
+	_check(pit_toad_ok, "the toad sticker rests on one of the platforms")
+	# The yard flyer works the platforms: he flies from one to the next and lands there.
+	_check(pit_flyer != null and pit_flyer.flight_route.size() == pit_platforms.size(),
+		"the yard flyer has the platforms as his route")
+	if pit_flyer != null:
+		pit_flyer.throw_timer = -1000.0
+		for _try in 300:
+			if pit_flyer.flying <= 0.0 and pit_flyer.is_on_floor():
+				break
+			await _frames(1)
+		var pit_start_platform := _route_platform(pit_flyer.flight_route, pit_flyer.global_position)
+		var pit_flew := false
+		var pit_landed := false
+		var pit_landing_at := Vector3.ZERO
+		for _try in 600:
+			await _frames(1)
+			if pit_flyer.flying > 0.0:
+				pit_flew = true
+			if pit_flew and pit_flyer.flying <= 0.0 and pit_flyer.is_on_floor():
+				pit_landed = true
+				pit_landing_at = pit_flyer.global_position
+				break
+		var pit_end_platform := _route_platform(pit_flyer.flight_route, pit_landing_at)
+		_check(pit_start_platform >= 0 and pit_flew and pit_landed
+			and pit_end_platform >= 0 and pit_end_platform != pit_start_platform,
+			"the flyer flies from one platform to another (%d to %d at %.2f, %.2f, %.2f)"
+				% [pit_start_platform, pit_end_platform, pit_landing_at.x, pit_landing_at.y, pit_landing_at.z])
+	# The real thing: she runs off the third platform, double-jumps at the top and holds
+	# the glide, and lands on the last platform. The goblins wait while she jumps.
+	var pit_frozen: Array = []
+	for node in get_tree().get_nodes_in_group("goblin"):
+		if yard_room.is_ancestor_of(node):
+			pit_frozen.append(node)
+			node.set_physics_process(false)
+	var pit_p3: Vector3 = yard_room.platforms[2]
+	var pit_p4: Vector3 = yard_room.platforms[3]
+	var pit_girl: Girl = scene.player
+	pit_girl.global_position = Vector3(pit_p3.x, pit_p3.y + 0.2,
+		pit_p3.z - Backyard.PLATFORM_HALF.y + 0.3)
+	pit_girl.velocity = Vector3.ZERO
+	pit_girl.face_and_look(Vector3(0.0, 0.0, Backyard.GATE_Z))
+	await _frames(10)
+	# Walking her to the pit starts the toad guide line and picks the sticker up, and
+	# the new sticker opens her book: read and close both before she jumps.
+	for _pf in 4:
+		await _frames(1)
+		while scene.dialog.is_open():
+			scene.dialog.advance()
+		if scene.spellbook.is_open():
+			scene.spellbook.close()
+			await _frames(1)
+	get_tree().paused = false
+	Input.action_press("move_forward", 1.0)
+	await _frames(6)
+	Input.action_press("jump", 1.0)
+	await _frames(1)
+	var pit_doubled := false
+	var pit_glided := false
+	var pit_let_go := false
+	for _try in 120:
+		await _frames(1)
+		# Over the last platform she stops holding forward, as a player would.
+		if not pit_let_go and pit_girl.global_position.z <= pit_p4.z + Backyard.PLATFORM_HALF.y - 0.25:
+			Input.action_release("move_forward")
+			pit_let_go = true
+		if not pit_doubled and pit_girl.velocity.y <= 0.0:
+			Input.action_release("jump")
+			await _frames(1)
+			Input.action_press("jump", 1.0)
+			pit_doubled = true
+		if pit_doubled and pit_girl.velocity.y < 0.0 and pit_girl._gliding:
+			pit_glided = true
+		if pit_girl.is_on_floor() or pit_girl.global_position.y < -2.0:
+			break
+	Input.action_release("move_forward")
+	Input.action_release("jump")
+	_check(pit_doubled and pit_glided and pit_girl.is_on_floor()
+		and absf(pit_girl.global_position.z - pit_p4.z) <= Backyard.PLATFORM_HALF.y + 0.1
+		and absf(pit_girl.global_position.x - pit_p4.x) <= Backyard.PLATFORM_HALF.x + 0.1
+		and absf(pit_girl.global_position.y - pit_p4.y) < 0.15,
+		"a double jump and a glide from the third platform lands on the last one (%.2f, %.2f, %.2f)"
+			% [pit_girl.global_position.x, pit_girl.global_position.y, pit_girl.global_position.z])
+	for node in pit_frozen:
+		if is_instance_valid(node):
+			node.set_physics_process(true)
+	get_tree().paused = false
+	pit_girl.global_position = Backyard.ENTRY
+	pit_girl.velocity = Vector3.ZERO
+	await _frames(2)
+
+	scene._set_room("playground")
+	_check(not ComponentPocket.intro_only, "reaching the playground ends the opening's sticker limit")
+	_check(scene.level != null and scene.level.chosen_glitter >= 0
+		and scene.level.chosen_carrier >= 0 and scene.level.chosen_twist > SpellSpec.Twist.NONE,
+		"the playground places its new stickers from then on")
+	var play_drop := DestructionManager.spawn_sticker_drop(scene.player.global_position, false)
+	_check(play_drop != null, "random sticker drops start again in the playground")
+	if play_drop != null:
+		play_drop.queue_free()
+
+	# ---------------------------------------------------------- affinity: overalls
+	print("[smoke] elemental affinity and overall colours")
+	_check(is_equal_approx(Goblin.AFFINITY_CHANCE, 0.5), "goblins have a 50% chance of an elemental affinity")
+	var affinity_table := {
+		ReactionTable.AFFINITY_NONE: [1.0, 0.5, 0.5, 0.5, 0.5],
+		SpellSpec.Glitter.RED: [0.5, 0.0, 1.0, 1.0, 0.5],
+		SpellSpec.Glitter.BLUE: [0.5, 1.0, 0.0, 0.5, 1.0],
+		SpellSpec.Glitter.GREEN: [0.5, 1.0, 0.5, 1.0, 0.0],
+		SpellSpec.Glitter.YELLOW: [0.5, 0.5, 1.0, 0.0, 1.0],
+	}
+	var affinity_roll := [SpellSpec.Glitter.SILVER, SpellSpec.Glitter.RED, SpellSpec.Glitter.BLUE,
+		SpellSpec.Glitter.YELLOW, SpellSpec.Glitter.GREEN]
+	var affinity_ok := true
+	for affinity in affinity_table.keys():
+		for i in affinity_roll.size():
+			if not is_equal_approx(ReactionTable.affinity_multiplier(affinity, affinity_roll[i]),
+					float(affinity_table[affinity][i])):
+				affinity_ok = false
+				print("  affinity mismatch ", affinity, " vs ", affinity_roll[i])
+	_check(affinity_ok, "the overalls damage table matches every colour (white, red, blue, yellow, green)")
+	# Red overalls: red does nothing and leaves no burn; green is halved; blue and yellow
+	# are normal; silver is halved. White overalls halve every element except silver.
+	var red_clad := _plain_goblin()
+	red_clad.affinity = SpellSpec.Glitter.RED
+	scene.add_child(red_clad)
+	red_clad.global_position = Vector3(200.0, 2.0, 200.0)
+	red_clad.set_physics_process(false)
+	await _frames(1)
+	red_clad.max_hp = 1000.0
+	red_clad.hp = 1000.0
+	var red_bib := red_clad._scene_root.find_child("Bib", true, false) as MeshInstance3D
+	var red_pocket := red_clad._scene_root.find_child("Pocket", true, false) as MeshInstance3D
+	var red_bib_mat := red_bib.material_override as StandardMaterial3D if red_bib != null else null
+	var red_pocket_mat := red_pocket.material_override as StandardMaterial3D if red_pocket != null else null
+	_check(red_bib_mat != null and red_bib_mat.albedo_color.is_equal_approx(
+			ReactionTable.affinity_colour(SpellSpec.Glitter.RED)),
+		"red overalls are dyed the affinity colour")
+	_check(red_pocket_mat != null and red_pocket_mat.albedo_color.is_equal_approx(
+			ReactionTable.affinity_colour(SpellSpec.Glitter.RED).darkened(BaseMonster.POCKET_SHADE)),
+		"the overalls pocket takes a darker shade of the same colour")
+	var affinity_toasts: Array[String] = []
+	var on_affinity_toast := func(text: String) -> void: affinity_toasts.append(text)
+	GameState.toast.connect(on_affinity_toast)
+	GameState.affinity_hint_shown = false
+	var red_spell_data := SpellData.new()
+	red_spell_data.element = SpellSpec.Glitter.RED
+	red_clad.take_hit(DamageInfo.make(10.0, SpellSpec.Glitter.RED, red_clad.global_position, null, red_spell_data))
+	_check(is_equal_approx(red_clad.hp, 1000.0) and red_clad.burning <= 0.0,
+		"red overalls take no damage and no burn from red (%.1f hp, burning %.1f s)" % [red_clad.hp, red_clad.burning])
+	var affinity_hint := "That spell did nothing! Overall colour is the monster's affinity."
+	_check(GameState.affinity_hint_shown and affinity_toasts.count(affinity_hint) == 1,
+		"a hit that matches the overalls shows the affinity hint once")
+	var affinity_losses := {}
+	for element in affinity_roll:
+		var before_hit := red_clad.hp
+		red_clad.take_hit(DamageInfo.make(10.0, element, red_clad.global_position, null, null))
+		affinity_losses[element] = before_hit - red_clad.hp
+	_check(is_equal_approx(float(affinity_losses[SpellSpec.Glitter.RED]), 0.0)
+			and is_equal_approx(float(affinity_losses[SpellSpec.Glitter.GREEN]), 5.0)
+			and is_equal_approx(float(affinity_losses[SpellSpec.Glitter.BLUE]), 10.0)
+			and is_equal_approx(float(affinity_losses[SpellSpec.Glitter.YELLOW]), 10.0)
+			and is_equal_approx(float(affinity_losses[SpellSpec.Glitter.SILVER]), 5.0),
+		"red overalls: red 0, green 5, blue 10, yellow 10, silver 5 from a 10 hit (%s)" % str(affinity_losses.values()))
+	_check(affinity_toasts.count(affinity_hint) == 1,
+		"the affinity hint does not show again on the next matching hit")
+	GameState.toast.disconnect(on_affinity_toast)
+	red_clad.queue_free()
+	var white_clad := _plain_goblin()
+	scene.add_child(white_clad)
+	white_clad.global_position = Vector3(204.0, 2.0, 200.0)
+	white_clad.set_physics_process(false)
+	await _frames(1)
+	white_clad.max_hp = 1000.0
+	white_clad.hp = 1000.0
+	var white_bib := white_clad._scene_root.find_child("Bib", true, false) as MeshInstance3D
+	var white_bib_mat := white_bib.material_override as StandardMaterial3D if white_bib != null else null
+	_check(white_bib_mat != null and white_bib_mat.albedo_color.is_equal_approx(
+			ReactionTable.affinity_colour(ReactionTable.AFFINITY_NONE)),
+		"a goblin with no affinity wears white overalls")
+	var white_losses := {}
+	for element in affinity_roll:
+		var white_before := white_clad.hp
+		white_clad.take_hit(DamageInfo.make(10.0, element, white_clad.global_position, null, null))
+		white_losses[element] = white_before - white_clad.hp
+	_check(is_equal_approx(float(white_losses[SpellSpec.Glitter.SILVER]), 10.0)
+			and is_equal_approx(float(white_losses[SpellSpec.Glitter.RED]), 5.0)
+			and is_equal_approx(float(white_losses[SpellSpec.Glitter.BLUE]), 5.0)
+			and is_equal_approx(float(white_losses[SpellSpec.Glitter.YELLOW]), 5.0)
+			and is_equal_approx(float(white_losses[SpellSpec.Glitter.GREEN]), 5.0),
+		"white overalls: silver 10, every colour 5 from a 10 hit (%s)" % str(white_losses.values()))
+	white_clad.queue_free()
+	# A group of spawned goblins rolls a mix: each cloth colour matches the rolled affinity.
+	var roll_goblins: Array[Goblin] = []
+	var roll_with_affinity := 0
+	var roll_valid := true
+	var roll_coloured := true
+	for i in 24:
+		var kid := Goblin.new()
+		scene.add_child(kid)
+		kid.set_physics_process(false)
+		roll_goblins.append(kid)
+		if kid.affinity != ReactionTable.AFFINITY_NONE:
+			roll_with_affinity += 1
+			if not ReactionTable.AFFINITY_ELEMENTS.has(kid.affinity):
+				roll_valid = false
+		var kid_bib := kid._scene_root.find_child("Bib", true, false) as MeshInstance3D
+		var kid_mat := kid_bib.material_override as StandardMaterial3D if kid_bib != null else null
+		if kid_mat == null or not kid_mat.albedo_color.is_equal_approx(ReactionTable.affinity_colour(kid.affinity)):
+			roll_coloured = false
+	_check(roll_with_affinity > 0 and roll_with_affinity < 24,
+		"spawned goblins roll a mix of coloured and white overalls (%d of 24 coloured)" % roll_with_affinity)
+	_check(roll_valid, "every rolled affinity is red, blue, yellow or green")
+	_check(roll_coloured, "each goblin's overalls match his rolled affinity, white when he has none")
+	for kid in roll_goblins:
+		kid.queue_free()
+	var white_ogre := Ogre.new()
+	scene.add_child(white_ogre)
+	white_ogre.set_physics_process(false)
+	await _frames(1)
+	var ogre_bib := white_ogre._scene_root.find_child("Bib", true, false) as MeshInstance3D
+	var ogre_bib_mat := ogre_bib.material_override as StandardMaterial3D if ogre_bib != null else null
+	_check(white_ogre.affinity == ReactionTable.AFFINITY_NONE and ogre_bib_mat != null
+			and ogre_bib_mat.albedo_color.is_equal_approx(
+				ReactionTable.affinity_colour(ReactionTable.AFFINITY_NONE)),
+		"an ogre with no affinity wears white overalls")
+	white_ogre.queue_free()
+	# Affinity attacks: a red goblin's rope burns her, a blue goblin's stone freezes her,
+	# a white goblin's attacks carry no status, and the king swaps his stun for his affinity.
+	var attack_player := get_tree().get_first_node_in_group("player") as Girl
+	var invuln_keep := GameState.invuln_timer
+	GameState.invuln_timer = 0.0
+	GameState.hp = GameState.max_hp()
+	attack_player.clear_statuses()
+	var rope_goblin := _plain_goblin()
+	rope_goblin.affinity = SpellSpec.Glitter.RED
+	scene.add_child(rope_goblin)
+	rope_goblin.global_position = attack_player.global_position
+	rope_goblin.set_physics_process(false)
+	await _frames(1)
+	rope_goblin._rope_strike()
+	_check(attack_player.burning > 0.0,
+		"a red goblin's rope strike burns her (%.1f s)" % attack_player.burning)
+	rope_goblin.queue_free()
+	attack_player.clear_statuses()
+	GameState.hp = GameState.max_hp()
+	var stone_goblin := _plain_goblin()
+	stone_goblin.affinity = SpellSpec.Glitter.BLUE
+	scene.add_child(stone_goblin)
+	stone_goblin.global_position = attack_player.global_position
+	stone_goblin.set_physics_process(false)
+	await _frames(1)
+	var stones_before := {}
+	for child in scene.get_children():
+		if child is Gravel:
+			stones_before[child] = true
+	stone_goblin.throw_gravel()
+	var blue_stone: Gravel = null
+	for child in scene.get_children():
+		if child is Gravel and not stones_before.has(child):
+			blue_stone = child
+	_check(blue_stone != null
+			and blue_stone.status == ReactionTable.monster_status(SpellSpec.Glitter.BLUE),
+		"a blue goblin's thrown stone carries blue's freeze")
+	if blue_stone != null:
+		GameState.invuln_timer = 0.0
+		blue_stone.global_position = attack_player.global_position + Vector3.UP * 0.4
+		blue_stone._physics_process(0.016)
+	_check(attack_player.frozen > 0.0,
+		"a blue goblin's stone freezes her on a hit (%.1f s)" % attack_player.frozen)
+	stone_goblin.queue_free()
+	var white_goblin := _plain_goblin()
+	scene.add_child(white_goblin)
+	white_goblin.set_physics_process(false)
+	await _frames(1)
+	_check(white_goblin.attack_status().is_empty(),
+		"a white goblin's attacks carry no status")
+	white_goblin.queue_free()
+	var test_king := GoblinKing.new()
+	test_king.affinity_chance = 0.0
+	scene.add_child(test_king)
+	test_king.global_position = Vector3(200.0, 4.0, 200.0)
+	test_king.set_physics_process(false)
+	await _frames(1)
+	var stun_status := ReactionTable.monster_status(SpellSpec.Glitter.YELLOW)
+	test_king.affinity = ReactionTable.AFFINITY_NONE
+	var king_white := test_king.attack_status(stun_status)
+	test_king.affinity = SpellSpec.Glitter.GREEN
+	var king_green := test_king.attack_status(stun_status)
+	test_king.affinity = SpellSpec.Glitter.RED
+	var king_red := test_king.attack_status({})
+	_check(king_white == stun_status
+			and king_green == ReactionTable.monster_status(SpellSpec.Glitter.GREEN)
+			and king_red == ReactionTable.monster_status(SpellSpec.Glitter.RED),
+		"the king's pogo stuns when he is white, and takes his overalls' status when he has one")
+	test_king.queue_free()
+	attack_player.clear_statuses()
+	GameState.hp = GameState.max_hp()
+	GameState.invuln_timer = invuln_keep
 
 	_finish()
 

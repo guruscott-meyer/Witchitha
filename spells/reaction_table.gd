@@ -2,6 +2,9 @@ class_name ReactionTable extends RefCounted
 ## §14.3: element interactions live in one place, keyed by material / tag, so a new
 ## interaction is a row here instead of an edit in every actor.
 
+## A sick monster or a sick witch moves and attacks on this slower clock.
+const SICK_SCALE := 0.6
+
 ## Multipliers: how much of a hit a material actually takes.
 static func prop_multiplier(material: int, element: int, carrier: int, twist: int, softened: bool) -> float:
 	if prop_immune(material, element):
@@ -79,8 +82,65 @@ static func monster_multiplier(element: int, tags: Array) -> float:
 	return 1.0
 
 
+## Elemental affinity from overalls colour: -1 is no affinity, worn as white overalls.
+const AFFINITY_NONE := -1
+## The four elements an overall can match.
+const AFFINITY_ELEMENTS := [
+	SpellSpec.Glitter.RED,
+	SpellSpec.Glitter.BLUE,
+	SpellSpec.Glitter.YELLOW,
+	SpellSpec.Glitter.GREEN,
+]
+
+
+static func roll_affinity(chance: float) -> int:
+	## Roll the affinity of a monster that wears overalls. No affinity is white overalls.
+	if not SeedRNG.chance(chance):
+		return AFFINITY_NONE
+	return AFFINITY_ELEMENTS[SeedRNG.randi_range(0, AFFINITY_ELEMENTS.size() - 1)]
+
+
+static func affinity_half_element(affinity: int) -> int:
+	## The one element that does half damage to overalls of this affinity. It is a cycle:
+	## red overalls halve green, green halve blue, blue halve yellow, yellow halve red.
+	match affinity:
+		SpellSpec.Glitter.RED:
+			return SpellSpec.Glitter.GREEN
+		SpellSpec.Glitter.GREEN:
+			return SpellSpec.Glitter.BLUE
+		SpellSpec.Glitter.BLUE:
+			return SpellSpec.Glitter.YELLOW
+		SpellSpec.Glitter.YELLOW:
+			return SpellSpec.Glitter.RED
+		_:
+			return -1
+
+
+static func affinity_multiplier(affinity: int, element: int) -> float:
+	## Coloured overalls: immune to their own element, half from one other element,
+	## normal from the rest, half from Silver. White overalls: half from every element
+	## except Silver, which does normal damage.
+	if affinity == AFFINITY_NONE:
+		return 1.0 if element == SpellSpec.Glitter.SILVER else 0.5
+	if element == SpellSpec.Glitter.SILVER:
+		return 0.5
+	if element == affinity:
+		return 0.0
+	if element == affinity_half_element(affinity):
+		return 0.5
+	return 1.0
+
+
+static func affinity_colour(affinity: int) -> Color:
+	## The overalls colour that shows the affinity. No affinity is white overalls.
+	if affinity == AFFINITY_NONE:
+		return Color(0.93, 0.93, 0.9)
+	return SpellSpec.glitter_colour(affinity)
+
+
 static func monster_status(element: int) -> Dictionary:
-	## The status a hit applies. Duration is seconds; stacks refresh rather than multiply.
+	## The status a hit applies, to a monster or to the witch. Duration is seconds;
+	## stacks refresh rather than multiply.
 	match element:
 		SpellSpec.Glitter.RED:
 			return {"burn": 3.0}

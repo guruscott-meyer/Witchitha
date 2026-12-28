@@ -1,0 +1,77 @@
+[gd_scene format=3]
+
+[sub_resource type="StandardMaterial3D" id="StandardMaterial3D_wd7ga"]
+albedo_color = Color(0.72, 0.92, 0.94, 1)
+roughness = 0.95
+
+[sub_resource type="BoxMesh" id="BoxMesh_xcpl4"]
+size = Vector3(0.24, 0.4, 0.24)
+
+[sub_resource type="StandardMaterial3D" id="StandardMaterial3D_86aap"]
+albedo_color = Color(0.9, 0.97, 0.94, 1)
+roughness = 0.95
+
+[sub_resource type="BoxMesh" id="BoxMesh_a82uf"]
+size = Vector3(0.26, 0.16, 0.26)
+
+[sub_resource type="BoxMesh" id="BoxMesh_uvbje"]
+size = Vector3(0.13, 0.15, 0.13)
+
+[sub_resource type="StandardMaterial3D" id="StandardMaterial3D_5hssm"]
+albedo_color = Color(0.86, 0.8, 0.66, 1)
+roughness = 0.95
+
+[sub_resource type="BoxMesh" id="BoxMesh_0lbs3"]
+size = Vector3(0.17, 0.08, 0.17)
+
+[sub_resource type="Animation" id="Animation_2ervq"]
+length = 0.01
+tracks/0/type = "rotation_3d"
+tracks/0/imported = false
+tracks/0/enabled = true
+tracks/0/path = NodePath("Visual")
+tracks/0/interp = 1
+tracks/0/loop_wrap = true
+tracks/0/keys = PackedFloat32Array(0, 1, 0, 0, 0, 1)
+
+[sub_resource type="Animation" id="Animation_eku88"]
+loop_mode = 1
+tracks/0/type = "rotation_3d"
+tracks/0/imported = false
+tracks/0/enabled = true
+tracks/0/path = NodePath("Visual")
+tracks/0/interp = 1
+tracks/0/loop_wrap = true
+tracks/0/keys = PackedFloat32Array(0, 1, 0, 0, 0, 1, 0.25, 1, 0.70710677, 0, 0, 0.70710677, 0.5, 1, 1, 0, 0, -4.371139e-08, 0.75, 1, 0.70710677, 0, 0, -0.70710677, 1, 1, -8.742278e-08, 0, 0, -1)
+
+[sub_resource type="AnimationLibrary" id="AnimationLibrary_13mhb"]
+_data = {
+&"RESET": SubResource("Animation_2ervq"),
+&"spin": SubResource("Animation_eku88")
+}
+
+[node name="GlassBottle" type="Node3D" unique_id=1657435922]
+
+[node name="Visual" type="Node3D" parent="." unique_id=221262342]
+
+[node name="Body" type="MeshInstance3D" parent="Visual" unique_id=843769424]
+material_override = SubResource("StandardMaterial3D_wd7ga")
+mesh = SubResource("BoxMesh_xcpl4")
+
+[node name="Label" type="MeshInstance3D" parent="Visual/Body" unique_id=1247200754]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0, -0.02, 0)
+material_override = SubResource("StandardMaterial3D_86aap")
+mesh = SubResource("BoxMesh_a82uf")
+
+[node name="Neck" type="MeshInstance3D" parent="Visual/Body" unique_id=1909707583]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0, 0.26, 0)
+material_override = SubResource("StandardMaterial3D_wd7ga")
+mesh = SubResource("BoxMesh_uvbje")
+
+[node name="Cork" type="MeshInstance3D" parent="Visual/Body" unique_id=1049666796]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0, 0.37, 0)
+material_override = SubResource("StandardMaterial3D_5hssm")
+mesh = SubResource("BoxMesh_0lbs3")
+
+[node name="AnimationPlayer" type="AnimationPlayer" parent="." unique_id=1839559979]
+libraries/ = SubResource("AnimationLibrary_13mhb")

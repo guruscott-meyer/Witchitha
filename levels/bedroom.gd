@@ -1,18 +1,6 @@
 class_name Bedroom extends Node3D
 ## Her room. The big black cauldron stands in the middle, the bed is in the corner,
-## and the wardrobe on the left wall opens the clothes screen. The chalk circle in the
-## corner starts a practice fight, so she can try a new outfit and a new spell against
-## monsters without walking back out to the yard.
-##
-## The room pays its own dress and hat when every enemy of the practice fight is a toad.
-## A fight that leaves some of them as people pays nothing, the same rule as the yard.
-
-const LEVEL_ID := "bedroom"
-const CIRCLE := Vector3(3.2, 0.0, -2.2)
-## The practice fight: three goblins and one ogre who goes down faster than the
-## grown ones in the yard.
-const TRIAL_GOBLINS := 3
-const PRACTICE_OGRE_HP := 60.0
+## and the wardrobe on the left wall opens the clothes screen.
 
 const FLOOR := Color(0.44, 0.31, 0.23)
 const WALL := Color(0.56, 0.48, 0.44)
@@ -22,26 +10,15 @@ const BREW := Color(0.34, 0.66, 0.32)
 
 var player: Girl
 
-var _spawn_root: Node3D
 var _bubbles: Array[MeshInstance3D] = []
 var _flames: Array[MeshInstance3D] = []
 var _brew: MeshInstance3D
 var _fire_light: OmniLight3D
-var _circle_interact: Interact
 var _time := 0.0
-
-var _spawned := 0
-var _toads_from := 0
-var _trial_running := false
-var _cleared := false
 
 
 func build(p_player: Girl) -> void:
 	player = p_player
-	_toads_from = GameState.toads_made
-	_spawn_root = Node3D.new()
-	_spawn_root.name = "Spawned"
-	add_child(_spawn_root)
 	_build_shell()
 	_build_bed()
 	_build_wardrobe()
@@ -49,7 +26,6 @@ func build(p_player: Girl) -> void:
 	_build_cauldron()
 	_build_shelf()
 	_build_hat_stand()
-	_build_circle()
 	_build_door()
 	_build_lights()
 
@@ -246,29 +222,19 @@ func _build_hat_stand() -> void:
 	spare.scale = Vector3(1.0, 0.4, 1.0)
 
 
-func _build_circle() -> void:
-	## The chalk circle. Use it to bring out monsters and test a spell on them.
-	Grey.mesh_cylinder(self, CIRCLE + Vector3(0.0, 0.02, 0.0), 1.5, 0.02,
-		Color(0.26, 0.2, 0.34))
-	Grey.mesh_cylinder(self, CIRCLE + Vector3(0.0, 0.025, 0.0), 1.32, 0.02,
-		Color(0.32, 0.25, 0.4))
-	for i in 10:
-		var a := TAU * float(i) / 10.0
-		Grey.mesh_box(self, CIRCLE + Vector3(cos(a) * 1.4, 0.035, sin(a) * 1.4),
-			Vector3(0.22, 0.01, 0.04), Color(0.9, 0.86, 0.7), Vector3(0.0, -a, 0.0))
-
-	_circle_interact = Interact.new()
-	_circle_interact.text = "test myself against monsters"
-	_circle_interact.reach = 2.2
-	_circle_interact.position = CIRCLE + Vector3(0.0, 0.0, 1.9)
-	add_child(_circle_interact)
-	_circle_interact.used.connect(_start_trial)
+func entry_look() -> Vector3:
+	## She starts by the door, facing it, so Space or Esc goes out at once.
+	return Vector3(0.0, 1.1, 4.9)
 
 
 func _build_door() -> void:
-	## The way out to the upstairs hall, through the doorway she came in by.
+	## The way out to the upstairs hall, through the doorway she came in by. The door
+	## leaf is shut and solid, so she goes out with Space or Esc and never walks off
+	## the edge of the room into open air.
 	Grey.mesh_box(self, Vector3(0.0, 0.012, 4.2), Vector3(1.3, 0.02, 0.9),
 		Color(0.36, 0.3, 0.26))
+	Grey.static_box(self, Vector3(0.0, 1.25, 5.0), Vector3(1.4, 2.5, 0.18), BEAM)
+	Grey.mesh_sphere(self, Vector3(0.5, 1.05, 4.88), 0.045, Color(0.85, 0.72, 0.35))
 	var door := Interact.new()
 	door.text = "go out to the hallway"
 	door.reach = 1.6
@@ -293,54 +259,6 @@ func _build_lights() -> void:
 	add_child(lamp)
 
 
-## ------------------------------------------------------------------ the practice fight
-
-func _start_trial() -> void:
-	if _trial_running:
-		return
-	if not get_tree().get_nodes_in_group("monster").is_empty():
-		GameState.toast.emit("Finish the fight you started first.")
-		return
-	_trial_running = true
-	_cleared = false
-	_spawned = 0
-	_toads_from = GameState.toads_made
-	var kinds: Array[int] = [Goblin.Kind.POGO, Goblin.Kind.FLYER, Goblin.Kind.LEADER]
-	for i in TRIAL_GOBLINS:
-		var a := TAU * float(i) / float(TRIAL_GOBLINS + 1)
-		var goblin := Goblin.new()
-		goblin.kind = kinds[i]
-		_spawn_root.add_child(goblin)
-		goblin.global_position = CIRCLE + Vector3(cos(a), 0.0, sin(a)) * 1.1 + Vector3.UP * 0.1
-		_spawned += 1
-	var ogre := Ogre.new()
-	_spawn_root.add_child(ogre)
-	ogre.global_position = CIRCLE + Vector3(0.0, 0.1, -1.0)
-	ogre.max_hp = PRACTICE_OGRE_HP
-	ogre.hp = PRACTICE_OGRE_HP
-	_spawned += 1
-	GameState.toast.emit("A practice fight. Toad every one of them.")
-
-
-func _check_all_toaded() -> void:
-	if _cleared or not _trial_running or _spawned <= 0:
-		return
-	if not get_tree().get_nodes_in_group("monster").is_empty():
-		return
-	_cleared = true
-	_trial_running = false
-	var here := GameState.toads_made - _toads_from
-	if here < _spawned:
-		GameState.toast.emit("%d of %d became toads. The wardrobe pays only for all of them." % [
-			here, _spawned])
-		return
-	var fresh := Wardrobe.complete_level(LEVEL_ID)
-	if fresh.is_empty():
-		GameState.toast.emit("Every one a toad. There is nothing new left in the wardrobe.")
-	else:
-		GameState.toast.emit("Every one a toad! New clothes: %s" % ", ".join(PackedStringArray(fresh)))
-
-
 func _process(delta: float) -> void:
 	_time += delta
 	# the brew breathes and the bubbles come up through it
@@ -362,9 +280,6 @@ func _process(delta: float) -> void:
 		flame.scale = Vector3(0.8, 1.5 + sin(_time * 9.0 + float(i) * 1.7) * 0.35, 0.8)
 	if _fire_light != null:
 		_fire_light.light_energy = 1.4 + sin(_time * 8.0) * 0.25
-	if _circle_interact != null:
-		_circle_interact.enabled = not _trial_running
-	_check_all_toaded()
 
 
 ## ------------------------------------------------------------------ doors

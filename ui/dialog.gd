@@ -3,7 +3,7 @@ class_name Dialog extends CanvasLayer
 ##
 ## The box sits low on the screen and is big: 34 px text on a dark panel, with the
 ## speaker's name on a tab above it. The tree is paused while a line is up, so a goblin
-## cannot hit her while she reads. Esc or a click moves on to the next line.
+## cannot hit her while she reads. Esc, Space or a click moves on to the next line.
 ##
 ## It is drawn on layer 10, above the sticker book, so a line can come up with the book
 ## open. A book that was paused before the line is still paused after it.
@@ -116,7 +116,7 @@ func _input(event: InputEvent) -> void:
 	if not _open:
 		return
 	var click: bool = event is InputEventMouseButton and event.pressed and event.button_index == MOUSE_BUTTON_LEFT
-	# Esc reads the line. While a line is up it belongs to the dialog, not to the book.
+	# Esc or Space reads the line. While a line is up it belongs to the dialog, not to the book.
 	if event.is_action_pressed("pause") or event.is_action_pressed("ui_accept") or click:
 		advance()
 		get_viewport().set_input_as_handled()
@@ -150,8 +150,8 @@ func _on_draw() -> void:
 		Color(1.0, 0.97, 0.90, alpha))
 
 	# how to go on, and which line this is
-	_canvas.draw_string(_font(), 		Vector2(box.end.x - PAD - 90.0, box.end.y - 22.0), "Esc ▸",
-		HORIZONTAL_ALIGNMENT_RIGHT, 90.0, SMALL, Color(0.98, 0.86, 0.55, alpha))
+	_canvas.draw_string(_font(), 		Vector2(box.end.x - PAD - 130.0, box.end.y - 22.0), "Esc/Space ▸",
+		HORIZONTAL_ALIGNMENT_RIGHT, 130.0, SMALL, Color(0.98, 0.86, 0.55, alpha))
 	if _lines.size() > 1:
 		_canvas.draw_string(_font(), Vector2(box.position.x + PAD, box.end.y - 22.0),
 			"%d of %d" % [_index + 1, _lines.size()],

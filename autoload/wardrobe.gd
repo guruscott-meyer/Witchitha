@@ -2,7 +2,7 @@ extends Node
 ## Her clothes and her hair, and what she has to do to earn the rest. A dress, a hat and
 ## a hairstyle are pieces: they are chosen apart, so any dress goes with any hat. New
 ## pieces are added to DRESSES, HATS or HAIR and the wardrobe screen shows them with no
-## other change.
+## other change; the look of each piece is a .tscn under scenes/witch/.
 ##
 ## Her skin and her face are hers from the start: they are how she looks, not a reward.
 ## They are chosen in the mirror, and every skin goes with every face.
@@ -37,7 +37,7 @@ const DRESSES := [
 	{"id": "lantern", "name": "lantern dress", "cloth": Color(0.74, 0.44, 0.2),
 		"trim": Color(0.94, 0.76, 0.4), "style": 1},
 	{"id": "moth", "name": "moth dress", "cloth": Color(0.5, 0.54, 0.44),
-		"trim": Color(0.86, 0.84, 0.66), "style": 2},
+		"trim": Color(0.86, 0.84, 0.66), "style": 2, "free": true},
 ]
 
 ## cloth is the hat, band the ribbon, style picks the shape.
@@ -51,7 +51,7 @@ const HATS := [
 	{"id": "sunhat", "name": "sun hat", "cloth": Color(0.78, 0.68, 0.46),
 		"band": Color(0.66, 0.26, 0.3), "style": 1},
 	{"id": "star", "name": "starry hat", "cloth": Color(0.2, 0.24, 0.42),
-		"band": Color(0.88, 0.88, 0.94), "style": 2},
+		"band": Color(0.88, 0.88, 0.94), "style": 2, "free": true},
 ]
 
 ## colour is the hair, style picks the shape: 0 loose, 1 braids, 2 bun, 3 crop.
@@ -88,12 +88,10 @@ const FACES := [
 ## What each level pays when every enemy in it is a toad.
 const LEVEL_REWARDS := {
 	"playground": ["lantern", "sunhat"],
-	"bedroom": ["moth", "star"],
 }
 
 const LEVEL_NAMES := {
 	"playground": "the playground",
-	"bedroom": "her room",
 }
 
 var _dress := START_DRESS

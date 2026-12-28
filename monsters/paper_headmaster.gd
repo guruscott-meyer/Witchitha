@@ -22,6 +22,8 @@ class_name PaperHeadmaster extends BaseMonster
 
 signal defeated
 
+const SCENE := preload("res://scenes/creatures/paper_headmaster.tscn")
+
 const BOSS_HP := 900.0
 ## Three layers of 300 hearts each: paper, wood, then the desk throne.
 const LAYER_HP := 300.0
@@ -72,24 +74,9 @@ const PLANE_SPREAD := 1.2
 const PLANE_GRAVITY := 6.0
 const ATTACK_GAP := 0.55
 
-const SKIN := Color(0.55, 0.7, 0.42)
-const SKIN_DARK := Color(0.42, 0.56, 0.32)
-const EAR_INNER := Color(0.78, 0.52, 0.48)
-const CLAW := Color(0.94, 0.9, 0.78)
-const CARDIGAN := Color(0.4, 0.32, 0.48)
-const COLLAR := Color(0.92, 0.9, 0.82)
-const HAIR := Color(0.36, 0.26, 0.18)
-const FRAME := Color(0.16, 0.16, 0.18)
-const EYE := Color(0.95, 0.9, 0.45)
 const PAPER := Color(0.92, 0.89, 0.8)
-const BOOK_A := Color(0.7, 0.32, 0.28)
-const BOOK_B := Color(0.3, 0.48, 0.62)
-const BOOK_C := Color(0.4, 0.58, 0.36)
-const BOOK_D := Color(0.78, 0.62, 0.32)
 const WOOD := Color(0.56, 0.42, 0.28)
 const WOOD_LIGHT := Color(0.7, 0.56, 0.38)
-const THRONE := Color(0.42, 0.3, 0.2)
-const TRIM := Color(0.78, 0.62, 0.3)
 
 var display_name := "Paper Headmaster"
 ## The HUD boss bar takes this colour.
@@ -102,14 +89,12 @@ var layer := 0
 ## The School fills this list; each entry is an Array of Destructible.
 var stage_covers: Array = []
 
-var _visual: Node3D
 var _paper_parts: Array[MeshInstance3D] = []
 var _wood_parts: Array[MeshInstance3D] = []
 var _throne_parts: Array[MeshInstance3D] = []
 var _attack_wait := 1.0
 var _roll_wait := 2.0
 var _plane_wait := 1.4
-var _bob_phase := 0.0
 ## Flammable props that were burning at her last check. A prop that breaks between
 ## two checks still counts as fire that reached her.
 var _fire_seen: Array[Destructible] = []
@@ -158,170 +143,23 @@ func _build() -> void:
 	shape.shape = capsule
 	shape.position.y = capsule.height * 0.5
 	add_child(shape)
-	_build_body()
-
-
-func _track_piece(mi: MeshInstance3D, colour: Color, list: Array) -> MeshInstance3D:
-	register_mesh(mi, colour)
-	list.append(mi)
-	return mi
-
-
-func _build_body() -> void:
-	_visual = Node3D.new()
-	_visual.name = "Visual"
-	add_child(_visual)
-	_visual.scale = Vector3.ONE * BODY_SCALE
-
-	# Goblin legs and clawed feet.
-	for side in [-1.0, 1.0]:
-		var sx: float = side
-		register_mesh(Grey.mesh_box(_visual, Vector3(sx * 0.25, 0.4, 0.0),
-			Vector3(0.24, 0.44, 0.26), SKIN_DARK), SKIN_DARK)
-		register_mesh(Grey.mesh_box(_visual, Vector3(sx * 0.25, 0.09, 0.08),
-			Vector3(0.34, 0.18, 0.48), SKIN_DARK), SKIN_DARK)
-		for toe in 3:
-			Grey.mesh_box(_visual,
-				Vector3(sx * 0.25 + (float(toe) - 1.0) * 0.09, 0.06, 0.34),
-				Vector3(0.06, 0.07, 0.1), CLAW)
-
-	# Teacher's cardigan down to the knees and a white collar.
-	register_mesh(Grey.mesh_box(_visual, Vector3(0.0, 0.85, 0.0),
-		Vector3(0.72, 0.68, 0.46), CARDIGAN), CARDIGAN)
-	register_mesh(Grey.mesh_box(_visual, Vector3(0.0, 1.28, 0.0),
-		Vector3(0.58, 0.44, 0.38), CARDIGAN), CARDIGAN)
-	Grey.mesh_box(_visual, Vector3(0.0, 1.49, 0.2), Vector3(0.22, 0.09, 0.06), COLLAR)
-	for bz in [1.12, 1.0, 0.88]:
-		Grey.mesh_sphere(_visual, Vector3(0.0, bz, 0.24), 0.028, TRIM)
-
-	# Green arms with big clawed hands.
-	for side in [-1.0, 1.0]:
-		var sx: float = side
-		register_mesh(Grey.mesh_box(_visual, Vector3(sx * 0.48, 1.28, 0.02),
-			Vector3(0.2, 0.46, 0.22), CARDIGAN), CARDIGAN)
-		register_mesh(Grey.mesh_sphere(_visual, Vector3(sx * 0.48, 0.98, 0.08),
-			0.16, SKIN), SKIN)
-		for finger in 2:
-			Grey.mesh_box(_visual, Vector3(sx * 0.48 + (float(finger) - 0.5) * 0.1, 0.88, 0.22),
-				Vector3(0.05, 0.08, 0.1), CLAW)
-
-	# Neck and a big goblin head with long pointed ears.
-	register_mesh(Grey.mesh_cylinder(_visual, Vector3(0.0, 1.56, 0.02),
-		0.1, 0.14, SKIN), SKIN)
-	var head := Grey.mesh_sphere(_visual, Vector3(0.0, 1.83, 0.02), 0.27, SKIN)
-	head.scale = Vector3(1.0, 0.95, 0.95)
-	register_mesh(head, SKIN)
-	register_mesh(Grey.mesh_box(_visual, Vector3(0.0, 1.68, 0.13),
-		Vector3(0.26, 0.14, 0.2), SKIN), SKIN)
-	for side in [-1.0, 1.0]:
-		var sx: float = side
-		var ear_base := Vector3(sx * 0.22, 1.9, 0.0)
-		var out := Vector3(0.87 * sx, 0.5, 0.0)
-		var tilt := Vector3(0.0, 0.0, -sx * 1.05)
-		register_mesh(Grey.mesh_cylinder(_visual, ear_base + out * 0.18,
-			0.08, 0.36, SKIN, tilt, 0.0), SKIN)
-		Grey.mesh_cylinder(_visual, ear_base + out * 0.17 + Vector3(0.0, 0.0, 0.035),
-			0.04, 0.26, EAR_INNER, tilt, 0.0)
-
-	# Eyes behind round dark glasses, a pointed nose and a toothy grin.
-	for side in [-1.0, 1.0]:
-		var sx: float = side
-		var eye := Grey.mesh_sphere(_visual, Vector3(sx * 0.1, 1.87, 0.24), 0.05, EYE)
-		eye.material_override = Grey.mat(EYE, true, 0.5)
-		Grey.mesh_sphere(_visual, Vector3(sx * 0.1, 1.87, 0.278), 0.024, FRAME)
-		Grey.mesh_cylinder(_visual, Vector3(sx * 0.1, 1.87, 0.27),
-			0.095, 0.035, FRAME, Vector3(PI * 0.5, 0.0, 0.0))
-		Grey.mesh_box(_visual, Vector3(sx * 0.2, 1.87, 0.14),
-			Vector3(0.03, 0.03, 0.24), FRAME)
-	Grey.mesh_box(_visual, Vector3(0.0, 1.87, 0.285), Vector3(0.07, 0.03, 0.03), FRAME)
-	register_mesh(Grey.mesh_cylinder(_visual, Vector3(0.0, 1.79, 0.29),
-		0.05, 0.14, SKIN_DARK, Vector3(PI * 0.5, 0.0, 0.0), 0.0), SKIN_DARK)
-	register_mesh(Grey.mesh_box(_visual, Vector3(0.0, 1.69, 0.24),
-		Vector3(0.22, 0.05, 0.04), CARDIGAN.darkened(0.3)), CARDIGAN.darkened(0.3))
-	for side in [-1.0, 1.0]:
-		var sx: float = side
-		Grey.mesh_cylinder(_visual, Vector3(sx * 0.08, 1.68, 0.255),
-			0.018, 0.06, CLAW, Vector3(PI, 0.0, 0.0), 0.0)
-
-	# Hair bun on top with a pencil pushed through it, like a teacher's.
-	register_mesh(Grey.mesh_sphere(_visual, Vector3(0.0, 2.0, -0.08), 0.16, HAIR), HAIR)
-	Grey.mesh_sphere(_visual, Vector3(0.0, 2.12, -0.12), 0.11, HAIR)
-	Grey.mesh_cylinder(_visual, Vector3(0.0, 2.14, -0.12), 0.026, 0.44, TRIM,
-		Vector3(0.0, 0.0, PI * 0.5 - 0.25))
-	Grey.mesh_cylinder(_visual, Vector3(0.21, 2.2, -0.12), 0.03, 0.07, PAPER,
-		Vector3(0.0, 0.0, PI * 0.5 - 0.25), 0.0)
-
-	# --- Layer 0: paper armour: books and posters. -------------------------------
-	_track_piece(Grey.mesh_box(_visual, Vector3(0.0, 1.27, 0.24),
-		Vector3(0.68, 0.52, 0.08), PAPER), PAPER, _paper_parts)
-	for i in 3:
-		_track_piece(Grey.mesh_box(_visual, Vector3(0.0, 1.4 - float(i) * 0.13, 0.29),
-			Vector3(0.56, 0.1, 0.02), [BOOK_A, BOOK_B, BOOK_C][i]), [BOOK_A, BOOK_B, BOOK_C][i], _paper_parts)
-	_track_piece(Grey.mesh_box(_visual, Vector3(0.0, 0.76, 0.25),
-		Vector3(0.62, 0.44, 0.06), BOOK_D), BOOK_D, _paper_parts)
-	_track_piece(Grey.mesh_box(_visual, Vector3(0.0, 0.76, 0.285),
-		Vector3(0.44, 0.24, 0.02), PAPER), PAPER, _paper_parts)
-	for side in [-1.0, 1.0]:
-		var sx: float = side
-		_track_piece(Grey.mesh_box(_visual, Vector3(sx * 0.38, 0.82, 0.02),
-			Vector3(0.05, 0.42, 0.34), BOOK_B), BOOK_B, _paper_parts)
-		_track_piece(Grey.mesh_box(_visual, Vector3(sx * 0.48, 1.55, 0.0),
-			Vector3(0.3, 0.2, 0.26), BOOK_A if side < 0.0 else BOOK_C),
-			BOOK_A if side < 0.0 else BOOK_C, _paper_parts)
-		_track_piece(Grey.mesh_box(_visual, Vector3(sx * 0.48, 1.72, 0.0),
-			Vector3(0.26, 0.16, 0.22), BOOK_B if side < 0.0 else BOOK_D),
-			BOOK_B if side < 0.0 else BOOK_D, _paper_parts)
-	_track_piece(Grey.mesh_box(_visual, Vector3(0.0, 1.25, -0.25),
-		Vector3(0.56, 0.52, 0.05), BOOK_C), BOOK_C, _paper_parts)
-	_track_piece(Grey.mesh_box(_visual, Vector3(0.0, 1.5, 0.14),
-		Vector3(0.36, 0.1, 0.28), PAPER), PAPER, _paper_parts)
-
-	# --- Layer 1: wooden desks strapped over her arms and body. ------------------
-	_track_piece(Grey.mesh_box(_visual, Vector3(0.0, 1.27, 0.28),
-		Vector3(0.86, 0.56, 0.1), WOOD_LIGHT), WOOD_LIGHT, _wood_parts)
-	for side in [-1.0, 1.0]:
-		var sx: float = side
-		_track_piece(Grey.mesh_box(_visual, Vector3(sx * 0.34, 1.27, 0.34),
-			Vector3(0.06, 0.56, 0.04), WOOD), WOOD, _wood_parts)
-		_track_piece(Grey.mesh_box(_visual, Vector3(sx * 0.43, 0.98, 0.03),
-			Vector3(0.09, 0.5, 0.4), WOOD), WOOD, _wood_parts)
-		_track_piece(Grey.mesh_box(_visual, Vector3(sx * 0.48, 1.2, 0.04),
-			Vector3(0.26, 0.2, 0.28), WOOD_LIGHT), WOOD_LIGHT, _wood_parts)
-		_track_piece(Grey.mesh_box(_visual, Vector3(sx * 0.3, 0.98, 0.3),
-			Vector3(0.1, 0.52, 0.1), WOOD), WOOD, _wood_parts)
-	_track_piece(Grey.mesh_box(_visual, Vector3(0.0, 1.04, 0.35),
-		Vector3(0.66, 0.14, 0.05), WOOD), WOOD, _wood_parts)
-	_track_piece(Grey.mesh_box(_visual, Vector3(0.0, 1.22, -0.27),
-		Vector3(0.82, 0.52, 0.1), WOOD), WOOD, _wood_parts)
-	_track_piece(Grey.mesh_box(_visual, Vector3(0.0, 0.72, 0.27),
-		Vector3(0.74, 0.46, 0.08), WOOD), WOOD, _wood_parts)
-	_track_piece(Grey.mesh_box(_visual, Vector3(0.0, 1.58, -0.18),
-		Vector3(0.96, 0.12, 0.6), WOOD_LIGHT), WOOD_LIGHT, _wood_parts)
-
-	# --- Layer 2: her high-backed desk throne, with gold trim and armrests. ------
-	_track_piece(Grey.mesh_box(_visual, Vector3(0.0, 1.42, -0.3),
-		Vector3(0.94, 1.38, 0.14), THRONE), THRONE, _throne_parts)
-	_track_piece(Grey.mesh_box(_visual, Vector3(0.0, 2.16, -0.3),
-		Vector3(0.62, 0.16, 0.18), TRIM), TRIM, _throne_parts)
-	for ty in [2.06, 1.52]:
-		_track_piece(Grey.mesh_box(_visual, Vector3(0.0, ty, -0.22),
-			Vector3(0.82, 0.06, 0.04), TRIM), TRIM, _throne_parts)
-	for side in [-1.0, 1.0]:
-		var sx: float = side
-		_track_piece(Grey.mesh_box(_visual, Vector3(sx * 0.52, 1.22, 0.05),
-			Vector3(0.16, 0.14, 0.8), WOOD), WOOD, _throne_parts)
-		_track_piece(Grey.mesh_sphere(_visual, Vector3(sx * 0.52, 1.31, 0.43),
-			0.07, TRIM), TRIM, _throne_parts)
-		_track_piece(Grey.mesh_box(_visual, Vector3(sx * 0.42, 1.15, 0.02),
-			Vector3(0.12, 0.4, 0.12), THRONE), THRONE, _throne_parts)
-	_track_piece(Grey.mesh_box(_visual, Vector3(0.0, 0.86, 0.27),
-		Vector3(0.86, 0.52, 0.09), WOOD_LIGHT), WOOD_LIGHT, _throne_parts)
-	_track_piece(Grey.mesh_box(_visual, Vector3(0.0, 0.86, 0.32),
-		Vector3(0.3, 0.06, 0.04), TRIM), TRIM, _throne_parts)
-	_track_piece(Grey.mesh_box(_visual, Vector3(0.0, 0.68, 0.24),
-		Vector3(0.74, 0.36, 0.08), THRONE), THRONE, _throne_parts)
-	_track_piece(Grey.mesh_box(_visual, Vector3(0.0, 1.78, -0.22),
-		Vector3(0.2, 0.26, 0.05), TRIM), TRIM, _throne_parts)
+	_use_visual(SCENE)
+	_paper_parts.clear()
+	_wood_parts.clear()
+	_throne_parts.clear()
+	for node in _scene_root.find_children("*", "MeshInstance3D", true, false):
+		if not node.has_meta("armour_layer"):
+			continue
+		var mi := node as MeshInstance3D
+		match int(node.get_meta("armour_layer")):
+			0:
+				_paper_parts.append(mi)
+			1:
+				_wood_parts.append(mi)
+			2:
+				_throne_parts.append(mi)
+	_anim.play("bob")
+	_anim.speed_scale = 1.0
 
 
 func _update_armour_visibility() -> void:
@@ -466,9 +304,6 @@ func _update_statuses(delta: float) -> void:
 		return
 	if _henchmen != null:
 		_henchmen.update(delta, self)
-	if _visual != null:
-		_bob_phase += delta * 2.4
-		_visual.position.y = absf(sin(_bob_phase)) * 0.03
 	# A burning armour layer keeps taking damage, on top of BaseMonster's own burn.
 	if burning > 0.0:
 		hp -= ARMOUR_BURN_DPS * delta
