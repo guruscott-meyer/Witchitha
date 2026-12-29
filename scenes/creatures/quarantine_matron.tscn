@@ -424,13 +424,13 @@ mesh = SubResource("SphereMesh_1b3e2e")
 metadata/base_colour = Color(0.94, 0.8, 0.68, 1)
 
 [node name="Part025" type="MeshInstance3D" parent="Visual" unique_id=1578957836]
-transform = Transform3D(1, 0, 0, 0, 0.57352, -0.819192, 0, 0.819192, 0.57352, 0.5, 1.53, 0.24)
+transform = Transform3D(1, 0, 0, 0, 0.57352, 0.819192, 0, -0.819192, 0.57352, 0.5, 1.53, 0.24)
 material_override = SubResource("StandardMaterial3D_1cffc8")
 mesh = SubResource("CylinderMesh_0254be")
 metadata/base_colour = Color(0.92, 0.93, 0.89, 1)
 
 [node name="Part026" type="MeshInstance3D" parent="Visual" unique_id=1177078560]
-transform = Transform3D(1, 0, 0, 0, 0.57352, -0.819192, 0, 0.819192, 0.57352, 0.5, 1.37, 0.48)
+transform = Transform3D(1, 0, 0, 0, 0.57352, 0.819192, 0, -0.819192, 0.57352, 0.5, 1.37, 0.48)
 material_override = SubResource("StandardMaterial3D_a73675")
 mesh = SubResource("CylinderMesh_aae0d6")
 metadata/base_colour = Color(0.76, 0.8, 0.78, 1)

@@ -47,7 +47,6 @@ var home := Vector3.ZERO
 
 var _visual: Node3D
 var _flask_wait := 1.6
-var _flask_anim := 0.0
 var _cloud_wait := 3.2
 var _flask_hint_shown := false
 var _wobble := 0.0
@@ -71,7 +70,7 @@ func _ready() -> void:
 	if _wet_mark != null:
 		_wet_mark.scale = Vector3(2.2, 1.0, 2.2)
 	if _sick_mark != null:
-		_sick_mark.position.y = 3.42
+		_sick_mark.position.y = 3.5
 		_sick_mark.scale = Vector3(1.7, 1.7, 1.7)
 	if home == Vector3.ZERO:
 		home = global_position
@@ -98,7 +97,6 @@ func _think(delta: float) -> void:
 		return
 	_flask_wait = maxf(_flask_wait - delta, 0.0)
 	_cloud_wait = maxf(_cloud_wait - delta, 0.0)
-	_flask_anim = maxf(_flask_anim - delta, 0.0)
 
 	if not in_arena(player.global_position):
 		_return_home()
@@ -245,7 +243,6 @@ func _fire_flasks() -> void:
 		Gravel.spawn(get_parent(), origin, shot_dir * FLASK_SPEED + Vector3.UP * 2.2,
 			player, 0.16, FLASK_DAMAGE, sick, SpellSpec.Glitter.GREEN)
 	DestructionManager.throw_stone(origin)
-	_flask_anim = 0.3
 	_hit_flash = 0.08
 	if not _flask_hint_shown:
 		_flask_hint_shown = true

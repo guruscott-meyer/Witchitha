@@ -71,7 +71,7 @@ func _ready() -> void:
 	if _wet_mark != null:
 		_wet_mark.scale = Vector3(2.2, 1.0, 2.2)
 	if _sick_mark != null:
-		_sick_mark.position.y = 3.3
+		_sick_mark.position.y = 3.35
 		_sick_mark.scale = Vector3(1.6, 1.6, 1.6)
 	if home == Vector3.ZERO:
 		home = global_position
