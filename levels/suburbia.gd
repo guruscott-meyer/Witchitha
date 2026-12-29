@@ -70,10 +70,10 @@ const EXIT_OPEN_TEXT := {
 }
 ## What a locked gate tells her it needs. Each gate opens with either of two colours.
 const GATE_LOCK_HINTS := {
-	"hospital": "Locked. Burn the wood with Red, or charge the metal box with Yellow.",
-	"open_air_market": "Locked. Burn the wood with Red, or soften the stone with Green.",
-	"school": "Locked. Freeze the glass with Blue, or charge the metal bell with Yellow.",
-	"laundromat_fire_station": "Locked. Freeze the glass with Blue, or soften the stone with Green.",
+	"hospital": "This gate is locked. Burn the wood with Red, or charge the metal box with Yellow.",
+	"open_air_market": "This gate is locked. Burn the wood with Red, or soften the stone with Green.",
+	"school": "This gate is locked. Freeze the glass with Blue, or charge the metal bell with Yellow.",
+	"laundromat_fire_station": "This gate is locked. Freeze the glass with Blue, or soften the stone with Green.",
 }
 
 var player: Girl

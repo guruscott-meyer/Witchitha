@@ -4168,13 +4168,19 @@ func _run() -> void:
 					matron_hearts_before += 1
 			matron._henchmen.spawn_group(matron)
 			var matron_gang_helper: BossHenchmen = matron._henchmen
+			var matron_cloud_nodes: Array = matron._clouds.duplicate()
 			matron.hp = matron.max_hp
 			matron.take_hit(DamageInfo.make(99999.0, SpellSpec.Glitter.SILVER,
 				matron.global_position, null, null))
 			await _frames(4)
 			_check(hospital._boss_defeated and not hospital.boss_alive(),
 				"vanquishing the Quarantine Matron ends the boss fight")
-			_check(matron_gang_helper.live_count() == 0 and matron.cloud_count() == 0,
+			var matron_clouds_left := 0
+			for doc_cloud_node in matron_cloud_nodes:
+				if is_instance_valid(doc_cloud_node) and not doc_cloud_node.is_queued_for_deletion():
+					matron_clouds_left += 1
+			_check(matron_gang_helper.live_count() == 0 and matron_clouds_left == 0
+					and not matron_cloud_nodes.is_empty(),
 				"when the Quarantine Matron falls, her henchmen and clouds leave the fight")
 			var matron_hearts_after := 0
 			for doc_heart_node in get_tree().get_nodes_in_group("heart_container"):
