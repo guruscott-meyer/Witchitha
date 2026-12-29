@@ -1,5 +1,5 @@
 78098b89c88a74ebe8c20117b8754620
-::res://::1798536423
+::res://::1798548458
 icon.svg::CompressedTexture2D::4896420906023239994::1796698670::1796708336::1::::<><><>0<>0<>ce9b11e0d4caac67e03ee0cba7293704<>res://.godot/imported/icon.svg-218a8f2b3041327d8a5756f3a245f83b.ctex::
 ::res://assets/::1797077428
 ::res://assets/fonts/::1797077612
@@ -51,8 +51,8 @@ playground.gd::GDScript::4738558578660689068::1797764074::0::1::::Playground<>No
 school.gd::GDScript::4752878039721023705::1797383882::0::1::::School<>Node3D<><>0<>0<><>::
 suburbia.gd::GDScript::2881496577663273339::1797456628::0::1::::Suburbia<>Node3D<><>0<>0<><>::
 tutorial.gd::GDScript::5287613379504641047::1797896882::0::1::::Tutorial<>Node<><>0<>0<><>::
-::res://monsters/::1798534051
-base_monster.gd::GDScript::3237288180082025226::1798534051::0::1::::BaseMonster<>CharacterBody3D<><>0<>0<><>::
+::res://monsters/::1798548401
+base_monster.gd::GDScript::3237288180082025226::1798548401::0::1::::BaseMonster<>CharacterBody3D<><>0<>0<><>::
 boiler_golem.gd::GDScript::7288474486549379960::1798534051::0::1::::BoilerGolem<>BaseMonster<><>0<>0<><>::
 boss_henchmen.gd::GDScript::6502133631060283198::1797388484::0::1::::BossHenchmen<>RefCounted<><>0<>0<><>::
 glass_bottle.gd::GDScript::7407611354478852355::1797655434::0::1::::GlassBottle<>Gravel<><>0<>0<><>::
@@ -211,10 +211,10 @@ grey.gd::GDScript::6174963877365889224::1797296688::0::1::::Grey<>RefCounted<><>
 interact.gd::GDScript::3531052488370902738::1797794266::0::1::::Interact<>Node3D<><>0<>0<><>::
 lamp_post.gd::GDScript::8661150871396872392::1797287726::0::1::::LampPost<>Area3D<><>0<>0<><>::
 school_bell.gd::GDScript::602925949136639914::1797287726::0::1::::SchoolBell<>Area3D<><>0<>0<><>::
-::res://tools/::1798536012
-smoke_test.gd::GDScript::4993388856846212420::1798536134::0::1::::<>Node<><>0<>0<><>::
+::res://tools/::1798548401
+smoke_test.gd::GDScript::4993388856846212420::1798548401::0::1::::<>Node<><>0<>0<><>::
 smoke_test.tscn::PackedScene::-1::1796699198::0::1::::<><><>0<>0<><>::res://tools/smoke_test.gd
-::res://ui/::1798534051
+::res://ui/::1798536426
 affinity_slot.gd::GDScript::5463619010924047260::1798534051::0::1::::AffinitySlot<>Control<><>0<>0<><>::
 book_style.gd::GDScript::921964809535518166::1797077596::0::1::::BookStyle<>RefCounted<><>0<>0<><>::
 dialog.gd::GDScript::5814296069145818467::1797605946::0::1::::Dialog<>CanvasLayer<><>0<>0<><>::
