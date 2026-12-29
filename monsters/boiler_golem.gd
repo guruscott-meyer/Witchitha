@@ -1,19 +1,18 @@
 class_name BoilerGolem extends BaseMonster
-## The first boss: the Boiler Golem of the laundromat and fire station. It is a living
+## The school boss: the Boiler Golem of the school's north hall. It is a living
 ## boiler built from tanks, pipes, flanges and rivets: a big upright boiler for a body,
 ## a furnace door in its chest, a firebox visor for eyes, a tank on its back and pipe
-## arms and legs. It waits in the open north store room and wakes when she steps into
-## the arena.
+## arms and legs. It waits in the north hall and wakes when she steps into the arena.
 ##
 ## It fights with two attacks:
 ## - a fan of three hot embers from its furnace, fired from far away;
 ## - a stomp leap that comes down on her head and leaves a scalding puddle where it
-##   lands. That puddle soaks the golem too, so Yellow hits it for double while it is wet.
+##   lands. That puddle soaks the golem too, so a Yellow hit does double while it is wet.
 ##
-## It is huge and too big to scare. Boiler iron shrugs off Silver, Red, Blue and Green:
-## they do half damage, while Yellow does full damage (and double while it is wet). If
-## she leaves the north arena, it walks home and cools down to full hearts. When it
-## falls, the fight is won.
+## It is huge and too big to scare. It has Red affinity: Red does nothing to its boiler
+## iron, Green does half, and Blue, Yellow and Silver do full. Yellow does double while
+## it is wet. If she leaves the north hall, it walks home and cools down to full hearts.
+## When it falls, the fight is won.
 
 signal defeated
 
@@ -23,14 +22,12 @@ const BOSS_HP := 900.0
 const BOSS_SPEED := 2.1
 ## The golem is built at this scale, so it towers over the goblins.
 const BODY_SCALE := 1.4
-## Every colour except Yellow does only this much of its hit to the golem.
-const OTHER_DAMAGE_TAKEN := 0.5
 const KEEP_RANGE := 5.0
-## The north wing arena in the laundromat.
+## The north hall arena in the school. The doorway wall is at z = -20.15.
 const ARENA_MIN_X := -29.0
 const ARENA_MAX_X := 29.0
-const ARENA_MIN_Z := -29.5
-const ARENA_MAX_Z := -15.5
+const ARENA_MIN_Z := -29.4
+const ARENA_MAX_Z := -21.2
 
 const VOLLEY_RANGE := 22.0
 const VOLLEY_SPEED := 18.0
@@ -70,6 +67,9 @@ func _ready() -> void:
 	max_hp = BOSS_HP
 	hp = BOSS_HP
 	move_speed = BOSS_SPEED
+	# Red affinity: Red does nothing, Green does half, Blue and Yellow do full.
+	wears_overalls = true
+	affinity = SpellSpec.Glitter.RED
 	tags = ["boss", "boiler_golem"]
 	add_to_group("boss")
 	_henchmen = BossHenchmen.new()
@@ -266,7 +266,7 @@ func _land_slam() -> void:
 
 
 func _spawn_puddle() -> void:
-	## A scalding puddle where it lands. It soaks the golem too, opening a Yellow double hit.
+	## A scalding puddle where it lands. It soaks the golem too, so Yellow does double.
 	if get_parent() == null:
 		return
 	var spot := Vector3(global_position.x, 0.0, global_position.z)
@@ -289,13 +289,6 @@ func puddle_count() -> int:
 		if puddle != null and is_instance_valid(puddle) and not puddle.is_queued_for_deletion():
 			live += 1
 	return live
-
-
-func hit_multiplier(info: DamageInfo) -> float:
-	## Boiler iron shrugs off Silver, Red, Blue and Green. Only Yellow hits it full.
-	if info.element == SpellSpec.Glitter.YELLOW:
-		return 1.0
-	return OTHER_DAMAGE_TAKEN
 
 
 func scare() -> void:

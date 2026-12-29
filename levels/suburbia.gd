@@ -3,9 +3,10 @@ class_name Suburbia extends Node3D
 ## runs north from it to the town square, and the way back to the playground is on the
 ## south side of Main Street. Ogres spawn on a timer, and some bring goblins along.
 ## No spell stickers are placed here, though breaks can throw out a random one; jars
-## of glitter stand about the town. The hospital, the open air market, the school, the laundromat
-## and fire station, the town hall and the hidden lane are shut until the playground or
-## the story opens them.
+## of glitter stand about the town. The hospital, the open air market, the school and
+## the laundromat and fire station each have a gate with two colour locks: break
+## either lock with the right colour and that gate opens for good. The town hall and
+## the hidden lane open with the story.
 
 const ENTRY := Vector3(0.0, 0.2, 4.9)
 const ENTRY_LOOK := Vector3(0.0, 1.2, -8.0)
@@ -67,12 +68,21 @@ const EXIT_OPEN_TEXT := {
 	"town_hall": "enter the town hall",
 	"hidden_lane": "enter the hidden lane",
 }
+## What a locked gate tells her it needs. Each gate opens with either of two colours.
+const GATE_LOCK_HINTS := {
+	"hospital": "Locked. Burn the wood with Red, or charge the metal box with Yellow.",
+	"open_air_market": "Locked. Burn the wood with Red, or soften the stone with Green.",
+	"school": "Locked. Freeze the glass with Blue, or charge the metal bell with Yellow.",
+	"laundromat_fire_station": "Locked. Freeze the glass with Blue, or soften the stone with Green.",
+}
 
 var player: Girl
 ## The exits, by name: "hospital", "open_air_market", "school",
 ## "laundromat_fire_station", "town_hall", "hidden_lane". Each one is an Interact; a
 ## locked one says so when she tries it.
 var locked_exits: Dictionary = {}
+## The gate locks for each town exit, keyed by exit name: two Destructible props each.
+var gate_locks: Dictionary = {}
 
 var _exit_tags: Dictionary = {}
 var _exit_locked_text: Dictionary = {}
@@ -97,6 +107,7 @@ func build(p_player: Girl) -> void:
 	_build_market()
 	_build_school()
 	_build_laundromat()
+	_build_gate_locks()
 	_build_door()
 	_build_glitter()
 	_build_spawn_sites()
@@ -208,7 +219,7 @@ func _lamp(at: Vector3) -> void:
 
 func _build_hospital() -> void:
 	## West side of the town square. A small hospital with a green cross, shut until
-	## the playground gives Green.
+	## she burns the wooden boards or charges the metal box.
 	var face := -11.97
 	Grey.static_box(self, Vector3(-16.0, 3.0, SQUARE_Z), Vector3(8.0, 6.0, 14.0), Color(0.78, 0.82, 0.8))
 	Grey.mesh_box(self, Vector3(-16.0, 6.35, SQUARE_Z), Vector3(9.0, 0.7, 15.0), ROOFS[1])
@@ -263,7 +274,7 @@ func _build_hidden_lane() -> void:
 
 func _build_market() -> void:
 	## The west end of Main Street. A wooden gate with two stalls beyond it, shut until
-	## the playground gives Blue.
+	## she burns the wooden barricade or softens the stone boulder.
 	var x := -32.8
 	for z in [-4.3, 4.3]:
 		Grey.static_box(self, Vector3(x, 1.3, z), Vector3(0.4, 2.6, 0.4), WOOD.darkened(0.12))
@@ -281,7 +292,7 @@ func _build_market() -> void:
 
 func _build_school() -> void:
 	## The east end of Main Street. A brick gate and a low school building behind it,
-	## shut until the playground gives Red.
+	## shut until she freezes the glass lock or charges the metal bell.
 	var x := 32.8
 	for z in [-4.3, 4.3]:
 		Grey.static_box(self, Vector3(x, 1.3, z), Vector3(0.4, 2.6, 0.4), BRICK.darkened(0.1))
@@ -298,7 +309,8 @@ func _build_school() -> void:
 
 func _build_laundromat() -> void:
 	## West side of High Street: a laundromat at the front and a fire station garage
-	## beside it, in one building. Shut until the playground gives Yellow.
+	## beside it, in one building. Shut until she freezes the glass lock or softens
+	## the stone block.
 	var x := -10.1
 	var front := -7.5
 	Grey.static_box(self, Vector3(x, 2.5, -14.0), Vector3(5.2, 5.0, 8.0), Color(0.74, 0.68, 0.58))
@@ -315,6 +327,59 @@ func _build_laundromat() -> void:
 	_exit_tag("laundromat_fire_station", Vector3(front + 0.25, 3.8, -14.0), 24)
 	_locked_exit("laundromat_fire_station", Vector3(front + 0.8, 0.1, -14.0),
 		"try the laundromat and fire station door (locked)", 2.6)
+
+
+func _build_gate_locks() -> void:
+	## Two colour locks at each town gate. Break either lock with the right colour and
+	## that gate opens for good. Red burns wood, Green softens stone, Blue shatters
+	## glass and Yellow charges metal.
+	# Open air market: a wooden barricade (Red) and a stone boulder (Green).
+	_gate_lock("open_air_market", Vector3(-31.4, 0.5, -2.8), SpellSpec.PropMaterial.WOOD,
+		Vector3(1.2, 1.0, 0.9), WOOD.lightened(0.08))
+	_gate_lock("open_air_market", Vector3(-31.4, 0.6, 2.8), SpellSpec.PropMaterial.STONE,
+		Vector3(1.1, 1.2, 1.1), STONE)
+	Grey.label(self, "red or green", Vector3(-31.4, 2.2, 0.0), 26, Color(1.0, 0.92, 0.78))
+	# Laundromat and fire station: a glass pane (Blue) and a stone block (Green).
+	_gate_lock("laundromat_fire_station", Vector3(-6.7, 0.65, -16.2), SpellSpec.PropMaterial.GLASS,
+		Vector3(0.25, 1.3, 1.1), Color(0.62, 0.86, 0.95))
+	_gate_lock("laundromat_fire_station", Vector3(-6.7, 0.55, -11.8), SpellSpec.PropMaterial.STONE,
+		Vector3(1.0, 1.1, 1.0), STONE)
+	Grey.label(self, "blue or green", Vector3(-6.7, 2.4, -14.0), 24, Color(1.0, 0.92, 0.78))
+	# Hospital: wooden boards (Red) and a metal fuse box (Yellow).
+	_gate_lock("hospital", Vector3(-11.2, 0.6, SQUARE_Z - 3.2), SpellSpec.PropMaterial.WOOD,
+		Vector3(0.3, 1.2, 1.1), WOOD.lightened(0.08))
+	_gate_lock("hospital", Vector3(-11.2, 0.5, SQUARE_Z + 3.2), SpellSpec.PropMaterial.METAL,
+		Vector3(0.45, 1.0, 0.85), Color(0.68, 0.7, 0.74))
+	Grey.label(self, "red or yellow", Vector3(-11.2, 2.7, SQUARE_Z), 26, Color(1.0, 0.92, 0.78))
+	# School: a glass pane (Blue) and a metal bell box (Yellow).
+	_gate_lock("school", Vector3(31.4, 0.65, -2.8), SpellSpec.PropMaterial.GLASS,
+		Vector3(0.25, 1.3, 1.1), Color(0.62, 0.86, 0.95))
+	_gate_lock("school", Vector3(31.4, 0.5, 2.8), SpellSpec.PropMaterial.METAL,
+		Vector3(0.8, 1.0, 0.8), Color(0.72, 0.68, 0.48))
+	Grey.label(self, "blue or yellow", Vector3(31.4, 2.2, 0.0), 26, Color(1.0, 0.92, 0.78))
+
+
+func _gate_lock(which: String, pos: Vector3, material: int, size: Vector3, colour: Color) -> void:
+	var lock := Destructible.make(self, pos, material, size, colour)
+	# Stone and metal locks are trimmed, so a few right-colour hits open the gate.
+	if material == SpellSpec.PropMaterial.STONE or material == SpellSpec.PropMaterial.METAL:
+		lock.hp = 24.0
+		lock.max_hp = 24.0
+	lock.shattered.connect(_on_gate_lock_broken.bind(which))
+	if not gate_locks.has(which):
+		gate_locks[which] = []
+	gate_locks[which].append(lock)
+
+
+func _on_gate_lock_broken(which: String) -> void:
+	## One of a gate's two locks broke: open that gate for good.
+	if not GameState.open_town_exit(which):
+		return
+	var door := locked_exits.get(which) as Interact
+	var at: Vector3 = door.global_position if door != null else Vector3.ZERO
+	DestructionManager.spawn_flash(at + Vector3.UP * 0.8, Color(0.95, 0.92, 0.7), 0.5)
+	GameState.toast.emit("%s is open!" % EXIT_NAMES.get(which, "That way"))
+	_refresh_exits()
 
 
 func _build_glitter() -> void:
@@ -414,11 +479,10 @@ func _exit_tag(which: String, at: Vector3, size: int) -> void:
 
 
 func _refresh_exits() -> void:
-	## Mark the exit the playground's glitter colour has opened. All other exits stay
-	## shut.
+	## Mark each town exit that is open. All other exits stay shut.
 	for which in locked_exits.keys():
 		var door: Interact = locked_exits[which]
-		var is_open := String(which) == GameState.open_exit
+		var is_open := GameState.is_town_exit_open(String(which))
 		if is_open:
 			door.text = String(EXIT_OPEN_TEXT.get(which, "go in"))
 		else:
@@ -430,8 +494,9 @@ func _refresh_exits() -> void:
 
 
 func _on_locked_exit(which: String) -> void:
-	if String(which) != GameState.open_exit:
-		GameState.toast.emit("%s is locked for now." % EXIT_NAMES.get(which, "That way"))
+	if not GameState.is_town_exit_open(String(which)):
+		GameState.toast.emit(String(GATE_LOCK_HINTS.get(which,
+			"%s is locked for now." % EXIT_NAMES.get(which, "That way"))))
 		return
 	# The hospital, the school, the laundromat and fire station and the open air market
 	# are built: their open doors lead in.

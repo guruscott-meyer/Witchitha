@@ -17,7 +17,8 @@ extends Node
 ## sometimes a potion bottle (see LevelLoot). Breaks and defeated enemies can throw out
 ## a random spell sticker: carriers and twists are common, duplicates included, but a
 ## glitter colour sticker is very rare and only ever a colour she has already found.
-## The playground's new glitter colour decides which town exit opens next.
+## The playground's new glitter colour is a tool for the town gates: each colour
+## breaks two of the eight gate locks in suburbia.
 ## In demo mode her book starts full: every sticker is found with one loose copy.
 
 signal changed
@@ -28,22 +29,17 @@ const KIND_TWIST := 1
 ## A glitter sticker is a colour. Silver is always in her book; the rest are found.
 const KIND_GLITTER := 2
 
-## The colours the playground can give. Rainbow never opens a level, so it is not on
-## the list. Green opens the hospital, Blue the open air market, Red the school and
-## Yellow the laundromat and fire station.
+## The colours the playground can give. Rainbow never opens a town gate, so it is not
+## on the list. Each colour breaks two gate locks: Red burns wood at the market and
+## the hospital; Green softens stone at the market and the laundromat; Blue shatters
+## glass at the laundromat and the school; Yellow charges metal at the hospital and
+## the school.
 const PLAYGROUND_GLITTERS := [
 	SpellSpec.Glitter.GREEN,
 	SpellSpec.Glitter.BLUE,
 	SpellSpec.Glitter.RED,
 	SpellSpec.Glitter.YELLOW,
 ]
-## Which town exit each playground colour opens. These are Suburbia.locked_exits keys.
-const OPEN_EXITS := {
-	SpellSpec.Glitter.GREEN: "hospital",
-	SpellSpec.Glitter.BLUE: "open_air_market",
-	SpellSpec.Glitter.RED: "school",
-	SpellSpec.Glitter.YELLOW: "laundromat_fire_station",
-}
 ## Weights for a random dropped sticker. One glitter share is shared by every colour
 ## she has found together, so a colour sticker stays very rare beside the carriers
 ## and twists.
@@ -196,9 +192,6 @@ func add_sticker(kind: int, value: int) -> bool:
 		if kind == KIND_GLITTER:
 			found_glitter.append(value)
 			found_glitter.sort()
-			# The playground's colour decides which town exit is open next.
-			if OPEN_EXITS.has(value):
-				GameState.open_exit = String(OPEN_EXITS[value])
 		elif kind == KIND_CARRIER:
 			found_carriers.append(value)
 			found_carriers.sort()

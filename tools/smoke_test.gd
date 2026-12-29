@@ -251,7 +251,7 @@ func _run() -> void:
 	_check(ComponentPocket.total_copies() == 20,
 		"demo mode gives one loose copy of every sticker (%d)" % ComponentPocket.total_copies())
 	_check(GameState.unlocked_glitter.size() == 6, "the level can still give every glitter colour")
-	_check(GameState.open_exit == "", "no town exit is open before the playground colour is found")
+	_check(GameState.open_exits.is_empty(), "no town exit is open before a town gate lock breaks")
 	GameState.new_sticker_found.disconnect(scene.spellbook._on_new_sticker_found)
 
 	# ---------------------------------------------------------- A00: the guided opening
@@ -1139,30 +1139,20 @@ func _run() -> void:
 		and not ComponentPocket.PLAYGROUND_GLITTERS.has(SpellSpec.Glitter.RAINBOW)
 		and not ComponentPocket.PLAYGROUND_GLITTERS.has(SpellSpec.Glitter.SILVER),
 		"the playground can give only green, blue, red or yellow glitter")
-	_check(SpellSpec.glitter_name(0) != "" and ComponentPocket.OPEN_EXITS.get(SpellSpec.Glitter.GREEN) == "hospital"
-		and ComponentPocket.OPEN_EXITS.get(SpellSpec.Glitter.BLUE) == "open_air_market"
-		and ComponentPocket.OPEN_EXITS.get(SpellSpec.Glitter.RED) == "school"
-		and ComponentPocket.OPEN_EXITS.get(SpellSpec.Glitter.YELLOW) == "laundromat_fire_station",
-		"green opens the hospital, blue the market, red the school and yellow the laundromat")
+	_check(SpellSpec.glitter_name(0) != "", "every glitter colour has a name")
+	# Finding a colour no longer opens a town exit by itself: each town gate has locks.
 	ComponentPocket.reset_level(false)
-	GameState.open_exit = ""
+	GameState.open_exits.clear()
 	ComponentPocket.find_sticker(ComponentPocket.KIND_GLITTER, SpellSpec.Glitter.GREEN)
-	_check(GameState.open_exit == "hospital", "finding green glitter opens the hospital")
-	ComponentPocket.reset_level(false)
-	GameState.open_exit = ""
-	ComponentPocket.find_sticker(ComponentPocket.KIND_GLITTER, SpellSpec.Glitter.BLUE)
-	_check(GameState.open_exit == "open_air_market", "finding blue glitter opens the open air market")
-	ComponentPocket.reset_level(false)
-	GameState.open_exit = ""
-	ComponentPocket.find_sticker(ComponentPocket.KIND_GLITTER, SpellSpec.Glitter.RED)
-	_check(GameState.open_exit == "school", "finding red glitter opens the school")
-	ComponentPocket.reset_level(false)
-	GameState.open_exit = ""
-	ComponentPocket.find_sticker(ComponentPocket.KIND_GLITTER, SpellSpec.Glitter.YELLOW)
-	_check(GameState.open_exit == "laundromat_fire_station", "finding yellow glitter opens the laundromat and fire station")
+	_check(GameState.open_exits.is_empty(),
+		"finding a glitter colour does not open a town exit on its own")
+	_check(GameState.open_town_exit("hospital") and GameState.is_town_exit_open("hospital")
+		and not GameState.open_town_exit("hospital") and not GameState.is_town_exit_open("school"),
+		"a broken gate lock opens its town exit once, and only that exit")
+	GameState.open_exits.clear()
 	# The roll gives one new sticker of each kind, never one she already holds.
 	ComponentPocket.reset_level()
-	GameState.open_exit = ""
+	GameState.open_exits.clear()
 	var rolled_play := ComponentPocket.roll_playground_stickers()
 	var rolled_glitter := int(rolled_play.get("glitter", -1))
 	var rolled_carrier := int(rolled_play.get("carrier", -1))
@@ -1239,7 +1229,7 @@ func _run() -> void:
 	ComponentPocket.reset_level(false)
 	ComponentPocket.find_sticker(ComponentPocket.KIND_GLITTER, SpellSpec.Glitter.RED)
 	ComponentPocket.find_sticker(ComponentPocket.KIND_GLITTER, SpellSpec.Glitter.BLUE)
-	GameState.open_exit = ""
+	GameState.open_exits.clear()
 	for colour in 6:
 		GlitterPouch.spend(colour, GlitterPouch.count(colour))
 	GlitterPouch.add(SpellSpec.Glitter.SILVER, GlitterPouch.CAP_PER_COLOUR)
@@ -3240,7 +3230,7 @@ func _run() -> void:
 		if is_instance_valid(node):
 			node.queue_free()
 	await _frames(1)
-	GameState.open_exit = ""
+	GameState.open_exits.clear()
 	yard._go_suburbia()
 	await _frames(4)
 	_check(scene.room == "suburbia", "the open gate leads to the streets of suburbia")
@@ -3272,50 +3262,108 @@ func _run() -> void:
 			GameState.toast.disconnect(hear_hub_toast)
 			_check(not hub_toasts.is_empty() and hub_toasts[0].contains("locked"),
 				"trying the %s exit says it is locked" % hub_key)
-	# The exit for the chosen glitter colour opens; the rest stay shut.
-	GameState.open_exit = "hospital"
+	# Each town gate has two colour locks. Breaking either lock with the right colour
+	# opens that gate for good.
+	var hub_locks_ok := true
+	for hub_gate in ["hospital", "open_air_market", "school", "laundromat_fire_station"]:
+		var hub_gate_locks: Array = hub.gate_locks.get(hub_gate, [])
+		if hub_gate_locks.size() != 2:
+			hub_locks_ok = false
+	_check(hub_locks_ok, "each of the four town gates has two colour locks")
+	var hub_market_wood: Destructible = null
+	var hub_market_stone: Destructible = null
+	for hub_ml in hub.gate_locks.get("open_air_market", []):
+		var hub_lock := hub_ml as Destructible
+		if hub_lock.material == SpellSpec.PropMaterial.WOOD:
+			hub_market_wood = hub_lock
+		elif hub_lock.material == SpellSpec.PropMaterial.STONE:
+			hub_market_stone = hub_lock
+	_check(hub_market_wood != null and hub_market_stone != null,
+		"the market gate has a wood lock for Red and a stone lock for Green")
+	GameState.open_exits.clear()
 	hub._refresh_exits()
 	var hub_hospital := hub.locked_exits.get("hospital") as Interact
 	var hub_school := hub.locked_exits.get("school") as Interact
-	_check(hub_hospital != null and not hub_hospital.prompt_text().contains("locked")
-		and hub_hospital.prompt_text().contains("hospital"),
-		"the hospital exit opens when the hospital is the chosen level")
-	_check(hub_school != null and hub_school.prompt_text().contains("locked"),
-		"the school exit stays locked when the hospital is open")
-	# The town hall is not built yet, so it gives the open message without leaving town.
-	GameState.open_exit = "town_hall"
-	hub._refresh_exits()
-	var hub_town_hall := hub.locked_exits.get("town_hall") as Interact
-	var hub_open_toasts: Array[String] = []
-	var hear_open_toast := func(line: String) -> void: hub_open_toasts.append(line)
-	GameState.toast.connect(hear_open_toast)
-	if hub_town_hall != null:
-		hub_town_hall.interact(player)
-	GameState.toast.disconnect(hear_open_toast)
-	_check(not hub_open_toasts.is_empty() and hub_open_toasts[0].contains("open"),
-		"trying the open exit says it is open")
-	_check(hub_town_hall != null and not hub_town_hall.prompt_text().contains("locked")
-		and hub_hospital != null and hub_hospital.prompt_text().contains("locked"),
-		"the open exit swaps when the glitter colour swaps")
+	var hub_market := hub.locked_exits.get("open_air_market") as Interact
+	var hub_laundry := hub.locked_exits.get("laundromat_fire_station") as Interact
+	var hub_lock_toasts: Array[String] = []
+	var hear_lock_toast := func(line: String) -> void: hub_lock_toasts.append(line)
+	GameState.toast.connect(hear_lock_toast)
+	if hub_market != null:
+		hub_market.interact(player)
+	GameState.toast.disconnect(hear_lock_toast)
+	_check(not hub_lock_toasts.is_empty() and hub_lock_toasts[0].contains("Red")
+			and hub_lock_toasts[0].contains("Green"),
+		"trying a locked gate says the two colours that open it")
+	# Burning the wood lock opens the market; the other exits stay shut.
+	if hub_market_wood != null:
+		for hub_whit in 8:
+			if not hub_market_wood.broken:
+				hub_market_wood.take_hit(DamageInfo.make(12.0, SpellSpec.Glitter.RED,
+					hub_market_wood.global_position, null, null))
+		_check(hub_market_wood.broken,
+			"Red burns through the market gate's wooden barricade")
+	_check(GameState.is_town_exit_open("open_air_market") and hub_market != null
+			and not hub_market.prompt_text().contains("locked") and hub_market.prompt_text().contains("market"),
+		"breaking the wood lock opens the market gate")
+	_check(hub_hospital != null and hub_hospital.prompt_text().contains("locked")
+			and hub_school != null and hub_school.prompt_text().contains("locked")
+			and hub_laundry != null and hub_laundry.prompt_text().contains("locked"),
+		"the other town gates stay locked when one gate lock breaks")
 	var hub_open_tags := 0
 	for hub_tag in hub._exit_tags.values():
 		if hub_tag is Label3D and (hub_tag as Label3D).text == "open":
 			hub_open_tags += 1
 	_check(hub_open_tags == 1, "exactly one exit sign tag says open (%d)" % hub_open_tags)
-	# Yellow opens the laundromat and fire station, and only that exit.
-	GameState.open_exit = "laundromat_fire_station"
+	# A Blue hit shatters the school gate's glass lock, so two gates can be open at once.
+	var hub_school_glass: Destructible = null
+	for hub_sl in hub.gate_locks.get("school", []):
+		var hub_slock := hub_sl as Destructible
+		if hub_slock.material == SpellSpec.PropMaterial.GLASS:
+			hub_school_glass = hub_slock
+	_check(hub_school_glass != null, "the school gate has a glass lock for Blue")
+	if hub_school_glass != null:
+		hub_school_glass.take_hit(DamageInfo.make(1.0, SpellSpec.Glitter.BLUE,
+			hub_school_glass.global_position, null, null))
+		_check(hub_school_glass.broken, "Blue shatters the school gate's glass lock in one hit")
+	_check(GameState.is_town_exit_open("open_air_market") and GameState.is_town_exit_open("school")
+			and hub_school != null and not hub_school.prompt_text().contains("locked"),
+		"a second gate opens beside the first, and both stay open")
+	# Yellow breaks the metal fuse box at the hospital gate.
+	var hub_hospital_metal: Destructible = null
+	for hub_hl in hub.gate_locks.get("hospital", []):
+		var hub_hlock := hub_hl as Destructible
+		if hub_hlock.material == SpellSpec.PropMaterial.METAL:
+			hub_hospital_metal = hub_hlock
+	_check(hub_hospital_metal != null, "the hospital gate has a metal lock for Yellow")
+	if hub_hospital_metal != null:
+		for hub_yhit in 4:
+			if not hub_hospital_metal.broken:
+				hub_hospital_metal.take_hit(DamageInfo.make(12.0, SpellSpec.Glitter.YELLOW,
+					hub_hospital_metal.global_position, null, null))
+		_check(hub_hospital_metal.broken and GameState.is_town_exit_open("hospital"),
+			"Yellow breaks the hospital gate's metal fuse box and opens the gate")
+	# Green softens the stone block at the laundromat gate, then breaks it.
+	var hub_laundry_stone: Destructible = null
+	for hub_ll in hub.gate_locks.get("laundromat_fire_station", []):
+		var hub_llock := hub_ll as Destructible
+		if hub_llock.material == SpellSpec.PropMaterial.STONE:
+			hub_laundry_stone = hub_llock
+	_check(hub_laundry_stone != null, "the laundromat gate has a stone lock for Green")
+	if hub_laundry_stone != null:
+		hub_laundry_stone.take_hit(DamageInfo.make(12.0, SpellSpec.Glitter.GREEN,
+			hub_laundry_stone.global_position, null, null))
+		_check(hub_laundry_stone.softened and not hub_laundry_stone.broken,
+			"Green softens the laundromat gate's stone block")
+		for hub_ghit in 6:
+			if not hub_laundry_stone.broken:
+				hub_laundry_stone.take_hit(DamageInfo.make(12.0, SpellSpec.Glitter.GREEN,
+					hub_laundry_stone.global_position, null, null))
+		_check(hub_laundry_stone.broken and GameState.is_town_exit_open("laundromat_fire_station"),
+			"softened stone breaks and opens the laundromat gate")
+	# Start the four levels below with their gates shut again.
+	GameState.open_exits.clear()
 	hub._refresh_exits()
-	var hub_laundry := hub.locked_exits.get("laundromat_fire_station") as Interact
-	_check(hub_laundry != null and not hub_laundry.prompt_text().contains("locked")
-		and hub_laundry.prompt_text().contains("laundromat"),
-		"the laundromat and fire station exit opens when yellow is chosen")
-	_check(hub_hospital != null and hub_hospital.prompt_text().contains("locked"),
-		"the hospital exit locks again when yellow is chosen")
-	var hub_yellow_tags := 0
-	for hub_tag_yellow in hub._exit_tags.values():
-		if hub_tag_yellow is Label3D and (hub_tag_yellow as Label3D).text == "open":
-			hub_yellow_tags += 1
-	_check(hub_yellow_tags == 1, "only the yellow exit tag says open (%d)" % hub_yellow_tags)
 	# No spell stickers here, but glitter jars and high windowsills for the cat.
 	var hub_spell_pickups := 0
 	for hub_pickup in get_tree().get_nodes_in_group("pickup"):
@@ -3403,7 +3451,7 @@ func _run() -> void:
 	_check(layout_a != layout_b, "a new room seed lays out new scatter spots")
 	# Yellow opens the laundromat and fire station: a small level that teaches Yellow
 	# with metal props and puddles.
-	GameState.open_exit = "laundromat_fire_station"
+	GameState.open_town_exit("laundromat_fire_station")
 	hub._on_locked_exit("laundromat_fire_station")
 	await _frames(4)
 	_check(scene.room == "laundromat" and scene.room_node is Laundromat,
@@ -3478,172 +3526,114 @@ func _run() -> void:
 			var silver_metal := metal_mid - laundry_metal_prop.hp
 			_check(yellow_metal > silver_metal * 5.0,
 				"yellow breaks metal that Silver barely scratches (%.1f vs %.1f)" % [yellow_metal, silver_metal])
-		# The open north wing is the Boiler Golem's arena. It waits until she steps in.
+		# The open north store room is the Copper Coil's arena. It waits until she steps in.
 		_check(not laundry._boss_spawned and laundry.boss == null,
-			"the Boiler Golem waits in the north arena until she enters")
+			"the Copper Coil waits in the north arena until she enters")
 		var laundry_home: Vector3 = player.global_position
 		player.global_position = Vector3(0.0, 0.25, -18.0)
 		player.velocity = Vector3.ZERO
 		await _frames(4)
 		_check(laundry._boss_spawned and laundry.boss != null and is_instance_valid(laundry.boss),
-			"stepping into the north wing wakes the Boiler Golem")
-		var boiler: BoilerGolem = laundry.boss
-		if boiler != null:
-			_check(boiler.max_hp > Goblin.LEADER_HP,
-				"the Boiler Golem is tougher than a paper-crown leader (%.0f hp)" % boiler.max_hp)
-			_check(boiler.is_in_group("boss") and boiler.display_name == "Boiler Golem"
-				and not boiler.is_in_group("goblin"),
-				"the Boiler Golem is a boss with a name for the HUD, and not a goblin")
-			# The golem is big: its body and its collision shape are scaled up.
-			var boiler_shape := boiler.get_child(0) as CollisionShape3D
-			var boiler_capsule: CapsuleShape3D = null
-			if boiler_shape != null:
-				boiler_capsule = boiler_shape.shape as CapsuleShape3D
-			_check(boiler._visual != null and boiler._visual.scale.x >= 1.3
-				and boiler_capsule != null and boiler_capsule.radius >= 0.6 and boiler_capsule.height >= 2.3,
-				"the Boiler Golem is built bigger, body and collision alike")
-			_check(boiler.get_tree().get_nodes_in_group("puddle").size() >= Laundromat.PUDDLES + 2,
-				"two arena puddles give wet ground in the north wing")
-			# The boss does not scare.
-			boiler.scare()
-			_check(not boiler.dead, "the boss does not run when a neighbour is toaded")
-			# Yellow is its weak spot: every other colour does half of a dry hit.
-			var dry_hits := {}
-			for element in [SpellSpec.Glitter.SILVER, SpellSpec.Glitter.RED, SpellSpec.Glitter.BLUE,
-					SpellSpec.Glitter.GREEN, SpellSpec.Glitter.YELLOW]:
-				boiler.wet = 0.0
-				boiler.frozen = 0.0
-				boiler.poisoned = 0.0
-				boiler.burning = 0.0
-				var dry_before := boiler.hp
-				boiler.take_hit(DamageInfo.make(10.0, element, boiler.global_position, null, null))
-				dry_hits[element] = dry_before - boiler.hp
-			_check(is_equal_approx(dry_hits[SpellSpec.Glitter.YELLOW], 10.0)
-				and is_equal_approx(dry_hits[SpellSpec.Glitter.SILVER], 5.0)
-				and is_equal_approx(dry_hits[SpellSpec.Glitter.RED], 5.0)
-				and is_equal_approx(dry_hits[SpellSpec.Glitter.BLUE], 5.0)
-				and is_equal_approx(dry_hits[SpellSpec.Glitter.GREEN], 5.0),
-				"Yellow does full damage to the Boiler Golem, and other colours do half")
-			# Yellow hits a wet boss for double.
-			boiler.wet = 5.0
-			boiler.frozen = 0.0
-			boiler.poisoned = 0.0
-			boiler.burning = 0.0
-			var boiler_before := boiler.hp
-			boiler.take_hit(DamageInfo.make(4.0, SpellSpec.Glitter.YELLOW,
-				boiler.global_position, null, null))
-			var boiler_wet_drop := boiler_before - boiler.hp
-			_check(is_equal_approx(boiler_wet_drop, 8.0),
-				"yellow hits a wet Boiler Golem for double (%.1f)" % boiler_wet_drop)
-			boiler.set_physics_process(false)
-			# Henchmen: a group comes out with it, and fresh groups come while it lives.
-			var boiler_gang_start := boiler.henchmen_left()
-			_check(boiler_gang_start == BossHenchmen.GROUP_SIZE,
-				"the Boiler Golem wakes with a group of goblin henchmen (%d)" % boiler_gang_start)
-			var boiler_gang_ok := true
-			for boiler_hench in boiler._henchmen.members():
-				if not boiler.in_arena(boiler_hench.global_position) \
-						or not boiler_hench.is_in_group("boss_henchman"):
-					boiler_gang_ok = false
-			_check(boiler_gang_ok, "the Boiler Golem's henchmen stand in the arena as boss henchmen")
-			var boiler_first_hench: Goblin = boiler._henchmen.members()[0]
-			boiler_first_hench.queue_free()
+			"stepping into the north wing wakes the Copper Coil")
+		var coil: CopperCoil = laundry.boss
+		if coil != null:
+			_check(coil.max_hp > Goblin.LEADER_HP and coil.display_name == "Copper Coil"
+					and coil.is_in_group("boss") and not coil.is_in_group("goblin"),
+				"the Copper Coil is a boss with a name for the HUD and not a goblin (%.0f hp)" % coil.max_hp)
+			_check(coil._visual != null and coil._scene_root != null and coil._anim != null
+					and coil._scene_root.find_children("*", "MeshInstance3D", true, false).size() >= 10
+					and coil._anim.has_animation("bob")
+					and coil._sick_mark.position.y > coil._visual_top() + 0.1,
+				"the Copper Coil uses its own scene look with a bob animation, and its drops sit above it")
+			coil.set_physics_process(false)
+			# Yellow affinity: Yellow does 0, Red does half, Blue, Green and Silver do full.
+			var coil_hits := {}
+			for coil_element in [SpellSpec.Glitter.SILVER, SpellSpec.Glitter.RED, SpellSpec.Glitter.BLUE,
+					SpellSpec.Glitter.YELLOW, SpellSpec.Glitter.GREEN]:
+				coil.hp = coil.max_hp
+				coil.burning = 0.0
+				coil.frozen = 0.0
+				coil.stunned = 0.0
+				coil.poisoned = 0.0
+				coil.take_hit(DamageInfo.make(10.0, coil_element, coil.global_position, null, null))
+				coil_hits[coil_element] = coil.max_hp - coil.hp
+			_check(is_equal_approx(coil_hits[SpellSpec.Glitter.YELLOW], 0.0)
+					and is_equal_approx(coil_hits[SpellSpec.Glitter.RED], 5.0)
+					and is_equal_approx(coil_hits[SpellSpec.Glitter.SILVER], 5.0)
+					and is_equal_approx(coil_hits[SpellSpec.Glitter.BLUE], 10.0)
+					and is_equal_approx(coil_hits[SpellSpec.Glitter.GREEN], 10.0),
+				"Yellow does nothing to the Copper Coil, Red does half, Blue and Green do full")
+			var coil_gang_start := coil.henchmen_left()
+			_check(coil_gang_start == BossHenchmen.GROUP_SIZE,
+				"the Copper Coil wakes with a group of goblin henchmen (%d)" % coil_gang_start)
+			var coil_gang_ok := true
+			for coil_hench in coil._henchmen.members():
+				if not coil.in_arena(coil_hench.global_position) or not coil_hench.is_in_group("boss_henchman"):
+					coil_gang_ok = false
+			_check(coil_gang_ok, "the Copper Coil's henchmen stand in the arena as boss henchmen")
+			for coil_hench in coil._henchmen.members():
+				if coil_hench != null and is_instance_valid(coil_hench):
+					coil_hench.queue_free()
 			await _frames(1)
-			_check(boiler.henchmen_left() == BossHenchmen.GROUP_SIZE - 1,
-				"a fallen henchman leaves the rest of his group standing")
-			boiler._update_statuses(BossHenchmen.GROUP_INTERVAL + 0.1)
-			_check(boiler.henchmen_left() > BossHenchmen.GROUP_SIZE - 1
-					and boiler.henchmen_left() <= BossHenchmen.MAX_ALIVE,
-				"the Boiler Golem calls in more henchmen when the interval passes (%d)" % boiler.henchmen_left())
-			boiler._update_statuses(BossHenchmen.GROUP_INTERVAL + 0.1)
-			boiler._update_statuses(BossHenchmen.GROUP_INTERVAL + 0.1)
-			_check(boiler.henchmen_left() == BossHenchmen.MAX_ALIVE,
-				"henchmen stop coming at the cap (%d)" % boiler.henchmen_left())
-			boiler._update_statuses(BossHenchmen.GROUP_INTERVAL + 0.1)
-			_check(boiler.henchmen_left() == BossHenchmen.MAX_ALIVE,
-				"no more henchmen come while the cap is full")
-			for boiler_hench in boiler._henchmen.members():
-				if boiler_hench != null and is_instance_valid(boiler_hench):
-					boiler_hench.queue_free()
-			await _frames(1)
-			_check(boiler.henchmen_left() == 0, "the arena clears when its henchmen fall")
-			boiler._update_statuses(BossHenchmen.GROUP_INTERVAL - 1.0)
-			_check(boiler.henchmen_left() == 0,
-				"the fallen group waits for the next interval to come back")
-			boiler._update_statuses(1.5)
-			_check(boiler.henchmen_left() == BossHenchmen.GROUP_SIZE,
-				"a fresh group of henchmen comes back after the interval (%d)" % boiler.henchmen_left())
-			for boiler_hench in boiler._henchmen.members():
-				if boiler_hench != null and is_instance_valid(boiler_hench):
-					boiler_hench.queue_free()
-			await _frames(1)
-			# A stomp leap lands on her and leaves a scalding puddle.
-			boiler._slam_air = false
-			boiler.global_position = Vector3(0.0, 0.1, -21.0)
-			player.global_position = Vector3(0.0, 0.25, -21.0)
+			# Its coil fires three stun bolts, and its discharge stuns up close.
+			player.global_position = Vector3(0.0, 0.25, -20.0)
 			player.velocity = Vector3.ZERO
-			await _frames(2)
+			coil.global_position = Vector3(0.0, 0.1, -25.0)
+			for coil_child in laundry.get_children():
+				if coil_child is Gravel:
+					coil_child.queue_free()
+			await _frames(1)
+			coil._fire_volley()
+			await _frames(1)
+			var coil_bolts := 0
+			for coil_child in laundry.get_children():
+				if coil_child is Gravel and not coil_child.is_queued_for_deletion():
+					coil_bolts += 1
+			_check(coil_bolts == 3, "the Copper Coil fires three stun bolts (%d)" % coil_bolts)
+			for coil_child in laundry.get_children():
+				if coil_child is Gravel:
+					coil_child.queue_free()
+			player.clear_statuses()
 			GameState.invuln_timer = 0.0
 			GameState.hp = GameState.max_hp()
-			var hp_before_slam: float = GameState.hp
-			var puddles_before := boiler.puddle_count()
-			boiler._land_slam()
-			await _frames(2)
-			_check(GameState.hp < hp_before_slam,
-				"the Boiler Golem's stomp hurts her up close (%.0f to %.0f hp)" % [hp_before_slam, GameState.hp])
-			_check(boiler.puddle_count() == puddles_before + 1
-				and boiler.puddle_count() <= BoilerGolem.MAX_PUDDLES,
-				"the stomp leaves a scalding puddle (%d)" % boiler.puddle_count())
-			# The hot ember fan throws three stones. She stands back so they fly.
-			player.global_position = Vector3(0.0, 0.25, -16.2)
+			player.global_position = Vector3(0.0, 0.25, -22.0)
 			player.velocity = Vector3.ZERO
-			for child in laundry.get_children():
-				if child is Gravel:
-					child.queue_free()
-			await _frames(1)
-			boiler._fire_volley()
-			await _frames(1)
-			var boiler_stones := 0
-			for child in laundry.get_children():
-				if child is Gravel and not child.is_queued_for_deletion():
-					boiler_stones += 1
-			_check(boiler_stones == 3, "the Boiler Golem's furnace fires three hot embers (%d)" % boiler_stones)
-			for child in laundry.get_children():
-				if child is Gravel:
-					child.queue_free()
-			# Beating him ends the fight and pays a heart container and Yellow jars.
-			var heart_containers_before := 0
+			var coil_hp_before: float = GameState.hp
+			coil._start_zap()
+			coil._release_zap()
+			_check(GameState.hp < coil_hp_before and player.stunned > 0.0,
+				"the Copper Coil's discharge hurts and stuns her up close")
+			# Beating it ends the fight and pays a heart container and Blue jars.
+			player.global_position = Vector3(-27.0, 0.25, -25.0)
+			player.velocity = Vector3.ZERO
+			var laundry_hearts_before := 0
 			for heart_node in get_tree().get_nodes_in_group("heart_container"):
 				if laundry.is_ancestor_of(heart_node):
-					heart_containers_before += 1
-			boiler._henchmen.spawn_group(boiler)
-			_check(boiler.henchmen_left() == BossHenchmen.GROUP_SIZE,
-				"fresh henchmen guard the Boiler Golem at the end")
-			var boiler_gang_helper: BossHenchmen = boiler._henchmen
-			boiler.take_hit(DamageInfo.make(99999.0, SpellSpec.Glitter.SILVER,
-				boiler.global_position, null, null))
+					laundry_hearts_before += 1
+			coil._henchmen.spawn_group(coil)
+			var coil_gang_helper: BossHenchmen = coil._henchmen
+			coil.hp = coil.max_hp
+			coil.take_hit(DamageInfo.make(99999.0, SpellSpec.Glitter.SILVER,
+				coil.global_position, null, null))
 			await _frames(3)
 			_check(laundry._boss_defeated and not laundry.boss_alive(),
-				"vanquishing the Boiler Golem ends the boss fight")
-			var boiler_gang_left := 0
-			for boiler_hench_node in get_tree().get_nodes_in_group("boss_henchman"):
-				if laundry.is_ancestor_of(boiler_hench_node) and not boiler_hench_node.is_queued_for_deletion():
-					boiler_gang_left += 1
-			_check(boiler_gang_helper.live_count() == 0 and boiler_gang_left == 0,
-				"when the Boiler Golem falls, his henchmen leave the fight")
-			var heart_containers_after := 0
+				"vanquishing the Copper Coil ends the boss fight")
+			_check(coil_gang_helper.live_count() == 0,
+				"when the Copper Coil falls, its henchmen leave the fight")
+			var laundry_hearts_after := 0
 			for heart_node in get_tree().get_nodes_in_group("heart_container"):
 				if laundry.is_ancestor_of(heart_node):
-					heart_containers_after += 1
-			_check(heart_containers_after == heart_containers_before + 1,
-				"the beaten boss leaves a heart container in the arena")
-			var boss_yellow_jars := 0
+					laundry_hearts_after += 1
+			_check(laundry_hearts_after == laundry_hearts_before + 1,
+				"the beaten Copper Coil leaves a heart container in the arena")
+			var coil_blue_jars := 0
 			for boss_jar_node in get_tree().get_nodes_in_group("glitter_drop"):
 				var boss_jar := boss_jar_node as GlitterCache
-				if boss_jar != null and laundry.is_ancestor_of(boss_jar) and boss_jar.colour == SpellSpec.Glitter.YELLOW \
-						and boss_jar.global_position.z < -20.0 and boss_jar.global_position.distance_to(Vector3(0.0, 0.12, -24.5)) < 4.0:
-					boss_yellow_jars += 1
-			_check(boss_yellow_jars >= 2, "the beaten boss leaves yellow glitter jars in the arena (%d)" % boss_yellow_jars)
+				if boss_jar != null and laundry.is_ancestor_of(boss_jar) and boss_jar.colour == SpellSpec.Glitter.BLUE \
+						and boss_jar.global_position.distance_to(Vector3(0.0, 0.12, -25.0)) < 4.0:
+					coil_blue_jars += 1
+			_check(coil_blue_jars >= 2,
+				"the beaten Copper Coil leaves blue glitter jars in the arena (%d)" % coil_blue_jars)
 		player.global_position = laundry_home
 		player.velocity = Vector3.ZERO
 		GameState.invuln_timer = 0.0
@@ -3656,13 +3646,13 @@ func _run() -> void:
 
 	# Blue opens the open air market: a winter market in the snow that teaches Blue.
 	var hub_blue := scene.room_node as Suburbia
-	GameState.open_exit = "open_air_market"
+	GameState.open_town_exit("open_air_market")
 	if hub_blue != null:
 		hub_blue._refresh_exits()
 		var market_door := hub_blue.locked_exits.get("open_air_market") as Interact
 		_check(market_door != null and not market_door.prompt_text().contains("locked")
 			and market_door.prompt_text().contains("market"),
-			"the market exit opens when blue is chosen")
+			"the market exit opens when its gate lock breaks")
 		hub_blue._on_locked_exit("open_air_market")
 		await _frames(4)
 	_check(scene.room == "market" and scene.room_node is Market,
@@ -3853,16 +3843,16 @@ func _run() -> void:
 				var snow_before := queen.hp
 				queen.take_hit(DamageInfo.make(10.0, snow_element, queen.global_position, null, null))
 				snow_dry[snow_element] = snow_before - queen.hp
-			_check(is_equal_approx(snow_dry[SpellSpec.Glitter.BLUE], 10.0)
+			_check(is_equal_approx(snow_dry[SpellSpec.Glitter.BLUE], 0.0)
 				and is_equal_approx(snow_dry[SpellSpec.Glitter.SILVER], 5.0)
-				and is_equal_approx(snow_dry[SpellSpec.Glitter.RED], 5.0)
 				and is_equal_approx(snow_dry[SpellSpec.Glitter.YELLOW], 5.0)
-				and is_equal_approx(snow_dry[SpellSpec.Glitter.GREEN], 5.0),
-				"Blue breaks the Snow Globe Queen's gown, and other colours do half")
+				and is_equal_approx(snow_dry[SpellSpec.Glitter.RED], 10.0)
+				and is_equal_approx(snow_dry[SpellSpec.Glitter.GREEN], 10.0),
+				"Blue does nothing to the blue Snow Globe Queen, Yellow does half, Red and Green do full")
 			_check(queen.dress_pieces_left() < SnowGlobeQueen.DRESS_PIECES
 				and queen.dress_pieces_left() > 0,
 				"her glass and ceramic dress loses pieces as she takes damage (%d left)" % queen.dress_pieces_left())
-			# A frozen Queen takes double from the next Blue hit. That hit breaks the ice,
+			# A frozen Queen takes double from the next Red hit. That hit breaks the ice,
 			# her freeze clears, and she slides away.
 			queen.hp = queen.max_hp
 			queen._reform_dress()
@@ -3874,16 +3864,17 @@ func _run() -> void:
 			queen.poisoned = 0.0
 			queen.burning = 0.0
 			var snow_spell := SpellData.new()
-			snow_spell.element = SpellSpec.Glitter.BLUE
+			snow_spell.element = SpellSpec.Glitter.RED
 			var snow_frozen_before := queen.hp
 			var queen_start_pos: Vector3 = queen.global_position
-			queen.take_hit(DamageInfo.make(10.0, SpellSpec.Glitter.BLUE,
+			queen.take_hit(DamageInfo.make(10.0, SpellSpec.Glitter.RED,
 				queen.global_position, null, snow_spell))
 			var snow_frozen_drop := snow_frozen_before - queen.hp
 			_check(is_equal_approx(snow_frozen_drop, 20.0),
-				"a frozen Snow Globe Queen takes double from the next Blue hit (%.1f)" % snow_frozen_drop)
+				"a frozen Snow Globe Queen takes double from the next Red hit (%.1f)" % snow_frozen_drop)
 			_check(queen.frozen <= 0.0 and queen._sliding,
-				"the doubled Blue hit breaks her freeze and starts her slide")
+				"the doubled Red hit breaks her freeze and starts her slide")
+			queen.burning = 0.0
 			queen.set_physics_process(true)
 			for _try in 90:
 				await _frames(1)
@@ -3951,7 +3942,7 @@ func _run() -> void:
 			_check(queen.henchmen_left() == BossHenchmen.GROUP_SIZE,
 				"fresh henchmen guard the Snow Globe Queen at the end")
 			var queen_gang_helper: BossHenchmen = queen._henchmen
-			queen.take_hit(DamageInfo.make(99999.0, SpellSpec.Glitter.BLUE,
+			queen.take_hit(DamageInfo.make(99999.0, SpellSpec.Glitter.RED,
 				queen.global_position, null, null))
 			await _frames(3)
 			_check(market._boss_defeated and not market.boss_alive(),
@@ -3989,13 +3980,13 @@ func _run() -> void:
 
 	# Green opens the hospital: a small clinic that teaches Green and being sick.
 	var hub_green := scene.room_node as Suburbia
-	GameState.open_exit = "hospital"
+	GameState.open_town_exit("hospital")
 	if hub_green != null:
 		hub_green._refresh_exits()
 		var hospital_door := hub_green.locked_exits.get("hospital") as Interact
 		_check(hospital_door != null and not hospital_door.prompt_text().contains("locked")
 			and hospital_door.prompt_text().contains("hospital"),
-			"the hospital exit opens when green is chosen")
+			"the hospital exit opens when its gate lock breaks")
 		if hospital_door != null:
 			hospital_door.interact(player)
 		else:
@@ -4101,317 +4092,105 @@ func _run() -> void:
 			_check(hospital_stone_prop.softened, "green softens stone")
 			_check(second_stone_drop > first_stone_drop * 2.0,
 				"softened stone breaks faster (%.1f then %.1f)" % [first_stone_drop, second_stone_drop])
-		# The north ward is the arena of the third boss, the Stone Doctor.
+		# The north ward is the Quarantine Matron's arena. She waits until she steps in.
 		_check(not hospital._boss_spawned and not hospital.boss_alive(),
-			"the Stone Doctor waits until she steps into the north ward")
-		_check(hospital.clean_pads.size() == 3 and hospital.arena_jars.size() == Hospital.ARENA_JARS
-				and hospital.arena_statues.size() == Hospital.ARENA_STATUES,
-				"the north ward holds clean-air pads, ceramic jars and garden statues")
-		_check(hospital.arena_miasmas.size() == Hospital.ARENA_MIASMAS
-				and hospital.arena_miasmas.size() > 0 and hospital.arena_miasmas[0].is_in_group("miasma"),
-				"sick air hangs in the north ward (%d clouds)" % hospital.arena_miasmas.size())
+			"the Quarantine Matron waits until she steps into the north ward")
 		player.global_position = Vector3(8.0, 0.25, -20.0)
 		player.velocity = Vector3.ZERO
 		await _frames(5)
 		_check(hospital._boss_spawned and hospital.boss != null and is_instance_valid(hospital.boss),
-			"stepping into the north ward wakes the Stone Doctor")
-		var doctor: StoneDoctor = hospital.boss
-		if doctor != null:
-			_check(doctor.max_hp > Goblin.LEADER_HP,
-				"the Stone Doctor is tougher than a paper-crown leader (%.0f hp)" % doctor.max_hp)
-			_check(doctor.is_in_group("boss") and doctor.display_name == "Stone Doctor"
-					and not doctor.is_in_group("goblin"),
-				"the Stone Doctor is a boss with a name for the HUD, and not a goblin")
-			_check(doctor.clean_pads.size() == 3 and doctor.statues_standing() == Hospital.ARENA_STATUES,
-				"the Stone Doctor is given the clean-air pads and the garden statues")
-			doctor.set_physics_process(false)
-			# Henchmen: a group comes out with him, and fresh groups come while he lives.
-			var doc_gang_start := doctor.henchmen_left()
-			_check(doc_gang_start == BossHenchmen.GROUP_SIZE,
-				"the Stone Doctor wakes with a group of goblin henchmen (%d)" % doc_gang_start)
-			var doc_gang_ok := true
-			for doc_gang_hench in doctor._henchmen.members():
-				if not doctor.in_arena(doc_gang_hench.global_position) \
-						or not doc_gang_hench.is_in_group("boss_henchman"):
-					doc_gang_ok = false
-			_check(doc_gang_ok, "the Stone Doctor's henchmen stand in the arena as boss henchmen")
-			var doc_first_hench: Goblin = doctor._henchmen.members()[0]
-			doc_first_hench.queue_free()
+			"stepping into the north ward wakes the Quarantine Matron")
+		var matron: QuarantineMatron = hospital.boss
+		if matron != null:
+			_check(matron.max_hp > Goblin.LEADER_HP and matron.display_name == "The Quarantine Matron"
+					and matron.is_in_group("boss") and not matron.is_in_group("goblin"),
+				"the Quarantine Matron is a boss with a name for the HUD and not a goblin (%.0f hp)" % matron.max_hp)
+			_check(matron._visual != null and matron._scene_root != null and matron._anim != null
+					and matron._scene_root.find_children("*", "MeshInstance3D", true, false).size() >= 10
+					and matron._anim.has_animation("bob")
+					and matron._sick_mark.position.y > matron._visual_top() + 0.1,
+				"the Quarantine Matron uses her own scene look with a bob animation, and her drops sit above her")
+			matron.set_physics_process(false)
+			# Green affinity: Green does 0, Blue half, Red, Yellow and Silver full.
+			var matron_hits := {}
+			for matron_element in [SpellSpec.Glitter.SILVER, SpellSpec.Glitter.RED,
+					SpellSpec.Glitter.BLUE, SpellSpec.Glitter.YELLOW, SpellSpec.Glitter.GREEN]:
+				matron.hp = matron.max_hp
+				matron.burning = 0.0
+				matron.frozen = 0.0
+				matron.stunned = 0.0
+				matron.poisoned = 0.0
+				matron.take_hit(DamageInfo.make(10.0, matron_element, matron.global_position, null, null))
+				matron_hits[matron_element] = matron.max_hp - matron.hp
+			_check(is_equal_approx(matron_hits[SpellSpec.Glitter.GREEN], 0.0)
+					and is_equal_approx(matron_hits[SpellSpec.Glitter.BLUE], 5.0)
+					and is_equal_approx(matron_hits[SpellSpec.Glitter.RED], 10.0)
+					and is_equal_approx(matron_hits[SpellSpec.Glitter.YELLOW], 10.0)
+					and is_equal_approx(matron_hits[SpellSpec.Glitter.SILVER], 5.0),
+				"Green does nothing to the Quarantine Matron, Blue does half, Red and Yellow do full")
+			_check(matron.henchmen_left() == BossHenchmen.GROUP_SIZE,
+				"the Quarantine Matron wakes with a group of goblin henchmen (%d)" % matron.henchmen_left())
+			for matron_hench in matron._henchmen.members():
+				if matron_hench != null and is_instance_valid(matron_hench):
+					matron_hench.queue_free()
 			await _frames(1)
-			_check(doctor.henchmen_left() == BossHenchmen.GROUP_SIZE - 1,
-				"a fallen henchman leaves the rest of his group standing")
-			doctor._update_statuses(BossHenchmen.GROUP_INTERVAL + 0.1)
-			_check(doctor.henchmen_left() > BossHenchmen.GROUP_SIZE - 1
-					and doctor.henchmen_left() <= BossHenchmen.MAX_ALIVE,
-				"the Stone Doctor calls in more henchmen when the interval passes (%d)" % doctor.henchmen_left())
-			doctor._update_statuses(BossHenchmen.GROUP_INTERVAL + 0.1)
-			doctor._update_statuses(BossHenchmen.GROUP_INTERVAL + 0.1)
-			_check(doctor.henchmen_left() == BossHenchmen.MAX_ALIVE,
-				"henchmen stop coming at the cap (%d)" % doctor.henchmen_left())
-			doctor._update_statuses(BossHenchmen.GROUP_INTERVAL + 0.1)
-			_check(doctor.henchmen_left() == BossHenchmen.MAX_ALIVE,
-				"no more henchmen come while the cap is full")
-			for doc_gang_hench in doctor._henchmen.members():
-				if doc_gang_hench != null and is_instance_valid(doc_gang_hench):
-					doc_gang_hench.queue_free()
-			await _frames(1)
-			_check(doctor.henchmen_left() == 0, "the ward clears when its henchmen fall")
-			doctor._update_statuses(BossHenchmen.GROUP_INTERVAL - 1.0)
-			_check(doctor.henchmen_left() == 0,
-				"the fallen group waits for the next interval to come back")
-			doctor._update_statuses(1.5)
-			_check(doctor.henchmen_left() == BossHenchmen.GROUP_SIZE,
-				"a fresh group of henchmen comes back after the interval (%d)" % doctor.henchmen_left())
-			for doc_gang_hench in doctor._henchmen.members():
-				if doc_gang_hench != null and is_instance_valid(doc_gang_hench):
-					doc_gang_hench.queue_free()
-			await _frames(1)
-			# Hard stone armour turns most hits away. Green softens it with one hit, and
-			# then every hit lands harder; Green hits land hardest.
-			doctor.hp = doctor.max_hp
-			doctor.armour_softened = false
-			doctor.poisoned = 0.0
-			doctor.wet = 0.0
-			doctor.frozen = 0.0
-			doctor.burning = 0.0
-			doctor.stunned = 0.0
-			var doc_hard := {}
-			for doc_el in [SpellSpec.Glitter.SILVER, SpellSpec.Glitter.BLUE,
-					SpellSpec.Glitter.RED, SpellSpec.Glitter.YELLOW]:
-				var doc_before: float = doctor.hp
-				doctor.take_hit(DamageInfo.make(10.0, doc_el, doctor.global_position, null, null))
-				doc_hard[doc_el] = doc_before - doctor.hp
-			_check(is_equal_approx(float(doc_hard[SpellSpec.Glitter.SILVER]), 4.0)
-					and is_equal_approx(float(doc_hard[SpellSpec.Glitter.BLUE]), 4.0)
-					and is_equal_approx(float(doc_hard[SpellSpec.Glitter.RED]), 4.0)
-					and is_equal_approx(float(doc_hard[SpellSpec.Glitter.YELLOW]), 4.0)
-					and not doctor.armour_softened,
-				"hard stone armour turns away most of a hit from other colours")
-			var doc_hard_green_before: float = doctor.hp
-			doctor.take_hit(DamageInfo.make(10.0, SpellSpec.Glitter.GREEN,
-				doctor.global_position, null, null))
-			var doc_hard_green_drop := doc_hard_green_before - doctor.hp
-			_check(doctor.armour_softened and is_equal_approx(doc_hard_green_drop, 7.5),
-				"green softens the Stone Doctor's stone armour (%.1f)" % doc_hard_green_drop)
-			var doc_soft_blue_before: float = doctor.hp
-			doctor.take_hit(DamageInfo.make(10.0, SpellSpec.Glitter.BLUE,
-				doctor.global_position, null, null))
-			var doc_soft_blue_drop := doc_soft_blue_before - doctor.hp
-			var doc_soft_green_before: float = doctor.hp
-			doctor.take_hit(DamageInfo.make(10.0, SpellSpec.Glitter.GREEN,
-				doctor.global_position, null, null))
-			var doc_soft_green_drop := doc_soft_green_before - doctor.hp
-			_check(is_equal_approx(doc_soft_blue_drop, 10.0)
-					and is_equal_approx(doc_soft_green_drop, 12.5)
-					and doc_soft_green_drop > doc_hard_green_drop,
-				"softened stone armour breaks faster (%.1f then %.1f Green)" % [doc_hard_green_drop, doc_soft_green_drop])
-			# A Green spell makes him sick. A sick boss takes no extra damage; he slows down instead.
-			doctor.hp = doctor.max_hp
-			doctor.armour_softened = false
-			doctor.poisoned = 0.0
-			doctor.wet = 0.0
-			doctor.frozen = 0.0
-			doctor.burning = 0.0
-			doctor.stunned = 0.0
-			if doctor._sick_mark != null:
-				doctor._sick_mark.visible = false
-			var doc_spell := SpellData.new()
-			doc_spell.element = SpellSpec.Glitter.GREEN
-			var doc_spell_before: float = doctor.hp
-			doctor.take_hit(DamageInfo.make(10.0, SpellSpec.Glitter.GREEN,
-				doctor.global_position, null, doc_spell))
-			var doc_spell_drop := doc_spell_before - doctor.hp
-			_check(doctor.poisoned > 0.0 and doctor._sick_mark.visible
-					and is_equal_approx(doc_spell_drop, 7.5) and doctor.armour_softened,
-				"a green hit makes the Stone Doctor sick (%.1f)" % doc_spell_drop)
-			var doc_sick_before: float = doctor.hp
-			doctor.take_hit(DamageInfo.make(10.0, SpellSpec.Glitter.BLUE,
-				doctor.global_position, null, null))
-			var doc_sick_drop := doc_sick_before - doctor.hp
-			_check(is_equal_approx(doc_sick_drop, 10.0) and is_equal_approx(doctor.status_pace(), ReactionTable.SICK_SCALE),
-				"a sick Stone Doctor takes no extra damage and runs slower (%.1f, %.2f)" % [doc_sick_drop, doctor.status_pace()])
-			# He rolls the stone mortar across the floor. It hurts her if it touches her.
-			doctor.global_position = Vector3(0.0, 0.1, -23.8)
-			doctor.velocity = Vector3.ZERO
-			doctor.hp = doctor.max_hp
-			doctor.armour_softened = true
-			doctor.poisoned = 0.0
-			doctor._sick_mark.visible = false
-			# Clear every drop she could reach at the roll spot before she stands there:
-			# a heart pulled in at the same moment as the mortar would heal the hit back.
-			var doc_roll_spot := Vector3(0.0, 0.25, -21.0)
-			for doc_group in ["heart_sticker", "heart_container", "glitter_drop"]:
-				for doc_pickup in get_tree().get_nodes_in_group(doc_group):
-					if (doc_pickup as Node3D).global_position.distance_to(doc_roll_spot) < Pickup.MAGNET_RADIUS + 1.0:
-						doc_pickup.queue_free()
-			for doc_pickup in _component_drops():
-				if doc_pickup.global_position.distance_to(doc_roll_spot) < Pickup.MAGNET_RADIUS + 1.0:
-					doc_pickup.queue_free()
-			await _frames(2)
-			player.global_position = doc_roll_spot
+			# She throws three sick flasks and lays sick clouds at the witch's feet.
+			player.global_position = Vector3(0.0, 0.25, -20.0)
 			player.velocity = Vector3.ZERO
-			GameState.invuln_timer = 0.0
-			GameState.hp = GameState.max_hp()
-			var doc_roll_before: float = GameState.hp
-			doctor._roll_mortar()
-			var doc_roll_count := 0
-			for doc_roll_node in get_tree().get_nodes_in_group("mortar_roll"):
-				if hospital.is_ancestor_of(doc_roll_node):
-					doc_roll_count += 1
-			_check(doc_roll_count == 1, "the Stone Doctor rolls one stone mortar across the floor (%d)" % doc_roll_count)
-			for doc_try in 600:
-				await _frames(1)
-				if GameState.hp < doc_roll_before:
-					break
-			_check(GameState.hp < doc_roll_before,
-				"the rolling mortar hurts her (%.0f to %.0f hp)" % [doc_roll_before, GameState.hp])
-			GameState.invuln_timer = 0.0
-			GameState.hp = GameState.max_hp()
-			# He throws glass pill bottles: a fan of three on an arc toward her.
-			doctor._throw_bottles()
-			var doc_bottle_count := 0
-			for doc_child in hospital.get_children():
-				if doc_child is GlassBottle and not doc_child.is_queued_for_deletion():
-					doc_bottle_count += 1
-			_check(doc_bottle_count == 3,
-				"the Stone Doctor throws glass pill bottles (%d)" % doc_bottle_count)
-			for doc_child in hospital.get_children():
-				if doc_child is GlassBottle:
-					doc_child.queue_free()
-			# In clean air beside a whole ceramic jar he heals and stops being sick.
-			var doc_pad_pos: Vector3 = hospital.clean_pads[0]
-			doctor.global_position = doc_pad_pos
-			doctor.velocity = Vector3.ZERO
-			doctor.hp = doctor.max_hp * 0.6
-			doctor.poisoned = 5.0
-			doctor._sick_mark.visible = true
-			doctor._heal_pad = -1
-			doctor._heal_fx = 0.0
-			doctor._attack_wait = 5.0
-			doctor._heading_hide = false
-			doctor._hiding = false
-			doctor._hidden_phase = false
-			var doc_heal_before: float = doctor.hp
-			doctor._think(1.0)
-			_check(doctor.is_healing() and doctor.hp > doc_heal_before and doctor.poisoned <= 0.0
-					and not doctor._sick_mark.visible,
-				"in clean air the Stone Doctor heals and clears his sickness (%.1f hp)" % doctor.hp)
-			# Breaking the ceramic jar spills sick air over the pad: he can no longer
-			# heal there, and the sick air reaches him again.
-			var doc_jar: Destructible = hospital.arena_jars[0]
-			_check(doc_jar != null and is_instance_valid(doc_jar)
-					and doc_jar.material == SpellSpec.PropMaterial.CERAMIC and not doc_jar.broken,
-				"a sealed ceramic jar stands beside the clean-air pad")
-			if doc_jar != null:
-				doc_jar.take_hit(DamageInfo.make(999.0, SpellSpec.Glitter.GREEN,
-					doc_jar.global_position, null, null))
-				_check(doc_jar.broken, "the sealed ceramic jar breaks and spills sick air")
-				_check(not hospital.clean_pads.has(doc_pad_pos) and doctor.clean_pads.size() == 2
-						and not doctor.is_healing(),
-					"a broken jar makes its clean-air pad dirty")
-				for doc_t in 90:
-					await _frames(1)
-					if doctor.poisoned > 0.0:
-						break
-				_check(doctor.poisoned > 0.0,
-					"the broken jar lets sick air reach the Stone Doctor again (%.1f s sick)" % doctor.poisoned)
-			# Below half hearts he hides behind the garden statues at the north wall.
-			doctor.global_position = Vector3(0.0, 0.1, -23.8)
-			doctor.velocity = Vector3.ZERO
-			doctor.hp = doctor.max_hp * 0.45
-			doctor.poisoned = 0.0
-			doctor._sick_mark.visible = false
-			doctor._hidden_phase = false
-			doctor._heading_hide = false
-			doctor._hiding = false
-			doctor._hide_wp = 0
-			doctor._heal_pad = -1
-			doctor._attack_wait = 5.0
-			doctor._roll_wait = 5.0
-			doctor._bottle_wait = 5.0
-			_check(doctor.statues_standing() == Hospital.ARENA_STATUES,
-				"three garden statues stand in front of the hiding place (%d)" % doctor.statues_standing())
-			doctor._think(0.1)
-			_check(doctor._heading_hide and doctor._hidden_phase and not doctor.is_shielded(),
-				"below half hearts the Stone Doctor runs to hide behind the garden statues")
-			doctor.global_position = StoneDoctor.HIDE_SPOT
-			doctor.velocity = Vector3.ZERO
-			doctor._hide_wp = 2
-			doctor._think(0.1)
-			_check(doctor.is_hiding() and doctor.is_shielded(),
-				"behind the garden statues the Stone Doctor is shielded")
-			var doc_shield_before: float = doctor.hp
-			doctor.take_hit(DamageInfo.make(50.0, SpellSpec.Glitter.GREEN,
-				doctor.global_position, null, null))
-			_check(is_equal_approx(doctor.hp, doc_shield_before) and doctor.is_shielded(),
-				"the garden statues block her hits until they are broken")
-			var doc_statue: Destructible = null
-			for doc_statue_node in hospital.arena_statues:
-				if doc_statue_node != null and is_instance_valid(doc_statue_node) \
-						and not doc_statue_node.broken:
-					doc_statue = doc_statue_node
-					break
-			_check(doc_statue != null and doc_statue.material == SpellSpec.PropMaterial.STONE,
-				"garden statues block his hiding place")
-			if doc_statue != null:
-				doc_statue.take_hit(DamageInfo.make(10.0, SpellSpec.Glitter.GREEN,
-					doc_statue.global_position, null, null))
-				_check(doc_statue.softened and not doc_statue.broken,
-					"green softens a garden statue")
-				for doc_statue_node in hospital.arena_statues:
-					if doc_statue_node != null and is_instance_valid(doc_statue_node) \
-							and not doc_statue_node.broken:
-						doc_statue_node.take_hit(DamageInfo.make(999.0, SpellSpec.Glitter.GREEN,
-							doc_statue_node.global_position, null, null))
-				_check(doctor.statues_standing() == 0, "softened garden statues break")
-				doctor._think(0.1)
-				_check(not doctor.is_shielded() and not doctor.is_hiding(),
-					"breaking the garden statues brings the Stone Doctor out of hiding")
-				var doc_open_before: float = doctor.hp
-				doctor.take_hit(DamageInfo.make(10.0, SpellSpec.Glitter.BLUE,
-					doctor.global_position, null, null))
-				_check(doctor.hp < doc_open_before,
-					"once the statues are broken, hits reach the Stone Doctor again")
-			# Beating him ends the fight and pays a heart container and Green jars.
+			matron.global_position = Vector3(0.0, 0.1, -24.0)
+			for matron_child in hospital.get_children():
+				if matron_child is Gravel:
+					matron_child.queue_free()
+			await _frames(1)
+			matron._fire_flasks()
+			await _frames(1)
+			var matron_flasks := 0
+			for matron_child in hospital.get_children():
+				if matron_child is Gravel and not matron_child.is_queued_for_deletion():
+					matron_flasks += 1
+			_check(matron_flasks == 3, "the Quarantine Matron throws three green flasks (%d)" % matron_flasks)
+			for matron_child in hospital.get_children():
+				if matron_child is Gravel:
+					matron_child.queue_free()
+			var matron_clouds_before := matron.cloud_count()
+			matron._drop_cloud()
+			_check(matron.cloud_count() == matron_clouds_before + 1,
+				"the Quarantine Matron lays a cloud of sick air at the witch's feet (%d)" % matron.cloud_count())
+			# Beating her ends the fight and pays a heart container and Green jars.
 			player.global_position = Vector3(-8.0, 0.25, -19.5)
 			player.velocity = Vector3.ZERO
 			GameState.invuln_timer = 0.0
 			GameState.hp = GameState.max_hp()
-			doctor.global_position = Vector3(0.0, 0.1, -23.8)
-			var doc_hearts_before := 0
+			matron.global_position = Vector3(0.0, 0.1, -23.8)
+			var matron_hearts_before := 0
 			for doc_heart_node in get_tree().get_nodes_in_group("heart_container"):
 				if hospital.is_ancestor_of(doc_heart_node):
-					doc_hearts_before += 1
-			doctor._henchmen.spawn_group(doctor)
-			_check(doctor.henchmen_left() == BossHenchmen.GROUP_SIZE,
-				"fresh henchmen guard the Stone Doctor at the end")
-			var doc_gang_helper: BossHenchmen = doctor._henchmen
-			doctor.take_hit(DamageInfo.make(99999.0, SpellSpec.Glitter.BLUE,
-				doctor.global_position, null, null))
+					matron_hearts_before += 1
+			matron._henchmen.spawn_group(matron)
+			var matron_gang_helper: BossHenchmen = matron._henchmen
+			matron.hp = matron.max_hp
+			matron.take_hit(DamageInfo.make(99999.0, SpellSpec.Glitter.SILVER,
+				matron.global_position, null, null))
 			await _frames(4)
 			_check(hospital._boss_defeated and not hospital.boss_alive(),
-				"vanquishing the Stone Doctor ends the boss fight")
-			var doc_gang_left := 0
-			for doc_hench_node in get_tree().get_nodes_in_group("boss_henchman"):
-				if hospital.is_ancestor_of(doc_hench_node) and not doc_hench_node.is_queued_for_deletion():
-					doc_gang_left += 1
-			_check(doc_gang_helper.live_count() == 0 and doc_gang_left == 0,
-				"when the Stone Doctor falls, his henchmen leave the fight")
-			var doc_hearts_after := 0
+				"vanquishing the Quarantine Matron ends the boss fight")
+			_check(matron_gang_helper.live_count() == 0 and matron.cloud_count() == 0,
+				"when the Quarantine Matron falls, her henchmen and clouds leave the fight")
+			var matron_hearts_after := 0
 			for doc_heart_node in get_tree().get_nodes_in_group("heart_container"):
 				if hospital.is_ancestor_of(doc_heart_node):
-					doc_hearts_after += 1
-			_check(doc_hearts_after == doc_hearts_before + 1,
-				"the beaten Stone Doctor leaves a heart container in the ward")
-			var doc_green_jars := 0
+					matron_hearts_after += 1
+			_check(matron_hearts_after == matron_hearts_before + 1,
+				"the beaten Quarantine Matron leaves a heart container in the ward")
+			var matron_green_jars := 0
 			for doc_jar_node in get_tree().get_nodes_in_group("glitter_drop"):
 				var doc_boss_jar := doc_jar_node as GlitterCache
 				if doc_boss_jar != null and hospital.is_ancestor_of(doc_boss_jar) \
 						and doc_boss_jar.colour == SpellSpec.Glitter.GREEN \
 						and doc_boss_jar.global_position.distance_to(Vector3(0.0, 0.12, -23.8)) < 4.0:
-					doc_green_jars += 1
-			_check(doc_green_jars >= 2,
-				"the beaten Stone Doctor leaves green glitter jars in the ward (%d)" % doc_green_jars)
+					matron_green_jars += 1
+			_check(matron_green_jars >= 2,
+				"the beaten Quarantine Matron leaves green glitter jars in the ward (%d)" % matron_green_jars)
 		player.global_position = doc_home
 		player.velocity = Vector3.ZERO
 		GameState.invuln_timer = 0.0
@@ -4424,16 +4203,16 @@ func _run() -> void:
 
 	# Red opens the school: a small school that teaches Red with wood and paper.
 	var hub_red := scene.room_node as Suburbia
-	GameState.open_exit = "school"
+	GameState.open_town_exit("school")
 	if hub_red != null:
 		hub_red._refresh_exits()
 		var school_door := hub_red.locked_exits.get("school") as Interact
 		var hub_after_red := hub_red.locked_exits.get("hospital") as Interact
 		_check(school_door != null and not school_door.prompt_text().contains("locked")
 			and school_door.prompt_text().contains("school"),
-			"the school exit opens when red is chosen")
-		_check(hub_after_red != null and hub_after_red.prompt_text().contains("locked"),
-			"the hospital exit locks again when red is chosen")
+			"the school exit opens when its gate lock breaks")
+		_check(hub_after_red != null and not hub_after_red.prompt_text().contains("locked"),
+			"the hospital gate stays open when the school gate opens")
 		if school_door != null:
 			school_door.interact(player)
 		else:
@@ -4560,314 +4339,120 @@ func _run() -> void:
 			await _frames(30)
 			_check(school_goblin.hp < goblin_afire_hp,
 				"a burning goblin keeps taking damage (%.1f -> %.1f)" % [goblin_afire_hp, school_goblin.hp])
-		# The north hall is the arena of the fourth boss, the Paper Headmaster.
+		# The north hall is the Boiler Golem's arena. It waits until she steps in.
 		_check(not school._boss_spawned and not school.boss_alive(),
-			"the Paper Headmaster waits until she steps into the north hall")
-		_check(school.stage_covers.size() == School.ARENA_COVER_GROUPS
-				and school.stage_trails.size() == School.ARENA_TRAILS
-				and school.arena_blockers.size() == School.ARENA_BLOCKERS,
-			"the north hall holds three stage covers, three trails and ten blockers")
-		var head_blockers_ok := true
-		for head_blocker in school.arena_blockers:
-			if head_blocker == null or not is_instance_valid(head_blocker):
-				head_blockers_ok = false
-				continue
-			if head_blocker.material != SpellSpec.PropMaterial.METAL \
-					and head_blocker.material != SpellSpec.PropMaterial.GLASS \
-					and head_blocker.material != SpellSpec.PropMaterial.STONE:
-				head_blockers_ok = false
-		_check(head_blockers_ok, "the arena blockers are metal, glass and stone")
-		var head_paper_trail: Array = school.stage_trails[0]
-		var head_wood_trail: Array = school.stage_trails[1]
-		var head_throne_trail: Array = school.stage_trails[2]
-		_check(head_paper_trail.size() >= 3
-				and (head_paper_trail[0] as Destructible).material == SpellSpec.PropMaterial.WOOD
-				and (head_paper_trail[1] as Destructible).material == SpellSpec.PropMaterial.PAPER
-				and (head_wood_trail[0] as Destructible).material == SpellSpec.PropMaterial.WOOD
-				and (head_wood_trail[1] as Destructible).material == SpellSpec.PropMaterial.PAPER
-				and (head_throne_trail[0] as Destructible).material == SpellSpec.PropMaterial.WOOD,
-			"each stage has a paper trail led by a wooden crate")
-		player.global_position = Vector3(0.0, 0.25, -21.5)
+			"the Boiler Golem waits until she steps into the north hall")
+		player.global_position = Vector3(0.0, 0.25, -24.0)
 		player.velocity = Vector3.ZERO
 		await _frames(5)
 		_check(school._boss_spawned and school.boss != null and is_instance_valid(school.boss),
-			"stepping into the north hall wakes the Paper Headmaster")
-		var headmaster: PaperHeadmaster = school.boss
-		if headmaster != null:
-			_check(headmaster.max_hp >= 900.0 and is_equal_approx(headmaster.max_hp, PaperHeadmaster.BOSS_HP),
-				"the Paper Headmaster has three heavy layers of hearts (%.0f hp)" % headmaster.max_hp)
-			_check(headmaster.is_in_group("boss") and headmaster.display_name == "Paper Headmaster"
-					and not headmaster.is_in_group("goblin"),
-				"the Paper Headmaster is a boss with a name for the HUD, and not a goblin")
-			_check(headmaster.layer_name() == "paper" and headmaster.covers_standing() == 3
-					and headmaster.is_hiding() and headmaster.is_shielded(),
-				"the Paper Headmaster starts hidden behind stacks of books (%d standing)" % headmaster.covers_standing())
-			_check(headmaster._paper_parts.size() > 0 and headmaster._paper_parts[0].visible
-					and headmaster._wood_parts.size() > 0 and not headmaster._wood_parts[0].visible
-					and headmaster._throne_parts.size() > 0 and not headmaster._throne_parts[0].visible,
-				"her first layer of books and posters is the one on show")
-			headmaster.set_physics_process(false)
-			# Henchmen: a group comes out with her, and fresh groups come while she lives.
-			var head_gang_start := headmaster.henchmen_left()
-			_check(head_gang_start == BossHenchmen.GROUP_SIZE,
-				"the Paper Headmaster wakes with a group of goblin henchmen (%d)" % head_gang_start)
-			var head_gang_ok := true
-			for head_gang_hench in headmaster._henchmen.members():
-				if not headmaster.in_arena(head_gang_hench.global_position) \
-						or not head_gang_hench.is_in_group("boss_henchman"):
-					head_gang_ok = false
-			_check(head_gang_ok, "the Paper Headmaster's henchmen stand in the arena as boss henchmen")
-			var head_first_hench: Goblin = headmaster._henchmen.members()[0]
-			head_first_hench.queue_free()
+			"stepping into the north hall wakes the Boiler Golem")
+		var school_golem: BoilerGolem = school.boss
+		if school_golem != null:
+			_check(school_golem.max_hp > Goblin.LEADER_HP and school_golem.display_name == "Boiler Golem"
+					and school_golem.is_in_group("boss") and not school_golem.is_in_group("goblin"),
+				"the Boiler Golem is the school boss with a name for the HUD (%.0f hp)" % school_golem.max_hp)
+			school_golem.set_physics_process(false)
+			# Red affinity: Red does 0, Green half, Blue, Yellow and Silver full.
+			var golem_hits := {}
+			for golem_element in [SpellSpec.Glitter.SILVER, SpellSpec.Glitter.RED, SpellSpec.Glitter.BLUE,
+					SpellSpec.Glitter.YELLOW, SpellSpec.Glitter.GREEN]:
+				school_golem.hp = school_golem.max_hp
+				school_golem.wet = 0.0
+				school_golem.burning = 0.0
+				school_golem.frozen = 0.0
+				school_golem.stunned = 0.0
+				school_golem.poisoned = 0.0
+				school_golem.take_hit(DamageInfo.make(10.0, golem_element, school_golem.global_position, null, null))
+				golem_hits[golem_element] = school_golem.max_hp - school_golem.hp
+			_check(is_equal_approx(golem_hits[SpellSpec.Glitter.RED], 0.0)
+					and is_equal_approx(golem_hits[SpellSpec.Glitter.GREEN], 5.0)
+					and is_equal_approx(golem_hits[SpellSpec.Glitter.SILVER], 5.0)
+					and is_equal_approx(golem_hits[SpellSpec.Glitter.BLUE], 10.0)
+					and is_equal_approx(golem_hits[SpellSpec.Glitter.YELLOW], 10.0),
+				"Red does nothing to the Boiler Golem, Green does half, Blue and Yellow do full")
+			# A wet golem takes double from Yellow.
+			school_golem.hp = school_golem.max_hp
+			school_golem.wet = 5.0
+			school_golem.frozen = 0.0
+			school_golem.take_hit(DamageInfo.make(4.0, SpellSpec.Glitter.YELLOW,
+				school_golem.global_position, null, null))
+			_check(is_equal_approx(school_golem.max_hp - school_golem.hp, 8.0),
+				"Yellow hits a wet Boiler Golem for double (%.1f)" % (school_golem.max_hp - school_golem.hp))
+			school_golem.wet = 0.0
+			_check(school_golem.henchmen_left() == BossHenchmen.GROUP_SIZE,
+				"the Boiler Golem wakes with a group of goblin henchmen (%d)" % school_golem.henchmen_left())
+			for school_hench in school_golem._henchmen.members():
+				if school_hench != null and is_instance_valid(school_hench):
+					school_hench.queue_free()
 			await _frames(1)
-			_check(headmaster.henchmen_left() == BossHenchmen.GROUP_SIZE - 1,
-				"a fallen henchman leaves the rest of his group standing")
-			headmaster._update_statuses(BossHenchmen.GROUP_INTERVAL + 0.1)
-			_check(headmaster.henchmen_left() > BossHenchmen.GROUP_SIZE - 1
-					and headmaster.henchmen_left() <= BossHenchmen.MAX_ALIVE,
-				"the Paper Headmaster calls in more henchmen when the interval passes (%d)" % headmaster.henchmen_left())
-			headmaster._update_statuses(BossHenchmen.GROUP_INTERVAL + 0.1)
-			headmaster._update_statuses(BossHenchmen.GROUP_INTERVAL + 0.1)
-			_check(headmaster.henchmen_left() == BossHenchmen.MAX_ALIVE,
-				"henchmen stop coming at the cap (%d)" % headmaster.henchmen_left())
-			headmaster._update_statuses(BossHenchmen.GROUP_INTERVAL + 0.1)
-			_check(headmaster.henchmen_left() == BossHenchmen.MAX_ALIVE,
-				"no more henchmen come while the cap is full")
-			for head_gang_hench in headmaster._henchmen.members():
-				if head_gang_hench != null and is_instance_valid(head_gang_hench):
-					head_gang_hench.queue_free()
-			await _frames(1)
-			_check(headmaster.henchmen_left() == 0, "the north hall clears when its henchmen fall")
-			headmaster._update_statuses(BossHenchmen.GROUP_INTERVAL - 1.0)
-			_check(headmaster.henchmen_left() == 0,
-				"the fallen group waits for the next interval to come back")
-			headmaster._update_statuses(1.5)
-			_check(headmaster.henchmen_left() == BossHenchmen.GROUP_SIZE,
-				"a fresh group of henchmen comes back after the interval (%d)" % headmaster.henchmen_left())
-			for head_gang_hench in headmaster._henchmen.members():
-				if head_gang_hench != null and is_instance_valid(head_gang_hench):
-					head_gang_hench.queue_free()
-			await _frames(1)
-			# Her cover stacks block direct hits while they stand.
-			var head_shield_before: float = headmaster.hp
-			headmaster.take_hit(DamageInfo.make(50.0, SpellSpec.Glitter.SILVER,
-				headmaster.global_position, null, null))
-			_check(is_equal_approx(headmaster.hp, head_shield_before) and headmaster.is_shielded(),
-				"stacks of books block her hits until they burn or break")
-			# She throws paper planes and rolls a globe across the floor.
-			headmaster._throw_planes()
-			var head_planes := 0
-			for head_child in school.get_children():
-				if head_child is PaperPlane and not head_child.is_queued_for_deletion():
-					head_planes += 1
-			_check(head_planes == 3, "the Paper Headmaster throws paper planes (%d)" % head_planes)
-			for head_child in school.get_children():
-				if head_child is PaperPlane:
-					head_child.queue_free()
-			await _alive()
-			# Clear every drop she could reach at the roll spot before she stands there:
-			# a heart pulled in at the same moment as the globe would heal the hit back.
-			var head_globe_spot := Vector3(-15.0, 0.25, -22.0)
-			for head_group in ["heart_sticker", "heart_container", "glitter_drop"]:
-				for head_pickup in get_tree().get_nodes_in_group(head_group):
-					if (head_pickup as Node3D).global_position.distance_to(head_globe_spot) < Pickup.MAGNET_RADIUS + 1.0:
-						head_pickup.queue_free()
-			for head_pickup in _component_drops():
-				if head_pickup.global_position.distance_to(head_globe_spot) < Pickup.MAGNET_RADIUS + 1.0:
-					head_pickup.queue_free()
+			# A stomp lands on her and leaves a puddle; its furnace fires three embers.
+			school_golem._slam_air = false
+			school_golem.global_position = Vector3(0.0, 0.1, -25.2)
+			player.global_position = Vector3(0.0, 0.25, -25.2)
+			player.velocity = Vector3.ZERO
 			await _frames(2)
-			player.global_position = head_globe_spot
+			GameState.invuln_timer = 0.0
+			GameState.hp = GameState.max_hp()
+			var school_hp_before: float = GameState.hp
+			var school_puddles_before := school_golem.puddle_count()
+			school_golem._land_slam()
+			await _frames(2)
+			_check(GameState.hp < school_hp_before,
+				"the Boiler Golem's stomp hurts her up close (%.0f to %.0f hp)" % [school_hp_before, GameState.hp])
+			_check(school_golem.puddle_count() == school_puddles_before + 1
+					and school_golem.puddle_count() <= BoilerGolem.MAX_PUDDLES,
+				"the stomp leaves a scalding puddle (%d)" % school_golem.puddle_count())
+			player.global_position = Vector3(0.0, 0.25, -21.8)
 			player.velocity = Vector3.ZERO
-			GameState.invuln_timer = 0.0
-			GameState.hp = GameState.max_hp()
-			var head_globe_hp_before: float = GameState.hp
-			headmaster._roll_globe()
-			var head_globe_count := 0
-			var head_globe_roll: Node3D = null
-			for head_globe_node in get_tree().get_nodes_in_group("globe_roll"):
-				if school.is_ancestor_of(head_globe_node):
-					head_globe_count += 1
-					head_globe_roll = head_globe_node
-			_check(head_globe_count == 1, "the Paper Headmaster rolls a globe across the floor (%d)" % head_globe_count)
-			# A hit stop from a burning prop breaking elsewhere slow the globe, so give the
-			# roll plenty of frames to reach her.
-			var head_globe_seen := ""
-			for head_try in 600:
-				await _frames(1)
-				if is_instance_valid(head_globe_roll):
-					head_globe_seen = "frame %d globe %s bounces %d life %.2f dir %s" % [head_try, str(head_globe_roll.global_position), head_globe_roll.bounces, head_globe_roll.life, str(head_globe_roll.direction)]
-				if GameState.hp < head_globe_hp_before:
-					break
-			_check(GameState.hp < head_globe_hp_before,
-				"the rolling globe hurts her (%.0f to %.0f hp, running %s, invuln %.1f, player %s, %s)" % [head_globe_hp_before, GameState.hp, str(GameState.running), GameState.invuln_timer, str(player.global_position), head_globe_seen])
-			GameState.invuln_timer = 0.0
-			GameState.hp = GameState.max_hp()
-			# Blockers never burn, and one between a fire and the boss breaks the line.
-			var head_metal_blocker: Destructible = null
-			for head_blocker in school.arena_blockers:
-				if head_blocker != null and head_blocker.material == SpellSpec.PropMaterial.METAL:
-					head_metal_blocker = head_blocker
-					break
-			_check(head_metal_blocker != null, "metal cabinets stand between the stations")
-			if head_metal_blocker != null:
-				head_metal_blocker.ignite(0)
-				_check(not head_metal_blocker.burning, "metal cabinets never burn")
-			for head_blocker in school.arena_blockers:
-				if head_blocker != null and head_blocker.material == SpellSpec.PropMaterial.GLASS:
-					head_blocker.ignite(0)
-					_check(not head_blocker.burning, "glass never burns")
-					break
-			for head_blocker in school.arena_blockers:
-				if head_blocker != null and head_blocker.material == SpellSpec.PropMaterial.STONE:
-					head_blocker.ignite(0)
-					_check(not head_blocker.burning, "stone never burns")
-					break
-			headmaster.global_position = Vector3(-7.4, 0.1, -26.6)
-			headmaster.velocity = Vector3.ZERO
-			headmaster.burning = 0.0
-			headmaster._running = false
-			headmaster._hiding = false
-			headmaster._transitioning = false
-			headmaster._returning = false
-			headmaster._path.clear()
-			var head_block_prop := Destructible.make(school, Vector3(-7.4, 0.35, -29.0),
-				SpellSpec.PropMaterial.WOOD, Vector3(0.5, 0.7, 0.5), Color(0.6, 0.46, 0.32))
-			head_block_prop.ignite(0)
-			headmaster._fire_seen.clear()
-			headmaster._feed_from_fire()
-			_check(headmaster.burning <= 0.0 and not headmaster.is_running(),
-				"a metal cabinet between a fire and the boss breaks the line of fire")
-			head_block_prop.queue_free()
+			for school_child in school.get_children():
+				if school_child is Gravel:
+					school_child.queue_free()
 			await _frames(1)
-			# Light the west paper trail with Red: the fire spreads along the trail to
-			# the books and from them to her armour. A burning boss runs and keeps hurting.
-			headmaster.global_position = Vector3(-15.0, 0.1, -27.0)
-			headmaster.velocity = Vector3.ZERO
-			headmaster.burning = 0.0
-			headmaster._running = false
-			headmaster._hiding = true
-			headmaster._transitioning = false
-			headmaster._returning = false
-			headmaster._fire_seen.clear()
-			headmaster._path.clear()
-			headmaster.hp = headmaster.max_hp
-			player.global_position = Vector3(0.0, 0.25, -21.5)
-			player.velocity = Vector3.ZERO
-			GameState.invuln_timer = 30.0
-			var head_trail_head: Destructible = head_paper_trail[0]
-			var head_trail_sheet: Destructible = head_paper_trail[1]
-			head_trail_head.take_hit(DamageInfo.make(12.0, SpellSpec.Glitter.RED,
-				head_trail_head.global_position, null, null))
-			_check(head_trail_head.burning, "red sets the wooden head of the paper trail burning")
-			headmaster.set_physics_process(true)
-			for head_try in 240:
-				await _frames(1)
-				if headmaster.burning > 0.0:
-					break
-			_check(head_trail_sheet.broken and headmaster.burning > 0.0 and headmaster.is_running()
-					and not headmaster.is_shielded(),
-				"fire spreads along the paper trail to her armour; she runs burning")
-			var head_fire_hp: float = headmaster.hp
-			var head_fire_pos: Vector3 = headmaster.global_position
-			await _frames(36)
-			_check(headmaster.hp < head_fire_hp,
-				"a burning Paper Headmaster keeps taking damage (%.1f -> %.1f)" % [head_fire_hp, headmaster.hp])
-			_check(headmaster.global_position.distance_to(head_fire_pos) > 0.4,
-				"the burning boss runs while she takes damage (%.1f m)" % headmaster.global_position.distance_to(head_fire_pos))
-			GameState.invuln_timer = 0.0
-			GameState.hp = GameState.max_hp()
-			headmaster.set_physics_process(false)
-			# Stage 1: her paper layer burns off and she moves to the wooden desks.
-			headmaster.burning = 0.0
-			headmaster._running = false
-			headmaster.velocity = Vector3.ZERO
-			headmaster.hp = headmaster.max_hp * 0.6
-			_check(headmaster._check_layer(), "burning off the first layer starts the next stage")
-			_check(headmaster.layer_name() == "wood" and headmaster.covers_standing() == 3
-					and not headmaster._paper_parts[0].visible and headmaster._wood_parts[0].visible
-					and not headmaster._throne_parts[0].visible,
-				"her paper layer is gone and her wooden desk layer is on")
-			headmaster.global_position = Vector3(15.0, 0.1, -27.0)
-			headmaster.velocity = Vector3.ZERO
-			headmaster._path.clear()
-			headmaster._think(0.1)
-			_check(headmaster.is_hiding() and headmaster.is_shielded() and headmaster.covers_standing() == 3,
-				"at the east station three stacks of wooden desks hide her again")
-			# The wooden cover catches fire and feeds her armour.
-			var head_wood_cover: Destructible = school.stage_covers[1][1]
-			head_wood_cover.take_hit(DamageInfo.make(10.0, SpellSpec.Glitter.RED,
-				head_wood_cover.global_position, null, null))
-			_check(head_wood_cover.burning, "the wooden desks catch fire from Red")
-			headmaster._fire_seen.clear()
-			headmaster._feed_from_fire()
-			_check(headmaster.burning > 0.0 and headmaster.is_running() and not headmaster.is_shielded(),
-				"burning desks set her wooden armour on fire")
-			# Stage 2: her wooden layer burns off and only the desk throne is left.
-			headmaster.burning = 0.0
-			headmaster._running = false
-			headmaster.velocity = Vector3.ZERO
-			headmaster.hp = headmaster.max_hp * 0.3
-			_check(headmaster._check_layer(), "burning off the second layer starts the throne stage")
-			_check(headmaster.layer_name() == "throne" and headmaster.covers_standing() == 1
-					and not headmaster._wood_parts[0].visible and headmaster._throne_parts[0].visible,
-				"only her desk throne is left as armour")
-			headmaster.global_position = Vector3(0.0, 0.1, -27.1)
-			headmaster.velocity = Vector3.ZERO
-			headmaster._path.clear()
-			headmaster._think(0.1)
-			_check(headmaster.is_hiding() and headmaster.is_shielded() and headmaster.covers_standing() == 1,
-				"she hides behind her desk throne at the centre station")
-			var head_throne_shield: float = headmaster.hp
-			headmaster.take_hit(DamageInfo.make(50.0, SpellSpec.Glitter.SILVER,
-				headmaster.global_position, null, null))
-			_check(is_equal_approx(headmaster.hp, head_throne_shield), "the desk throne blocks hits while it stands")
-			var head_throne_cover: Destructible = school.stage_covers[2][0]
-			head_throne_cover.take_hit(DamageInfo.make(10.0, SpellSpec.Glitter.RED,
-				head_throne_cover.global_position, null, null))
-			_check(head_throne_cover.burning, "the desk throne catches fire from Red")
-			headmaster._fire_seen.clear()
-			headmaster._feed_from_fire()
-			_check(headmaster.burning > 0.0 and headmaster.is_running(),
-				"the burning desk throne sets her last layer on fire")
-			# Beating her ends the fight and pays a heart container and Red jars.
-			player.global_position = Vector3(0.0, 0.25, -21.5)
+			school_golem._fire_volley()
+			await _frames(1)
+			var school_embers := 0
+			for school_child in school.get_children():
+				if school_child is Gravel and not school_child.is_queued_for_deletion():
+					school_embers += 1
+			_check(school_embers == 3, "the Boiler Golem's furnace fires three hot embers (%d)" % school_embers)
+			for school_child in school.get_children():
+				if school_child is Gravel:
+					school_child.queue_free()
+			# Beating it ends the fight and pays a heart container and Red jars.
+			player.global_position = Vector3(0.0, 0.25, -22.5)
 			player.velocity = Vector3.ZERO
 			GameState.invuln_timer = 0.0
 			GameState.hp = GameState.max_hp()
-			var head_hearts_before := 0
-			for head_heart_node in get_tree().get_nodes_in_group("heart_container"):
-				if school.is_ancestor_of(head_heart_node):
-					head_hearts_before += 1
-			headmaster._henchmen.spawn_group(headmaster)
-			_check(headmaster.henchmen_left() == BossHenchmen.GROUP_SIZE,
-				"fresh henchmen guard the Paper Headmaster at the end")
-			var head_gang_helper: BossHenchmen = headmaster._henchmen
-			headmaster.take_hit(DamageInfo.make(99999.0, SpellSpec.Glitter.RED,
-				headmaster.global_position, null, null))
+			var golem_hearts_before := 0
+			for school_heart_node in get_tree().get_nodes_in_group("heart_container"):
+				if school.is_ancestor_of(school_heart_node):
+					golem_hearts_before += 1
+			school_golem._henchmen.spawn_group(school_golem)
+			var school_gang_helper: BossHenchmen = school_golem._henchmen
+			school_golem.hp = school_golem.max_hp
+			school_golem.take_hit(DamageInfo.make(99999.0, SpellSpec.Glitter.SILVER,
+				school_golem.global_position, null, null))
 			await _frames(4)
 			_check(school._boss_defeated and not school.boss_alive(),
-				"vanquishing the Paper Headmaster ends the boss fight")
-			var head_gang_left := 0
-			for head_hench_node in get_tree().get_nodes_in_group("boss_henchman"):
-				if school.is_ancestor_of(head_hench_node) and not head_hench_node.is_queued_for_deletion():
-					head_gang_left += 1
-			_check(head_gang_helper.live_count() == 0 and head_gang_left == 0,
-				"when the Paper Headmaster falls, her henchmen leave the fight")
-			var head_hearts_after := 0
-			for head_heart_node in get_tree().get_nodes_in_group("heart_container"):
-				if school.is_ancestor_of(head_heart_node):
-					head_hearts_after += 1
-			_check(head_hearts_after == head_hearts_before + 1,
-				"the beaten Paper Headmaster leaves a heart container in the north hall")
-			var head_red_rewards := 0
-			for head_jar_node in get_tree().get_nodes_in_group("glitter_drop"):
-				var head_boss_jar := head_jar_node as GlitterCache
-				if head_boss_jar != null and school.is_ancestor_of(head_boss_jar) \
-						and head_boss_jar.colour == SpellSpec.Glitter.RED and head_boss_jar.amount == 10 \
-						and head_boss_jar.global_position.distance_to(Vector3(-15.0, 0.12, -27.0)) < 4.0:
-					head_red_rewards += 1
-			_check(head_red_rewards >= 2,
-				"the beaten Paper Headmaster leaves red glitter jars in the north hall (%d)" % head_red_rewards)
+				"vanquishing the Boiler Golem ends the boss fight")
+			_check(school_gang_helper.live_count() == 0,
+				"when the Boiler Golem falls, its henchmen leave the fight")
+			var golem_hearts_after := 0
+			for school_heart_node in get_tree().get_nodes_in_group("heart_container"):
+				if school.is_ancestor_of(school_heart_node):
+					golem_hearts_after += 1
+			_check(golem_hearts_after == golem_hearts_before + 1,
+				"the beaten Boiler Golem leaves a heart container in the north hall")
+			var golem_red_jars := 0
+			for school_jar_node in get_tree().get_nodes_in_group("glitter_drop"):
+				var school_boss_jar := school_jar_node as GlitterCache
+				if school_boss_jar != null and school.is_ancestor_of(school_boss_jar) \
+						and school_boss_jar.colour == SpellSpec.Glitter.RED and school_boss_jar.amount == 10 \
+						and school_boss_jar.global_position.distance_to(Vector3(0.0, 0.12, -25.2)) < 4.0:
+					golem_red_jars += 1
+			_check(golem_red_jars >= 2,
+				"the beaten Boiler Golem leaves red glitter jars in the north hall (%d)" % golem_red_jars)
 			player.global_position = school_home
 			player.velocity = Vector3.ZERO
 			GameState.invuln_timer = 0.0
@@ -5784,6 +5369,34 @@ func _run() -> void:
 	_check(mark_ogre._sick_mark.position.y > mark_ogre._visual_top() + 0.05,
 		"an ogre's status drops sit above his head too (%.2f > %.2f)" % [mark_ogre._sick_mark.position.y, mark_ogre._visual_top()])
 	mark_ogre.queue_free()
+	# Bosses resist control: freeze and stun last much less on them.
+	var boss_goblin := _plain_goblin()
+	scene.add_child(boss_goblin)
+	boss_goblin.set_physics_process(false)
+	boss_goblin.add_to_group("boss")
+	var plain_goblin := _plain_goblin()
+	scene.add_child(plain_goblin)
+	plain_goblin.set_physics_process(false)
+	await _frames(1)
+	var freeze_spell := SpellData.new()
+	freeze_spell.element = SpellSpec.Glitter.BLUE
+	var stun_spell := SpellData.new()
+	stun_spell.element = SpellSpec.Glitter.YELLOW
+	var raw_freeze: float = ReactionTable.monster_status(SpellSpec.Glitter.BLUE).get("freeze", 0.0)
+	var raw_stun: float = ReactionTable.monster_status(SpellSpec.Glitter.YELLOW).get("stun", 0.0)
+	boss_goblin.take_hit(DamageInfo.make(0.5, SpellSpec.Glitter.BLUE, boss_goblin.global_position, null, freeze_spell))
+	plain_goblin.take_hit(DamageInfo.make(0.5, SpellSpec.Glitter.BLUE, plain_goblin.global_position, null, freeze_spell))
+	boss_goblin.take_hit(DamageInfo.make(0.5, SpellSpec.Glitter.YELLOW, boss_goblin.global_position, null, stun_spell))
+	plain_goblin.take_hit(DamageInfo.make(0.5, SpellSpec.Glitter.YELLOW, plain_goblin.global_position, null, stun_spell))
+	_check(raw_freeze > 0.0 and raw_stun > 0.0
+			and is_equal_approx(plain_goblin.frozen, raw_freeze) and is_equal_approx(plain_goblin.stunned, raw_stun)
+			and is_equal_approx(boss_goblin.frozen, raw_freeze * BaseMonster.BOSS_CONTROL_SCALE)
+			and is_equal_approx(boss_goblin.stunned, raw_stun * BaseMonster.BOSS_CONTROL_SCALE)
+			and boss_goblin.frozen <= plain_goblin.frozen * 0.5
+			and boss_goblin.stunned <= plain_goblin.stunned * 0.5,
+		"a boss freezes and stuns for much less time than a goblin (freeze %.2f vs %.2f, stun %.2f vs %.2f)" % [boss_goblin.frozen, plain_goblin.frozen, boss_goblin.stunned, plain_goblin.stunned])
+	boss_goblin.queue_free()
+	plain_goblin.queue_free()
 	await _frames(1)
 
 	_finish()

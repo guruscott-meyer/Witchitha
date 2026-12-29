@@ -153,7 +153,7 @@ func enter_room(which: String) -> void:
 		"market":
 			GameState.toast.emit("The winter market. Blue breaks glass and ceramic, not metal or stone.")
 		"hospital":
-			GameState.toast.emit("The hospital. Green softens stone and makes monsters sick.")
+			GameState.toast.emit("The hospital. Sick air makes monsters and the witch slow.")
 		"school":
 			GameState.toast.emit("The school. Red sets paper and wood on fire!")
 		_:
@@ -200,12 +200,14 @@ func _set_room(which: String) -> void:
 
 
 func _announce_suburbia() -> void:
-	## Say which town exit the playground's glitter colour has opened, if any.
-	var open_name := String(Suburbia.EXIT_NAMES.get(GameState.open_exit, ""))
-	if open_name.is_empty():
+	## Say which town exits are open, if any.
+	var open_names := PackedStringArray()
+	for which in GameState.open_exits:
+		open_names.append(String(Suburbia.EXIT_NAMES.get(which, which)))
+	if open_names.is_empty():
 		GameState.toast.emit("The streets of suburbia.")
 	else:
-		GameState.toast.emit("The streets of suburbia. %s is open." % open_name)
+		GameState.toast.emit("The streets of suburbia. Open: %s." % ", ".join(open_names))
 
 
 func _make_room(which: String) -> Node3D:

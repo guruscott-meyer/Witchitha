@@ -1,18 +1,17 @@
 class_name Laundromat extends Node3D
-## The laundromat and fire station: a town level that Yellow opens. It teaches Yellow
-## in two ways. The washing machines, dryers, lockers and boilers are metal: Yellow
-## breaks metal and other colours barely scratch it. And goblins that stand in a
-## puddle get wet, so a Yellow hit on them does double damage. The whole floor is
+## The laundromat and fire station: a town level that Blue or Green opens. It teaches
+## Yellow in two ways. The washing machines, dryers, lockers and boilers are metal:
+## Yellow breaks metal and other colours barely scratch it. And goblins that stand in
+## a puddle get wet, so a Yellow hit on them does double damage. The whole floor is
 ## 60 x 60 m, as big as the playground, so a boss fight has room. The core holds the
 ## laundry, the fire bay, a boiler room and a gear room; a ring of outer wings adds
 ## an entrance hall, a drying yard, an engine yard and a big store room. Random
 ## clutter is scattered through the wings and back rooms, so each run lays them out a
 ## little differently. The open north store room is the arena of the first boss, the
-## Boiler Golem, a giant walking boiler built from tanks and pipes. It wakes when she
-## steps in, throws hot embers, and leaps to slam the floor, leaving a scalding puddle
-## that soaks it so Yellow hits it for double. Other colours do only half damage to
-## it. It holds a few goblins, props, jars of yellow glitter, and the door leads back
-## to suburbia.
+## Copper Coil, a giant live electric coil. It has Yellow affinity: Yellow does
+## nothing to it, Red does half, and Blue and Green do full. It wakes when she steps
+## in, throws stun bolts and discharges a shock up close. It holds a few
+## goblins, props, jars of yellow glitter, and the door leads back to suburbia.
 
 ## The playable floor is 60 x 60 m, the same size as the playground.
 const SIZE := Vector2(60.0, 60.0)
@@ -77,7 +76,7 @@ var player: Girl
 var loot := {}
 var extra_props: Array[Vector3] = []
 var _goblins: Array[Goblin] = []
-var boss: BoilerGolem
+var boss: CopperCoil
 var _boss_spawned := false
 var _boss_defeated := false
 var _cleared := false
@@ -458,20 +457,20 @@ func _process(_delta: float) -> void:
 
 
 func _in_boss_arena(point: Vector3) -> bool:
-	return point.z <= BOSS_TRIGGER_Z and point.z >= BoilerGolem.ARENA_MIN_Z and absf(point.x) <= 29.2
+	return point.z <= BOSS_TRIGGER_Z and point.z >= CopperCoil.ARENA_MIN_Z and absf(point.x) <= 29.2
 
 
 func _spawn_boss() -> void:
-	## The Boiler Golem waits in the north store room. It wakes when she walks in.
+	## The Copper Coil waits in the north store room. It wakes when she walks in.
 	if _boss_spawned:
 		return
 	_boss_spawned = true
-	boss = BoilerGolem.new()
+	boss = CopperCoil.new()
 	add_child(boss)
 	boss.global_position = BOSS_SPOT
 	boss.home = BOSS_SPOT
 	boss.defeated.connect(_on_boss_defeated)
-	GameState.toast.emit("The Boiler Golem stomps out! Yellow hurts it most, and hits it double while it is wet.")
+	GameState.toast.emit("The Copper Coil hums awake! Yellow does nothing to it. Blue and Green hurt it full, and Red does half.")
 
 
 func boss_alive() -> bool:
@@ -483,11 +482,11 @@ func _on_boss_defeated() -> void:
 		return
 	_boss_defeated = true
 	DestructionManager.fanfare()
-	GameState.toast.emit("The Boiler Golem is beaten! The store room is quiet.")
-	# A prize in the middle of the arena: one heart container and two jars of Yellow.
+	GameState.toast.emit("The Copper Coil is beaten! The store room is quiet.")
+	# A prize in the middle of the arena: one heart container and two jars of Blue.
 	HeartContainer.make(self, Vector3(0.0, 0.32, -24.0), 2)
-	GlitterCache.make(self, Vector3(-2.2, 0.12, -24.5), SpellSpec.Glitter.YELLOW, 10)
-	GlitterCache.make(self, Vector3(2.2, 0.12, -24.5), SpellSpec.Glitter.YELLOW, 10)
+	GlitterCache.make(self, Vector3(-2.2, 0.12, -24.5), SpellSpec.Glitter.BLUE, 10)
+	GlitterCache.make(self, Vector3(2.2, 0.12, -24.5), SpellSpec.Glitter.BLUE, 10)
 
 
 func _build_door() -> void:
