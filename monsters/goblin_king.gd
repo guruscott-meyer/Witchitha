@@ -203,7 +203,10 @@ func _land_pogo() -> void:
         if gap <= POGO_HIT_RADIUS and absf(player.global_position.y - global_position.y) < 1.6:
             # A landing on her head carries his affinity's status, or stuns her when he has none.
             var landing_status := attack_status(ReactionTable.monster_status(SpellSpec.Glitter.YELLOW))
-            player.take_damage(GameState.PIECE_HP, landing_status)
+            var landing_element := SpellSpec.Glitter.YELLOW
+            if affinity != ReactionTable.AFFINITY_NONE:
+                landing_element = affinity
+            player.take_damage(GameState.PIECE_HP, landing_status, landing_element)
     _pogo_wait = POGO_COOLDOWN
     _attack_wait = ATTACK_GAP
 
@@ -218,7 +221,7 @@ func _fire_slingshot() -> void:
     var lob := SpellResolver.lob_velocity(origin, target, Gravel.GRAVITY, KING_SLING_SPEED)
     for angle in [-KING_SLING_SPREAD, 0.0, KING_SLING_SPREAD]:
         var shot: Vector3 = lob.rotated(Vector3.UP, float(angle))
-        Gravel.spawn(get_parent(), origin, shot, player, 0.1, 0.0, attack_status())
+        Gravel.spawn(get_parent(), origin, shot, player, 0.1, 0.0, attack_status(), attack_element())
     DestructionManager.throw_stone(origin)
     _hit_flash = 0.06
 

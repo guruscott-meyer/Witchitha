@@ -17,12 +17,15 @@ var radius := 0.1
 var damage := 0.0
 ## The status a clean hit applies, keyed as a spell hit keys it. Empty for none.
 var status: Dictionary = {}
+## The colour the stone carries, read by her affinity.
+var element := SpellSpec.Glitter.SILVER
 var _scene_root: Node3D
 var _anim: AnimationPlayer
 
 
 static func spawn(parent: Node, origin: Vector3, p_velocity: Vector3, p_target: Girl,
-		p_radius: float = 0.1, p_damage: float = 0.0, p_status: Dictionary = {}) -> void:
+		p_radius: float = 0.1, p_damage: float = 0.0, p_status: Dictionary = {},
+		p_element: int = SpellSpec.Glitter.SILVER) -> void:
 	if parent == null:
 		return
 	var gravel := Gravel.new()
@@ -31,6 +34,7 @@ static func spawn(parent: Node, origin: Vector3, p_velocity: Vector3, p_target: 
 	gravel.radius = p_radius
 	gravel.damage = p_damage
 	gravel.status = p_status
+	gravel.element = p_element
 	parent.add_child(gravel)
 	gravel.global_position = origin
 
@@ -72,5 +76,5 @@ func _physics_process(delta: float) -> void:
 
 	if target != null and is_instance_valid(target):
 		if global_position.distance_to(target.global_position + Vector3.UP * 0.4) < radius + 0.35:
-			target.take_damage(damage if damage > 0.0 else GameState.PIECE_HP, status)
+			target.take_damage(damage if damage > 0.0 else GameState.PIECE_HP, status, element)
 			queue_free()

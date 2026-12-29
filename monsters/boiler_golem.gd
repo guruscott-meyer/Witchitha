@@ -227,7 +227,7 @@ func _fire_volley() -> void:
 	for angle in [-VOLLEY_SPREAD, 0.0, VOLLEY_SPREAD]:
 		var shot_dir: Vector3 = aim.rotated(Vector3.UP, float(angle))
 		Gravel.spawn(get_parent(), origin, shot_dir * VOLLEY_SPEED + Vector3.UP * 0.5,
-			player, 0.14)
+			player, 0.14, 0.0, {}, SpellSpec.Glitter.RED)
 	DestructionManager.throw_stone(origin)
 	_hit_flash = 0.08
 
@@ -259,7 +259,7 @@ func _land_slam() -> void:
 			player.global_position.z - global_position.z).length()
 		if gap <= SLAM_HIT_RADIUS and absf(player.global_position.y - global_position.y) < 1.8:
 			# The hot slam sets her alight.
-			player.take_damage(GameState.PIECE_HP, ReactionTable.monster_status(SpellSpec.Glitter.RED))
+			player.take_damage(GameState.PIECE_HP, ReactionTable.monster_status(SpellSpec.Glitter.RED), SpellSpec.Glitter.RED)
 	_spawn_puddle()
 	_slam_wait = SLAM_COOLDOWN
 	_attack_wait = ATTACK_GAP

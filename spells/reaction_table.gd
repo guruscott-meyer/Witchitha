@@ -131,6 +131,16 @@ static func affinity_multiplier(affinity: int, element: int) -> float:
 	return 1.0
 
 
+static func player_affinity_multiplier(affinity: int, element: int) -> float:
+	## Her side of the affinity rule. With no sticker she has no affinity and takes full
+	## damage from every colour, so the base game plays as it did before. A colour
+	## sticker then reads like coloured overalls: its own colour does nothing, the
+	## half colour does half, Silver and the other two colours do full.
+	if affinity == AFFINITY_NONE:
+		return 1.0
+	return affinity_multiplier(affinity, element)
+
+
 static func affinity_colour(affinity: int) -> Color:
 	## The overalls colour that shows the affinity. No affinity is white overalls.
 	if affinity == AFFINITY_NONE:

@@ -573,11 +573,21 @@ func _near_burning_prop() -> bool:
 	return false
 
 
-func take_damage(amount: float = GameState.PIECE_HP, status: Dictionary = {}) -> void:
+func take_damage(amount: float = GameState.PIECE_HP, status: Dictionary = {}, element: int = SpellSpec.Glitter.SILVER) -> void:
 	## amount is in hit points. The default is one piece of a heart sticker.
 	## status holds the status timers the hit adds, keyed as a spell hit keys them.
+	## element is the colour of the hit, read by the affinity sticker in her book.
+	## A plain hit counts as Silver. With no sticker she takes full damage.
 	if GameState.is_invulnerable():
 		return
+	var multiplier := ReactionTable.player_affinity_multiplier(GameState.affinity, element)
+	if multiplier <= 0.0:
+		# Her affinity matches the colour: the hit does nothing, status included.
+		if not GameState.player_affinity_hint_shown:
+			GameState.player_affinity_hint_shown = true
+			GameState.toast.emit("That did nothing! Your affinity matches that colour.")
+		return
+	amount *= multiplier
 	if frozen > 0.0:
 		# A frozen witch shatters like a frozen monster: the next hit does double.
 		amount *= 2.0

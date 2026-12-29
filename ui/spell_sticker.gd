@@ -184,15 +184,20 @@ func _can_drop_data(_at_position: Vector2, data: Variant) -> bool:
 	var dragged := dict.get("sticker") as SpellSticker
 	if dragged == null or dragged == self:
 		return false
-	return get_parent() is RecipeStack
+	return get_parent() is RecipeStack or get_parent() is AffinitySlot
 
 
 func _drop_data(_at_position: Vector2, data: Variant) -> void:
 	var dict: Dictionary = data
 	var dragged := dict.get("sticker") as SpellSticker
+	if dragged == null:
+		return
 	var stack := get_parent() as RecipeStack
-	if dragged != null and stack != null:
+	if stack != null:
 		stack.sticker_dropped.emit(stack, dragged)
+	var slot := get_parent() as AffinitySlot
+	if slot != null:
+		slot.sticker_dropped.emit(slot, dragged)
 
 
 func _get_drag_data(_at_position: Vector2) -> Variant:
