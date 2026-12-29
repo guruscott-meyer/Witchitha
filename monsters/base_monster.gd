@@ -21,6 +21,13 @@ const TOAD_SMOKE_COLOUR := Color(0.45, 0.9, 0.4)
 const OVERALL_PARTS := [&"Shorts", &"HipShorts", &"Bib", &"Pocket", &"StrapLeft", &"StrapRight", &"BibStrap", &"LooseStrap"]
 ## The pocket is this much darker than the rest of the overalls.
 const POCKET_SHADE := 0.15
+## The status drops over a monster's head: one colour for each status.
+const MARK_SIZE := 0.11
+const MARK_GAP := 0.22
+const BURN_MARK := Color(1.0, 0.55, 0.2)
+const SICK_MARK := Color(0.62, 0.92, 0.4)
+const FREEZE_MARK := Color(0.65, 0.88, 1.0)
+const STUN_MARK := Color(1.0, 0.92, 0.35)
 
 var hp := 30.0
 var max_hp := 30.0
@@ -60,8 +67,12 @@ var _toad_smoke_tick := 0.0
 var _was_flashing := false
 ## A blue disc under his feet while a puddle keeps him wet.
 var _wet_mark: MeshInstance3D
-## A small green bubble over his head while he is sick.
+## A coloured drop over his head for each status he has. Sick keeps the middle drop
+## and the others sit beside it, so a boss that moves _sick_mark carries all of them.
 var _sick_mark: MeshInstance3D
+var _burn_mark: MeshInstance3D
+var _stun_mark: MeshInstance3D
+var _freeze_mark: MeshInstance3D
 
 
 func _ready() -> void:
@@ -75,9 +86,18 @@ func _ready() -> void:
 	_build()
 	_wet_mark = Grey.mesh_cylinder(self, Vector3(0.0, 0.04, 0.0), 0.38, 0.02, Color(0.45, 0.72, 0.9))
 	_wet_mark.visible = false
-	_sick_mark = Grey.mesh_sphere(self, Vector3(0.0, 1.0, 0.0), 0.11, Color(0.62, 0.92, 0.4))
-	_sick_mark.material_override = Grey.mat(Color(0.62, 0.92, 0.4), true, 0.8)
-	_sick_mark.visible = false
+	# The drops sit clear of his head: the highest point of his look plus the drop
+	# radius. A goblin's head reaches past 1.0, so a fixed height hid the drop in it.
+	var mark_y := _visual_top() + MARK_SIZE * 2.0
+	_sick_mark = Grey.mesh_sphere(self, Vector3(MARK_GAP * 0.5, mark_y, 0.0), MARK_SIZE, SICK_MARK)
+	_sick_mark.material_override = Grey.mat(SICK_MARK, true, 0.8)
+	_burn_mark = Grey.mesh_sphere(self, Vector3(MARK_GAP * 1.5, mark_y, 0.0), MARK_SIZE, BURN_MARK)
+	_burn_mark.material_override = Grey.mat(BURN_MARK, true, 0.9)
+	_stun_mark = Grey.mesh_sphere(self, Vector3(-MARK_GAP * 0.5, mark_y, 0.0), MARK_SIZE, STUN_MARK)
+	_stun_mark.material_override = Grey.mat(STUN_MARK, true, 0.9)
+	_freeze_mark = Grey.mesh_sphere(self, Vector3(-MARK_GAP * 1.5, mark_y, 0.0), MARK_SIZE, FREEZE_MARK)
+	_freeze_mark.material_override = Grey.mat(FREEZE_MARK, true, 0.9)
+	_sync_marks()
 	# toads are capped separately and update slower (§14.6)
 	if not is_in_group("toad"):
 		set_physics_process(true)
@@ -117,6 +137,46 @@ func _overall_colour(part: StringName) -> Color:
 	if part == &"Pocket":
 		return colour.darkened(POCKET_SHADE)
 	return colour
+
+
+func _visual_top() -> float:
+	## The highest point of his look above his feet. Status drops sit above this, so
+	## they never hide inside his head.
+	var top := 0.8
+	if _scene_root == null:
+		return top
+	for node in _scene_root.find_children("*", "MeshInstance3D", true, false):
+		var mi := node as MeshInstance3D
+		if mi.mesh == null:
+			continue
+		var box := mi.mesh.get_aabb()
+		for corner in 8:
+			var at: Vector3 = mi.global_transform * box.get_endpoint(corner)
+			top = maxf(top, at.y - global_position.y)
+	return top
+
+
+func _sync_marks() -> void:
+	## One coloured drop over his head for each status he has: orange for burn, green
+	## for sick, light blue for frozen and yellow for stunned. The drops sit beside the
+	## sick drop and follow its height and size, so a boss's drops grow with him.
+	if _sick_mark == null:
+		return
+	_sick_mark.visible = poisoned > 0.0
+	var lift: Vector3 = _sick_mark.position
+	var grow: Vector3 = _sick_mark.scale
+	if _burn_mark != null:
+		_burn_mark.position = Vector3(lift.x + MARK_GAP * grow.x, lift.y, lift.z)
+		_burn_mark.scale = grow
+		_burn_mark.visible = burning > 0.0
+	if _stun_mark != null:
+		_stun_mark.position = Vector3(lift.x - MARK_GAP * grow.x, lift.y, lift.z)
+		_stun_mark.scale = grow
+		_stun_mark.visible = stunned > 0.0
+	if _freeze_mark != null:
+		_freeze_mark.position = Vector3(lift.x - MARK_GAP * 2.0 * grow.x, lift.y, lift.z)
+		_freeze_mark.scale = grow
+		_freeze_mark.visible = frozen > 0.0 and not dead
 
 
 func _physics_process(delta: float) -> void:
@@ -195,8 +255,7 @@ func _update_statuses(delta: float) -> void:
 		poisoned -= delta
 		if poisoned <= 0.0:
 			poisoned = 0.0
-			if _sick_mark != null:
-				_sick_mark.visible = false
+	_sync_marks()
 
 
 func attack_status(fallback: Dictionary = {}) -> Dictionary:
@@ -260,12 +319,11 @@ func take_hit(info: DamageInfo) -> void:
 			"poison":
 				poisoned = maxf(poisoned, value)
 				sick_now = true
+	_sync_marks()
 	if froze_now and not GameState.blue_freeze_hint_shown:
 		GameState.blue_freeze_hint_shown = true
 		GameState.toast.emit("Frozen monsters take double from the next hit!")
 	if sick_now:
-		if _sick_mark != null:
-			_sick_mark.visible = true
 		if not GameState.sick_hint_shown:
 			GameState.sick_hint_shown = true
 			GameState.toast.emit("Sick monsters move slower and attack less often!")
@@ -301,8 +359,7 @@ func apply_poison(seconds: float) -> bool:
 	## Sick air soaks into him. Returns true when he was well before, so the hint shows once.
 	var was_well := poisoned <= 0.0
 	poisoned = maxf(poisoned, seconds)
-	if _sick_mark != null:
-		_sick_mark.visible = true
+	_sync_marks()
 	return was_well
 
 

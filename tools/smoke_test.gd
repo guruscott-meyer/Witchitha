@@ -5730,6 +5730,51 @@ func _run() -> void:
 	GameState.hp = GameState.max_hp()
 	GameState.invuln_timer = invuln_keep
 
+	# ---------------------------------------------------------- monster status drops
+	print("[smoke] monsters show a drop for each status")
+	var mark_goblin := _plain_goblin()
+	scene.add_child(mark_goblin)
+	mark_goblin.set_physics_process(false)
+	await _frames(1)
+	var mark_head: float = mark_goblin._visual_top()
+	_check(mark_goblin._sick_mark.position.y > mark_head + 0.05
+			and not mark_goblin._sick_mark.visible and not mark_goblin._burn_mark.visible
+			and not mark_goblin._stun_mark.visible and not mark_goblin._freeze_mark.visible,
+		"a healthy goblin shows no status drop, and the drops sit above his head (%.2f > %.2f)" % [mark_goblin._sick_mark.position.y, mark_head])
+	for mark_element in [SpellSpec.Glitter.RED, SpellSpec.Glitter.BLUE,
+			SpellSpec.Glitter.YELLOW, SpellSpec.Glitter.GREEN]:
+		var mark_spell := SpellData.new()
+		mark_spell.element = mark_element
+		mark_goblin.take_hit(DamageInfo.make(0.5, mark_element, mark_goblin.global_position, null, mark_spell))
+	_check(mark_goblin.burning > 0.0 and mark_goblin._burn_mark.visible
+			and mark_goblin.frozen > 0.0 and mark_goblin._freeze_mark.visible
+			and mark_goblin.stunned > 0.0 and mark_goblin._stun_mark.visible
+			and mark_goblin.poisoned > 0.0 and mark_goblin._sick_mark.visible,
+		"burn, freeze, stun and sick each show their own coloured drop over a goblin")
+	_check(mark_goblin._burn_mark.position.y > mark_head + 0.05
+			and mark_goblin._freeze_mark.position.y > mark_head + 0.05
+			and mark_goblin._stun_mark.position.y > mark_head + 0.05
+			and mark_goblin._sick_mark.position.y > mark_head + 0.05,
+		"every drop sits clear of the goblin's head (head %.2f, drop %.2f)" % [mark_head, mark_goblin._burn_mark.position.y])
+	mark_goblin.burning = 0.0
+	mark_goblin.frozen = 0.0
+	mark_goblin.stunned = 0.0
+	mark_goblin.poisoned = 0.0
+	mark_goblin._sync_marks()
+	_check(not mark_goblin._burn_mark.visible and not mark_goblin._freeze_mark.visible
+			and not mark_goblin._stun_mark.visible and not mark_goblin._sick_mark.visible,
+		"the drops go away when the statuses end")
+	mark_goblin.queue_free()
+	# A big creature's drops sit above his own head, not a goblin's.
+	var mark_ogre := Ogre.new()
+	scene.add_child(mark_ogre)
+	mark_ogre.set_physics_process(false)
+	await _frames(1)
+	_check(mark_ogre._sick_mark.position.y > mark_ogre._visual_top() + 0.05,
+		"an ogre's status drops sit above his head too (%.2f > %.2f)" % [mark_ogre._sick_mark.position.y, mark_ogre._visual_top()])
+	mark_ogre.queue_free()
+	await _frames(1)
+
 	_finish()
 
 
