@@ -14,6 +14,8 @@ class_name QuarantineMatron extends BaseMonster
 
 signal defeated
 
+const SCENE := preload("res://scenes/creatures/quarantine_matron.tscn")
+
 const BOSS_HP := 1000.0
 const BOSS_SPEED := 1.9
 const BODY_SCALE := 1.3
@@ -35,12 +37,7 @@ const CLOUD_COOLDOWN := 5.0
 const CLOUD_RADIUS := 2.2
 const MAX_CLOUDS := 3
 
-const WHITE := Color(0.93, 0.94, 0.9)
-const WHITE_SHADE := Color(0.78, 0.82, 0.8)
-const GREEN_CROSS := Color(0.32, 0.76, 0.4)
-const SKIN := Color(0.94, 0.8, 0.68)
 const FLASK := Color(0.52, 0.9, 0.45)
-const SHOE := Color(0.36, 0.38, 0.42)
 
 var display_name := "The Quarantine Matron"
 ## The HUD boss bar takes this colour.
@@ -74,15 +71,15 @@ func _ready() -> void:
 	if _wet_mark != null:
 		_wet_mark.scale = Vector3(2.2, 1.0, 2.2)
 	if _sick_mark != null:
-		_sick_mark.position.y = 3.15
+		_sick_mark.position.y = 3.42
 		_sick_mark.scale = Vector3(1.7, 1.7, 1.7)
 	if home == Vector3.ZERO:
 		home = global_position
 
 
 func _build() -> void:
-	## A tall nurse in a pale uniform with a green cross and a glowing flask. Built
-	## from primitives, so she needs no scene.
+	## A tall nurse in a pale uniform with a green cross and a glowing flask. She comes
+	## from her own scene, like the other bosses.
 	var shape := CollisionShape3D.new()
 	var capsule := CapsuleShape3D.new()
 	capsule.radius = 0.5 * BODY_SCALE
@@ -90,28 +87,10 @@ func _build() -> void:
 	shape.shape = capsule
 	shape.position.y = capsule.height * 0.5
 	add_child(shape)
-	_visual = Node3D.new()
-	add_child(_visual)
-	# Shoes, long dress and apron with a green cross.
-	Grey.mesh_box(_visual, Vector3(-0.2, 0.08, 0.06), Vector3(0.26, 0.16, 0.4), SHOE)
-	Grey.mesh_box(_visual, Vector3(0.2, 0.08, 0.06), Vector3(0.26, 0.16, 0.4), SHOE)
-	Grey.mesh_cylinder(_visual, Vector3(0.0, 0.95, 0.0), 0.62, 1.7, WHITE, Vector3.ZERO, 0.34)
-	Grey.mesh_cylinder(_visual, Vector3(0.0, 0.85, 0.05), 0.42, 1.2, WHITE_SHADE, Vector3.ZERO, 0.3)
-	Grey.mesh_box(_visual, Vector3(0.0, 1.15, 0.37), Vector3(0.14, 0.46, 0.06), GREEN_CROSS)
-	Grey.mesh_box(_visual, Vector3(0.0, 1.15, 0.37), Vector3(0.44, 0.14, 0.06), GREEN_CROSS)
-	# Arms: the right one holds the flask up.
-	Grey.mesh_cylinder(_visual, Vector3(-0.66, 1.35, 0.0), 0.13, 1.0, WHITE)
-	Grey.mesh_cylinder(_visual, Vector3(0.68, 1.55, 0.16), 0.13, 1.0, WHITE, Vector3(deg_to_rad(-38.0), 0.0, 0.0))
-	Grey.mesh_sphere(_visual, Vector3(-0.68, 0.8, 0.0), 0.15, SKIN)
-	Grey.mesh_sphere(_visual, Vector3(0.68, 1.08, 0.5), 0.15, SKIN)
-	var flask := Grey.mesh_sphere(_visual, Vector3(0.68, 1.36, 0.66), 0.24, FLASK)
-	flask.material_override = Grey.mat(FLASK, true, 0.7)
-	Grey.mesh_cylinder(_visual, Vector3(0.68, 1.64, 0.66), 0.07, 0.24, GREEN_CROSS)
-	# Head, white cap, and the green cross on the cap.
-	Grey.mesh_sphere(_visual, Vector3(0.0, 2.18, 0.0), 0.34, SKIN)
-	Grey.mesh_cylinder(_visual, Vector3(0.0, 2.46, 0.0), 0.35, 0.24, WHITE, Vector3.ZERO, 0.3)
-	Grey.mesh_box(_visual, Vector3(0.0, 2.46, 0.33), Vector3(0.09, 0.2, 0.05), GREEN_CROSS)
-	Grey.mesh_box(_visual, Vector3(0.0, 2.46, 0.33), Vector3(0.22, 0.07, 0.05), GREEN_CROSS)
+	_visual = _use_visual(SCENE)
+	if _anim != null:
+		_anim.play("bob")
+		_anim.speed_scale = 1.4
 
 
 func _think(delta: float) -> void:

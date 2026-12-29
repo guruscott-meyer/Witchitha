@@ -13,6 +13,8 @@ class_name CopperCoil extends BaseMonster
 
 signal defeated
 
+const SCENE := preload("res://scenes/creatures/copper_coil.tscn")
+
 const BOSS_HP := 900.0
 const BOSS_SPEED := 2.0
 const BODY_SCALE := 1.35
@@ -35,10 +37,6 @@ const ZAP_COOLDOWN := 4.6
 ## How long the coil glows before the discharge goes off.
 const ZAP_WARN := 0.55
 
-const COPPER := Color(0.86, 0.48, 0.22)
-const COPPER_LIGHT := Color(1.0, 0.68, 0.36)
-const IRON := Color(0.3, 0.3, 0.34)
-const CERAMIC := Color(0.86, 0.84, 0.76)
 const SPARK := Color(1.0, 0.95, 0.55)
 
 var display_name := "Copper Coil"
@@ -73,7 +71,7 @@ func _ready() -> void:
 	if _wet_mark != null:
 		_wet_mark.scale = Vector3(2.2, 1.0, 2.2)
 	if _sick_mark != null:
-		_sick_mark.position.y = 3.0
+		_sick_mark.position.y = 3.3
 		_sick_mark.scale = Vector3(1.6, 1.6, 1.6)
 	if home == Vector3.ZERO:
 		home = global_position
@@ -81,7 +79,7 @@ func _ready() -> void:
 
 func _build() -> void:
 	## A tall coil of copper windings round an iron core, with a sparking electrode on
-	## each side. It is built from primitives, so it needs no scene.
+	## each side. It comes from its own scene, like the other bosses.
 	var shape := CollisionShape3D.new()
 	var capsule := CapsuleShape3D.new()
 	capsule.radius = 0.58 * BODY_SCALE
@@ -89,22 +87,10 @@ func _build() -> void:
 	shape.shape = capsule
 	shape.position.y = capsule.height * 0.5
 	add_child(shape)
-	_visual = Node3D.new()
-	add_child(_visual)
-	Grey.mesh_cylinder(_visual, Vector3(0.0, 0.16, 0.0), 0.78, 0.32, IRON)
-	Grey.mesh_cylinder(_visual, Vector3(0.0, 1.25, 0.0), 0.24, 2.3, IRON)
-	for i in 6:
-		var y := 0.42 + float(i) * 0.3
-		var r := 0.54 - float(i) * 0.035
-		Grey.mesh_cylinder(_visual, Vector3(0.0, y, 0.0), r, 0.17, COPPER if i % 2 == 0 else COPPER_LIGHT)
-		Grey.mesh_cylinder(_visual, Vector3(0.0, y + 0.15, 0.0), r * 0.62, 0.11, CERAMIC)
-	Grey.mesh_cylinder(_visual, Vector3(-0.62, 1.55, 0.0), 0.1, 1.9, COPPER)
-	Grey.mesh_cylinder(_visual, Vector3(0.62, 1.55, 0.0), 0.1, 1.9, COPPER)
-	var left_spark := Grey.mesh_sphere(_visual, Vector3(-0.62, 2.55, 0.0), 0.22, SPARK)
-	left_spark.material_override = Grey.mat(SPARK, true, 0.9)
-	var right_spark := Grey.mesh_sphere(_visual, Vector3(0.62, 2.55, 0.0), 0.22, SPARK)
-	right_spark.material_override = Grey.mat(SPARK, true, 0.9)
-	Grey.mesh_sphere(_visual, Vector3(0.0, 2.42, 0.0), 0.28, COPPER_LIGHT)
+	_visual = _use_visual(SCENE)
+	if _anim != null:
+		_anim.play("bob")
+		_anim.speed_scale = 3.0
 
 
 func _think(delta: float) -> void:

@@ -3540,6 +3540,10 @@ func _run() -> void:
 			_check(coil.max_hp > Goblin.LEADER_HP and coil.display_name == "Copper Coil"
 					and coil.is_in_group("boss") and not coil.is_in_group("goblin"),
 				"the Copper Coil is a boss with a name for the HUD and not a goblin (%.0f hp)" % coil.max_hp)
+			_check(coil._visual != null and coil._scene_root != null and coil._anim != null
+					and coil._scene_root.get_child_count() >= 10 and coil._anim.has_animation("bob")
+					and coil._sick_mark.position.y > coil._visual_top() + 0.1,
+				"the Copper Coil uses its own scene look with a bob animation, and its drops sit above it")
 			coil.set_physics_process(false)
 			# Yellow affinity: Yellow does 0, Red does half, Blue, Green and Silver do full.
 			var coil_hits := {}
@@ -4100,6 +4104,10 @@ func _run() -> void:
 			_check(matron.max_hp > Goblin.LEADER_HP and matron.display_name == "The Quarantine Matron"
 					and matron.is_in_group("boss") and not matron.is_in_group("goblin"),
 				"the Quarantine Matron is a boss with a name for the HUD and not a goblin (%.0f hp)" % matron.max_hp)
+			_check(matron._visual != null and matron._scene_root != null and matron._anim != null
+					and matron._scene_root.get_child_count() >= 10 and matron._anim.has_animation("bob")
+					and matron._sick_mark.position.y > matron._visual_top() + 0.1,
+				"the Quarantine Matron uses her own scene look with a bob animation, and her drops sit above her")
 			matron.set_physics_process(false)
 			# Green affinity: Green does 0, Blue half, Red, Yellow and Silver full.
 			var matron_hits := {}
