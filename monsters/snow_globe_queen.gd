@@ -344,7 +344,7 @@ func _burst_patch(pos: Vector3) -> void:
 	var gap := Vector2(player.global_position.x - pos.x, player.global_position.z - pos.z).length()
 	if gap <= FREEZE_RADIUS and absf(player.global_position.y - pos.y) < 1.8:
 		# Her freezing burst freezes the witch too.
-		player.take_damage(GameState.PIECE_HP, ReactionTable.monster_status(SpellSpec.Glitter.BLUE))
+		player.take_damage(GameState.PIECE_HP, ReactionTable.monster_status(SpellSpec.Glitter.BLUE), SpellSpec.Glitter.BLUE)
 
 
 func _clear_patches() -> void:

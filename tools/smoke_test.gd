@@ -5593,6 +5593,142 @@ func _run() -> void:
 	GameState.hp = GameState.max_hp()
 	GameState.invuln_timer = invuln_keep
 
+	# ---------------------------------------------------------- affinity: her patch
+	print("[smoke] her affinity patch in the spellbook")
+	for colour in [SpellSpec.Glitter.RED, SpellSpec.Glitter.GREEN, SpellSpec.Glitter.SILVER,
+			SpellSpec.Glitter.RAINBOW]:
+		ComponentPocket.add_sticker(ComponentPocket.KIND_GLITTER, colour)
+	ComponentPocket.add_sticker(ComponentPocket.KIND_CARRIER, SpellSpec.Carrier.PINCH)
+	book.close()
+	GameState.affinity = ReactionTable.AFFINITY_NONE
+	book.open(true)
+	await _frames(2)
+	var patch: AffinitySlot = book.affinity_slot
+	_check(book.is_open() and patch != null and patch.slot_sticker() == null,
+		"the affinity patch starts empty in the book")
+	# No sticker: she takes full damage from every colour, as before.
+	var plain_losses := {}
+	for element in affinity_roll:
+		GameState.invuln_timer = 0.0
+		GameState.hp = GameState.max_hp()
+		attack_player.clear_statuses()
+		var before_plain := GameState.hp
+		attack_player.take_damage(10.0, {}, element)
+		plain_losses[element] = before_plain - GameState.hp
+	_check(is_equal_approx(float(plain_losses[SpellSpec.Glitter.RED]), 10.0)
+			and is_equal_approx(float(plain_losses[SpellSpec.Glitter.BLUE]), 10.0)
+			and is_equal_approx(float(plain_losses[SpellSpec.Glitter.YELLOW]), 10.0)
+			and is_equal_approx(float(plain_losses[SpellSpec.Glitter.GREEN]), 10.0)
+			and is_equal_approx(float(plain_losses[SpellSpec.Glitter.SILVER]), 10.0),
+		"with no affinity sticker she takes full damage from every colour (%s)" % str(plain_losses.values()))
+	# Silver, rainbow and a carrier sticker are not affinities.
+	var patch_silver: SpellSticker = book.find_sticker(SpellSticker.Kind.GLITTER, SpellSpec.Glitter.SILVER)
+	var rainbow_copy: SpellSticker = book.find_sticker(SpellSticker.Kind.GLITTER, SpellSpec.Glitter.RAINBOW)
+	var patch_pinch: SpellSticker = book.find_sticker(SpellSticker.Kind.CARRIER, SpellSpec.Carrier.PINCH)
+	var patch_toasts: Array[String] = []
+	var on_patch_toast := func(text: String) -> void: patch_toasts.append(text)
+	GameState.toast.connect(on_patch_toast)
+	if patch_silver != null and rainbow_copy != null and patch_pinch != null:
+		_check(patch._can_drop_data(Vector2.ZERO, {"sticker": patch_silver}),
+			"the affinity patch takes a dropped sticker")
+		book._on_affinity_drop(patch, patch_silver)
+		book._on_affinity_drop(patch, rainbow_copy)
+		book._on_affinity_drop(patch, patch_pinch)
+		var patch_refusal := "Only red, blue, yellow or green glitter changes her affinity."
+		_check(GameState.affinity == ReactionTable.AFFINITY_NONE and patch.slot_sticker() == null
+				and patch_toasts.count(patch_refusal) == 3 and patch_silver.get_parent() is Shoebox,
+			"silver, rainbow and a carrier sticker are refused by the affinity patch (%d)" % patch_toasts.count(patch_refusal))
+	else:
+		_check(false, "the shoebox has silver, rainbow and a carrier sticker to try on the patch")
+	# A red glitter in the patch makes red her affinity.
+	var red_copy: SpellSticker = book.find_sticker(SpellSticker.Kind.GLITTER, SpellSpec.Glitter.RED)
+	_check(red_copy != null and red_copy.get_parent() is Shoebox, "a red glitter waits in the shoebox")
+	var red_copies_before := ComponentPocket.copy_count(ComponentPocket.KIND_GLITTER, SpellSpec.Glitter.RED)
+	var total_before_patch := book.sticker_total()
+	if red_copy != null:
+		book._on_affinity_drop(patch, red_copy)
+		await _frames(2)
+		_check(GameState.affinity == SpellSpec.Glitter.RED and patch.slot_sticker() == red_copy
+				and red_copy.get_parent() == patch,
+			"a red glitter in the patch makes red her affinity")
+		_check(ComponentPocket.copy_count(ComponentPocket.KIND_GLITTER, SpellSpec.Glitter.RED)
+				== red_copies_before - 1,
+			"the affinity sticker leaves the shoebox copies")
+		_check(book.sticker_total() == total_before_patch,
+			"the affinity sticker stays in the book (%d)" % book.sticker_total())
+		_check(red_copy._get_drag_data(Vector2.ZERO) == null,
+			"a sticker in the affinity patch cannot be dragged out")
+		_check(not book.move_sticker_to_box(red_copy),
+			"a sticker in the affinity patch cannot go back to the shoebox")
+		_check(book._affinity_text.text.begins_with("red affinity"),
+			"the patch says what red affinity does (%s)" % book._affinity_text.text)
+	# Red affinity: red does nothing and leaves no burn; green does half; blue and
+	# yellow do full; silver does half.
+	var patch_losses := {}
+	for element in affinity_roll:
+		GameState.invuln_timer = 0.0
+		GameState.hp = GameState.max_hp()
+		attack_player.clear_statuses()
+		var before_patch := GameState.hp
+		attack_player.take_damage(10.0, ReactionTable.monster_status(element), element)
+		patch_losses[element] = before_patch - GameState.hp
+		if element == SpellSpec.Glitter.RED:
+			_check(attack_player.burning <= 0.0, "red affinity takes no burn from a red hit")
+	_check(is_equal_approx(float(patch_losses[SpellSpec.Glitter.RED]), 0.0)
+			and is_equal_approx(float(patch_losses[SpellSpec.Glitter.GREEN]), 5.0)
+			and is_equal_approx(float(patch_losses[SpellSpec.Glitter.BLUE]), 10.0)
+			and is_equal_approx(float(patch_losses[SpellSpec.Glitter.YELLOW]), 10.0)
+			and is_equal_approx(float(patch_losses[SpellSpec.Glitter.SILVER]), 5.0),
+		"red affinity: red 0, green 5, blue 10, yellow 10, silver 5 from a 10 hit (%s)" % str(patch_losses.values()))
+	# The hint that her affinity matched the hit shows once.
+	GameState.player_affinity_hint_shown = false
+	patch_toasts.clear()
+	GameState.invuln_timer = 0.0
+	GameState.hp = GameState.max_hp()
+	attack_player.take_damage(5.0, {}, SpellSpec.Glitter.RED)
+	GameState.invuln_timer = 0.0
+	attack_player.take_damage(5.0, {}, SpellSpec.Glitter.RED)
+	var own_hint := "That did nothing! Your affinity matches that colour."
+	_check(GameState.player_affinity_hint_shown and patch_toasts.count(own_hint) == 1,
+		"a hit that matches her affinity shows the hint once (%d)" % patch_toasts.count(own_hint))
+	# A new colour on the patch replaces the old sticker, with the same warning.
+	Settings.set_skip_replace_warning(false)
+	var green_copy: SpellSticker = book.find_sticker(SpellSticker.Kind.GLITTER, SpellSpec.Glitter.GREEN)
+	_check(green_copy != null and green_copy.get_parent() is Shoebox, "a green glitter waits in the shoebox")
+	if green_copy != null:
+		book._on_affinity_drop(patch, green_copy)
+		await _frames(2)
+		_check(book.has_replace_prompt() and book.replace_prompt_text()
+				== "Green glitter will replace red glitter. Are you sure you want to do this?",
+			"dropping a second colour on the patch opens the replace warning (%s)" % book.replace_prompt_text())
+		_check(GameState.affinity == SpellSpec.Glitter.RED and patch.slot_sticker() == red_copy
+				and green_copy.get_parent() is Shoebox,
+			"nothing changes while the replacement warning is open")
+		book.cancel_replace()
+		await _frames(2)
+		_check(not book.has_replace_prompt() and GameState.affinity == SpellSpec.Glitter.RED,
+			"Cancel keeps the old colour as her affinity")
+		book._on_affinity_drop(patch, green_copy)
+		await _frames(2)
+		book.accept_replace()
+		await _frames(2)
+		_check(GameState.affinity == SpellSpec.Glitter.GREEN and patch.slot_sticker() == green_copy,
+			"Replace makes green her affinity")
+		_check(not book.has_replace_prompt() and (red_copy == null or not is_instance_valid(red_copy)),
+			"the covered affinity sticker is gone for good")
+		_check(book._affinity_text.text.begins_with("green affinity"),
+			"the patch words follow the new colour (%s)" % book._affinity_text.text)
+	Settings.set_skip_replace_warning(false)
+	Settings.save_settings()
+	GameState.affinity = ReactionTable.AFFINITY_NONE
+	GameState.player_affinity_hint_shown = false
+	GameState.toast.disconnect(on_patch_toast)
+	book.close()
+	await _frames(2)
+	attack_player.clear_statuses()
+	GameState.hp = GameState.max_hp()
+	GameState.invuln_timer = invuln_keep
+
 	_finish()
 
 

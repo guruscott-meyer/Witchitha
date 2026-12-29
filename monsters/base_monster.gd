@@ -206,6 +206,14 @@ func attack_status(fallback: Dictionary = {}) -> Dictionary:
 	return fallback
 
 
+func attack_element() -> int:
+	## The colour his attacks carry for her affinity: his overall colour, or Silver
+	## for the plain blow of white overalls.
+	if affinity != ReactionTable.AFFINITY_NONE:
+		return affinity
+	return SpellSpec.Glitter.SILVER
+
+
 func hit_multiplier(_info: DamageInfo) -> float:
 	## A shield or a shell turns part of a hit away. Most monsters take all of it.
 	return 1.0

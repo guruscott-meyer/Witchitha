@@ -193,7 +193,7 @@ func _club_strike() -> void:
 	if to_player.normalized().dot(forward) < 0.2:
 		return
 	# The club is a heavy blow: it stuns her for a moment.
-	player.take_damage(GameState.PIECE_HP * HIT_PIECES, ReactionTable.monster_status(SpellSpec.Glitter.YELLOW))
+	player.take_damage(GameState.PIECE_HP * HIT_PIECES, ReactionTable.monster_status(SpellSpec.Glitter.YELLOW), SpellSpec.Glitter.YELLOW)
 	DestructionManager.spawn_flash(player.global_position + Vector3.UP * 0.5, Color(0.95, 0.82, 0.62), 0.3)
 
 
@@ -206,7 +206,7 @@ func _hurl_rock() -> void:
 	# The rock falls in flight, so it leaves on the arc that lands on her, however far.
 	var velocity := SpellResolver.lob_velocity(hand, target, Gravel.GRAVITY, ROCK_SPEED)
 	Gravel.spawn(get_parent(), hand, velocity, player, ROCK_RADIUS,
-		GameState.PIECE_HP * HIT_PIECES)
+		GameState.PIECE_HP * HIT_PIECES, {}, SpellSpec.Glitter.YELLOW)
 	DestructionManager.hurl(hand)
 	# a small flash at the hand, so the throw is easy to see coming
 	DestructionManager.spawn_flash(hand, Color(0.7, 0.66, 0.58), 0.14)

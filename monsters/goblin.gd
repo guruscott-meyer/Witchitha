@@ -582,7 +582,7 @@ func _rope_strike() -> void:
 		return
 	if global_position.distance_to(player.global_position) > rope_range() + 0.4:
 		return
-	player.take_damage(GameState.PIECE_HP, attack_status())
+	player.take_damage(GameState.PIECE_HP, attack_status(), attack_element())
 
 
 func hit_multiplier(info: DamageInfo) -> float:
@@ -656,10 +656,11 @@ func throw_gravel() -> void:
 	if kind == Kind.SLINGSHOT:
 		# The stone falls in flight, so it leaves on the arc that lands on her, however far.
 		var sling := SpellResolver.lob_velocity(origin, target, Gravel.GRAVITY, SLINGSHOT_SPEED)
-		Gravel.spawn(get_parent(), origin, sling, player, 0.1, 0.0, attack_status())
+		Gravel.spawn(get_parent(), origin, sling, player, 0.1, 0.0, attack_status(),
+			attack_element())
 	else:
 		Gravel.spawn(get_parent(), origin, dir * 13.0 + Vector3.UP * 2.0, player, 0.1, 0.0,
-			attack_status())
+			attack_status(), attack_element())
 	DestructionManager.throw_stone(origin)
 	# a little wind-up, so the throw is readable
 	_hit_flash = 0.06
