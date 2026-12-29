@@ -162,21 +162,23 @@ func _sync_marks() -> void:
 	## sick drop and follow its height and size, so a boss's drops grow with him.
 	if _sick_mark == null:
 		return
-	_sick_mark.visible = poisoned > 0.0
+	# A dead monster or one that turned into a toad shows no drop at all.
+	var alive := not dead
+	_sick_mark.visible = alive and poisoned > 0.0
 	var lift: Vector3 = _sick_mark.position
 	var grow: Vector3 = _sick_mark.scale
 	if _burn_mark != null:
 		_burn_mark.position = Vector3(lift.x + MARK_GAP * grow.x, lift.y, lift.z)
 		_burn_mark.scale = grow
-		_burn_mark.visible = burning > 0.0
+		_burn_mark.visible = alive and burning > 0.0
 	if _stun_mark != null:
 		_stun_mark.position = Vector3(lift.x - MARK_GAP * grow.x, lift.y, lift.z)
 		_stun_mark.scale = grow
-		_stun_mark.visible = stunned > 0.0
+		_stun_mark.visible = alive and stunned > 0.0
 	if _freeze_mark != null:
 		_freeze_mark.position = Vector3(lift.x - MARK_GAP * 2.0 * grow.x, lift.y, lift.z)
 		_freeze_mark.scale = grow
-		_freeze_mark.visible = frozen > 0.0 and not dead
+		_freeze_mark.visible = alive and frozen > 0.0
 
 
 func _physics_process(delta: float) -> void:
@@ -367,6 +369,7 @@ func _defeat(info: DamageInfo) -> void:
 	if dead:
 		return
 	dead = true
+	_sync_marks()
 	remove_from_group("monster")
 	# Either ending pays: loot lands where he stood. A boss pays a full reward.
 	DestructionManager.drop_monster_loot(global_position, is_in_group("boss"))

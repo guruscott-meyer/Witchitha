@@ -5764,6 +5764,17 @@ func _run() -> void:
 	_check(not mark_goblin._burn_mark.visible and not mark_goblin._freeze_mark.visible
 			and not mark_goblin._stun_mark.visible and not mark_goblin._sick_mark.visible,
 		"the drops go away when the statuses end")
+	# A monster that dies, or turns into a toad, hides every drop.
+	mark_goblin.burning = 2.0
+	mark_goblin.frozen = 2.0
+	mark_goblin.stunned = 2.0
+	mark_goblin.poisoned = 2.0
+	mark_goblin.toading = 1.0
+	mark_goblin._sync_marks()
+	mark_goblin._defeat(null)
+	_check(not mark_goblin._burn_mark.visible and not mark_goblin._freeze_mark.visible
+			and not mark_goblin._stun_mark.visible and not mark_goblin._sick_mark.visible,
+		"a monster that turns into a toad hides every status drop")
 	mark_goblin.queue_free()
 	# A big creature's drops sit above his own head, not a goblin's.
 	var mark_ogre := Ogre.new()
