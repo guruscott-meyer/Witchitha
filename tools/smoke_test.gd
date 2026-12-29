@@ -5643,8 +5643,8 @@ func _run() -> void:
 	# A red glitter in the patch makes red her affinity.
 	var red_copy: SpellSticker = book.find_sticker(SpellSticker.Kind.GLITTER, SpellSpec.Glitter.RED)
 	_check(red_copy != null and red_copy.get_parent() is Shoebox, "a red glitter waits in the shoebox")
-	var red_copies_before := ComponentPocket.copy_count(ComponentPocket.KIND_GLITTER, SpellSpec.Glitter.RED)
-	var total_before_patch := book.sticker_total()
+	var red_copies_before: int = ComponentPocket.copy_count(ComponentPocket.KIND_GLITTER, SpellSpec.Glitter.RED)
+	var total_before_patch: int = book.sticker_total()
 	if red_copy != null:
 		book._on_affinity_drop(patch, red_copy)
 		await _frames(2)
