@@ -1,35 +1,26 @@
 class_name School extends Node3D
-## The school: a big town level that Red opens. It teaches Red with wood and paper.
-## Paper breaks at once, and both paper and wood catch fire. Fire spreads to nearby
-## paper and wood, so a row of desks and books can burn down together. Metal, stone,
-## glass and ceramic do not burn. The 60 x 60 m school has a nine-desk classroom, a
-## three-table art room, a library and a science and music room, with an assembly
+## The school: a big town level that Blue or Yellow opens. It teaches Red with wood
+## and paper. Paper breaks at once, and both paper and wood catch fire. Fire spreads to
+## nearby paper and wood, so a row of desks and books can burn down together. Metal,
+## stone, glass and ceramic do not burn. The 60 x 60 m school has a nine-desk classroom,
+## a three-table art room, a library and a science and music room, with an assembly
 ## hall at the south, a sports hall to the west, a canteen to the east and a big hall
 ## across the north. Random clutter is scattered in the back rooms and the new wings,
 ## so each run lays them out a little differently. It holds a few goblins, classroom
 ## and art props, jars of red glitter, and the door leads back to suburbia.
 ##
-## The north hall is the arena of the fourth boss, the Paper Headmaster: a giant
-## goblin teacher in armour made of books, posters and wooden desks. She hides behind
-## stacks of books and desks. The witch lights a paper trail with Red, and the fire
-## spreads to the boss's armour; a burning boss keeps taking damage and runs across
-## the hall while the witch keeps the fire on her. She throws paper planes and rolls
-## a globe across the floor. Metal cabinets, glass cases and stone busts never burn
-## and break the line of fire, so each stage needs a new trail. Each stage burns off
-## a layer: first paper, then wood, then her desk throne.
+## The north hall is the arena of the school boss, the Boiler Golem: a giant walking
+## boiler in boiler iron with Red affinity. Red does nothing to it, Green does half,
+## and Blue and Yellow do full. It throws hot embers and stomps the floor, leaving a
+## scalding puddle that soaks it, so a Yellow hit does double while it is wet.
 
 const SIZE := Vector2(60.0, 60.0)
 const ENTRY := Vector3(0.0, 0.2, 27.8)
 const ENTRY_LOOK := Vector3(0.0, 1.4, -7.0)
 const LEVEL_ID := "school"
 const GOBLIN_COUNT := 6
-## The north hall is the Paper Headmaster's arena. She wakes when she steps in.
-const BOSS_SPOT := Vector3(-15.0, 0.1, -27.0)
-## The arena has three stage stations and three trails, and ten non-burning blockers:
-## two columns of two metal cabinets, a glass case and a stone bust, plus two corners.
-const ARENA_COVER_GROUPS := 3
-const ARENA_TRAILS := 3
-const ARENA_BLOCKERS := 10
+## The north hall is the Boiler Golem's arena. It wakes when she steps in.
+const BOSS_SPOT := Vector3(0.0, 0.1, -25.2)
 const WOOD_PROPS := 32
 const PAPER_PROPS := 26
 const CERAMIC_PROPS := 6
@@ -115,14 +106,9 @@ var player: Girl
 var loot := {}
 var extra_props: Array[Vector3] = []
 var _goblins: Array[Goblin] = []
-var boss: PaperHeadmaster
+var boss: BoilerGolem
 var _boss_spawned := false
 var _boss_defeated := false
-## The Paper Headmaster's arena: the cover stacks for each stage, the trails that lead
-## to them, and the metal, glass and stone blockers that never burn.
-var stage_covers: Array = []
-var stage_trails: Array = []
-var arena_blockers: Array[Destructible] = []
 var _cleared := false
 
 
@@ -464,82 +450,20 @@ func _build_canteen() -> void:
 
 
 func _build_north_hall() -> void:
-	## North wing. The Paper Headmaster's arena: three stage stations, each with a
-	## hiding place and its own paper trail led by a wooden crate. Metal cabinets,
-	## glass cases and stone busts stand between the stations and never burn.
+	## North wing and the Boiler Golem's arena. A few heavy lockers stand at the
+	## corners, clear of the middle and of the doorways back to the library.
 	_build_boss_arena()
 	Grey.label(self, "north hall", Vector3(0.0, 3.4, -29.5), 30, Color(1.0, 0.95, 0.84))
 
 
 func _build_boss_arena() -> void:
-	# Stage 0 (paper): three tall stacks of books at the west station, and a trail of
-	# paper sheets from a wooden crate in the west lane to the stacks.
-	var west: Vector3 = PaperHeadmaster.STAGE_SPOTS[0]
-	var paper_cover: Array[Destructible] = []
-	for i in 3:
-		var dx: float = float(i - 1) * 1.1
-		var stack_colour: Color = BOOK_COLOURS[i % BOOK_COLOURS.size()]
-		stack_colour = stack_colour.lerp(PAPER, 0.35)
-		var stack := Destructible.make(self, Vector3(west.x + dx, 0.75, -25.6),
-			SpellSpec.PropMaterial.PAPER, Vector3(0.75, 1.5, 0.6), stack_colour)
-		paper_cover.append(stack)
-	stage_covers.append(paper_cover)
-	stage_trails.append(_build_trail(Vector3(-23.2, 0.35, -25.4),
-		[Vector3(-21.2, 0.05, -25.7), Vector3(-19.4, 0.05, -25.9), Vector3(-18.0, 0.05, -24.7)]))
-
-	# Stage 1 (wood): three stacks of wooden desks at the east station, and its trail.
-	var east: Vector3 = PaperHeadmaster.STAGE_SPOTS[1]
-	var wood_cover: Array[Destructible] = []
-	for i in 3:
-		var dx: float = float(i - 1) * 1.1
-		var desk_colour: Color = WOOD if i % 2 == 0 else WOOD_LIGHT
-		var desk := Destructible.make(self, Vector3(east.x + dx, 0.6, -25.6),
-			SpellSpec.PropMaterial.WOOD, Vector3(0.9, 1.2, 0.62), desk_colour)
-		wood_cover.append(desk)
-	stage_covers.append(wood_cover)
-	stage_trails.append(_build_trail(Vector3(23.2, 0.35, -25.4),
-		[Vector3(21.2, 0.05, -25.7), Vector3(19.4, 0.05, -25.9), Vector3(18.0, 0.05, -24.7)]))
-
-	# Stage 2 (desk throne): one big wooden desk throne in the centre, and its trail.
-	var centre: Vector3 = PaperHeadmaster.STAGE_SPOTS[2]
-	var throne_cover: Array[Destructible] = []
-	throne_cover.append(Destructible.make(self, Vector3(centre.x, 0.75, -25.55),
-		SpellSpec.PropMaterial.WOOD, Vector3(2.2, 1.5, 0.85), WOOD_DARK))
-	stage_covers.append(throne_cover)
-	stage_trails.append(_build_trail(Vector3(4.2, 0.35, -24.2),
-		[Vector3(1.7, 0.05, -24.7), Vector3(0.5, 0.05, -24.85)]))
-
-	# Non-burning blockers: two columns between the stations, plus one in each corner.
-	# They never burn and break the line of fire.
-	for bx in [-7.4, 7.4]:
-		_arena_blocker(Vector3(bx, 1.0, -28.0), SpellSpec.PropMaterial.METAL, Vector3(1.3, 2.0, 0.7), LOCKER)
-		_arena_blocker(Vector3(bx, 1.0, -26.7), SpellSpec.PropMaterial.METAL, Vector3(1.3, 2.0, 0.7), METAL)
-		_arena_blocker(Vector3(bx, 0.55, -25.6), SpellSpec.PropMaterial.GLASS, Vector3(0.9, 1.1, 0.65), GLASS)
-		_arena_blocker(Vector3(bx, 0.45, -24.5), SpellSpec.PropMaterial.STONE, Vector3(0.8, 0.9, 0.8), STONE)
-	_arena_blocker(Vector3(-27.0, 0.6, -28.8), SpellSpec.PropMaterial.STONE, Vector3(0.7, 1.2, 0.7), STONE_LIGHT)
-	_arena_blocker(Vector3(27.0, 0.55, -28.6), SpellSpec.PropMaterial.GLASS, Vector3(0.8, 1.1, 0.6), GLASS)
-
-
-func _build_trail(head_pos: Vector3, sheet_spots: Array) -> Array[Destructible]:
-	## A trail: a wooden crate at the head (Red sets wood burning) followed by paper
-	## sheets on the floor, close enough for fire to spread from one to the next.
-	var trail: Array[Destructible] = []
-	trail.append(Destructible.make(self, head_pos, SpellSpec.PropMaterial.WOOD,
-		Vector3(0.8, 0.7, 0.6), WOOD_LIGHT.lerp(WOOD, 0.3)))
-	for i in sheet_spots.size():
-		var spot: Vector3 = sheet_spots[i]
-		var sheet_colour: Color = PAPER
-		if i % 2 != 0:
-			sheet_colour = BOOK_COLOURS[i % BOOK_COLOURS.size()]
-			sheet_colour = sheet_colour.lerp(PAPER, 0.45)
-		trail.append(Destructible.make(self, spot, SpellSpec.PropMaterial.PAPER,
-			Vector3(0.42, 0.08, 0.34), sheet_colour))
-	return trail
-
-
-func _arena_blocker(pos: Vector3, material: int, size: Vector3, colour: Color) -> void:
-	var prop := Destructible.make(self, pos, material, size, colour)
-	arena_blockers.append(prop)
+	## The Boiler Golem's open arena, with four heavy lockers as cover at the corners.
+	for spot in [Vector3(-24.5, 1.0, -23.2), Vector3(24.5, 1.0, -23.2),
+			Vector3(-24.5, 1.0, -28.2), Vector3(24.5, 1.0, -28.2)]:
+		var at: Vector3 = spot
+		var colour: Color = LOCKER if at.x < 0.0 else METAL
+		Grey.static_box(self, at, Vector3(1.6, 2.0, 1.2), colour)
+		Grey.mesh_box(self, at + Vector3(0.0, 1.08, 0.0), Vector3(1.8, 0.12, 1.4), WOOD_LIGHT)
 
 
 func _build_extra_props() -> void:
@@ -621,22 +545,21 @@ func _process(_delta: float) -> void:
 
 
 func _in_boss_arena(point: Vector3) -> bool:
-	return point.x >= PaperHeadmaster.ARENA_MIN_X and point.x <= PaperHeadmaster.ARENA_MAX_X \
-		and point.z >= PaperHeadmaster.ARENA_MIN_Z and point.z <= PaperHeadmaster.ARENA_MAX_Z
+	return point.x >= BoilerGolem.ARENA_MIN_X and point.x <= BoilerGolem.ARENA_MAX_X \
+		and point.z >= BoilerGolem.ARENA_MIN_Z and point.z <= BoilerGolem.ARENA_MAX_Z
 
 
 func _spawn_boss() -> void:
-	## The Paper Headmaster waits in the north hall. She wakes when the witch walks in.
+	## The Boiler Golem waits in the north hall. It wakes when the witch walks in.
 	if _boss_spawned:
 		return
 	_boss_spawned = true
-	boss = PaperHeadmaster.new()
+	boss = BoilerGolem.new()
 	add_child(boss)
 	boss.global_position = BOSS_SPOT
 	boss.home = BOSS_SPOT
-	boss.set_stage_covers(stage_covers)
 	boss.defeated.connect(_on_boss_defeated)
-	GameState.toast.emit("The Paper Headmaster wakes! Light a paper trail with Red so the fire spreads to her armour. Metal, glass and stone break the line of fire.")
+	GameState.toast.emit("The Boiler Golem stomps out! Red does nothing to it. Blue and Yellow hurt it full, and Yellow does double while it is wet.")
 
 
 func boss_alive() -> bool:
@@ -648,8 +571,8 @@ func _on_boss_defeated() -> void:
 		return
 	_boss_defeated = true
 	DestructionManager.fanfare()
-	GameState.toast.emit("The Paper Headmaster is beaten! The north hall is quiet.")
-	# A prize at the west station: one heart container and two jars of Red.
+	GameState.toast.emit("The Boiler Golem is beaten! The north hall is quiet.")
+	# A prize in the north hall: one heart container and two jars of Red.
 	HeartContainer.make(self, Vector3(BOSS_SPOT.x, 0.32, BOSS_SPOT.z), 2)
 	GlitterCache.make(self, Vector3(BOSS_SPOT.x - 2.2, 0.12, BOSS_SPOT.z), SpellSpec.Glitter.RED, 10)
 	GlitterCache.make(self, Vector3(BOSS_SPOT.x + 2.2, 0.12, BOSS_SPOT.z), SpellSpec.Glitter.RED, 10)

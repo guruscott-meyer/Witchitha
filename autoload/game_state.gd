@@ -115,10 +115,22 @@ var unlocked_twists: Array[int] = [
 	SpellSpec.Twist.TWIN,
 ]
 
-## Which town exit the playground's new glitter colour has opened: "" until she finds
-## that colour, then "hospital", "open_air_market", "school" or
-## "laundromat_fire_station".
-var open_exit := ""
+## The town exits that are open, by key: "hospital", "open_air_market", "school" or
+## "laundromat_fire_station". Each town gate has two colour locks, and breaking
+## either lock with the right colour adds its exit here for good.
+var open_exits: Array[String] = []
+
+
+func open_town_exit(which: String) -> bool:
+	## Opens a town exit for good. Returns true only the first time.
+	if open_exits.has(which):
+		return false
+	open_exits.append(which)
+	return true
+
+
+func is_town_exit_open(which: String) -> bool:
+	return open_exits.has(which)
 
 ## A potion bottle is a rare find, not a starting gift: she begins with one and can
 ## carry five. Each bottle is a page in her book, with three sticker spaces under it.
@@ -166,7 +178,7 @@ func reset_run() -> void:
 	potions = MAX_POTIONS if demo_mode else START_POTIONS
 	for i in recipes.size():
 		recipes[i] = Vector3i(-1, -1, -1)
-	open_exit = ""
+	open_exits.clear()
 	max_hearts = FULL_GAME_HEART_CONTAINERS if demo_mode else START_HEART_CONTAINERS
 	hp = max_hp()
 	hearts_lost = 0

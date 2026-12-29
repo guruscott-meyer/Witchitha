@@ -1,16 +1,18 @@
 class_name Market extends Node3D
-## The open air market: a big 60 x 60 m winter market in the snow that Blue opens. It
-## teaches Blue in three ways. Blue shatters glass at once and does double to ceramic.
-## Metal and stone are immune to Blue. And a frozen monster takes double from the next
-## hit. Sixteen stalls and a frozen fountain fill the square, and a north building adds
-## an ice house and a bakery. Outside the old walls lie a gate square, a west lane, an
-## east lane and a big open north yard. The north yard is the square of the second
-## boss, the Snow Globe Queen: a tall witch in a glass and ceramic snow globe dress,
-## with a glass staff. She freezes parts of the square with her staff, and a frozen
-## boss takes double from the next hit. Break the glass lanterns and ceramic pots
-## around the square to splash freezing water on her: a frozen Queen takes double from
-## the next Blue hit, then slides away and gets ready to freeze the square again.
-## Metal and stone stalls stay as cover and as walls she must move around. Random
+## The open air market: a big 60 x 60 m winter market in the snow that Red or Green
+## opens. It teaches Blue in three ways. Blue shatters glass at once and does double to
+## ceramic. Metal and stone are immune to Blue. And a frozen monster takes double from
+## the next hit. Sixteen stalls and a frozen fountain fill the square, and a north
+## building adds an ice house and a bakery. Outside the old walls lie a gate square, a
+## west lane, an east lane and a big open north yard. The north yard is the square of
+## the second boss, the Snow Globe Queen: a tall witch in a glass and ceramic snow
+## globe dress, with a glass staff. She has Blue affinity: Blue does nothing to her,
+## Yellow does half, and Red, Green and Silver do full. She freezes parts of the
+## square with her staff, and a frozen boss takes double from the next hit. Break the
+## glass lanterns and ceramic pots around the square to splash freezing water on her:
+## a frozen Queen takes double from the next hit that can hurt her, then slides away
+## and gets ready to freeze the square again. Metal and stone stalls stay as cover and
+## as walls she must move around. Random
 ## clutter is scattered in the clear zones of the levels, so each run lays them out a
 ## little differently. It holds a few goblins, goods to try spells on, jars of blue
 ## glitter, and the gate leads back to suburbia.
@@ -672,7 +674,7 @@ func _spawn_boss() -> void:
 	boss.global_position = BOSS_SPOT
 	boss.home = BOSS_SPOT
 	boss.defeated.connect(_on_boss_defeated)
-	GameState.toast.emit("The Snow Globe Queen wakes! Break a lantern or pot to freeze her, then hit her with Blue for double.")
+	GameState.toast.emit("The Snow Globe Queen wakes! Blue does nothing to her. Red and Green hurt her full. Break a lantern or pot to freeze her, then hit her for double.")
 
 
 func boss_alive() -> bool:

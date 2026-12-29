@@ -3,14 +3,15 @@ class_name SnowGlobeQueen extends BaseMonster
 ## a gown shaped like a snow globe: a ceramic base and a glass globe skirt edged with
 ## glass shards and ceramic plates, a ceramic bodice, and a tall glass staff.
 ##
-## Her dress is glass and ceramic, so Blue breaks her gown piece by piece as the fight
-## goes on, and every other colour does half damage. She fights in two steps:
+## She has Blue affinity: Blue does nothing to her, Yellow does half damage, and Red,
+## Green and Silver do full. Her dress is glass and ceramic and breaks piece by piece
+## as the fight goes on. She fights in two steps:
 ## - She raises her glass staff and freezes parts of the square: three rings of ice
 ##   grow on the floor, then burst and hurt her if she stands in them.
 ## - Break a glass lantern or a ceramic pot near her and freezing water splashes over
-##   her, freezing her. A frozen boss takes double from the next hit. When a Blue hit
-##   lands on her while she is frozen, it does double, the freeze breaks, and she
-##   slides away and gets ready to freeze the square again.
+##   her, freezing her. A frozen boss takes double from the next hit. When a hit that
+##   can hurt her lands while she is frozen, it does double, the freeze breaks, and
+##   she slides away and gets ready to freeze the square again.
 ##
 ## Metal and stone stalls in the square are not hers to break with Blue: they stay as
 ## cover and as walls she must move around. If she leaves the square, the Queen glides
@@ -24,8 +25,6 @@ const BOSS_HP := 900.0
 const BOSS_SPEED := 2.3
 ## The Queen is tall and slender, so she towers over the goblins.
 const BODY_SCALE := 1.25
-## Every colour except Blue does only this much of its hit to her glass and ceramic gown.
-const OTHER_DAMAGE_TAKEN := 0.5
 const KEEP_RANGE := 7.0
 ## The north yard of the winter market.
 const ARENA_MIN_X := -29.3
@@ -83,6 +82,9 @@ func _ready() -> void:
 	max_hp = BOSS_HP
 	hp = BOSS_HP
 	move_speed = BOSS_SPEED
+	# Blue affinity: Blue does nothing, Yellow does half, Red and Green do full.
+	wears_overalls = true
+	affinity = SpellSpec.Glitter.BLUE
 	tags = ["boss", "snow_globe_queen"]
 	add_to_group("boss")
 	_henchmen = BossHenchmen.new()
@@ -404,15 +406,8 @@ func freeze_from_splash(at: Vector3, seconds: float = SPLASH_FREEZE) -> bool:
 	DestructionManager.spawn_flash(global_position + Vector3.UP * 1.2, ICE, 0.5)
 	if not _splash_hint_shown:
 		_splash_hint_shown = true
-		GameState.toast.emit("Frozen! Blue does double to the Snow Globe Queen while she is frozen.")
+		GameState.toast.emit("Frozen! The next hit that can hurt the Snow Globe Queen does double.")
 	return true
-
-
-func hit_multiplier(info: DamageInfo) -> float:
-	## Her gown is glass and ceramic: Blue breaks both. Every other colour does half.
-	if info.element == SpellSpec.Glitter.BLUE:
-		return 1.0
-	return OTHER_DAMAGE_TAKEN
 
 
 func _update_dress() -> void:
@@ -435,15 +430,16 @@ func take_hit(info: DamageInfo) -> void:
 	if dead:
 		return
 	var was_frozen := frozen > 0.0
-	var was_blue := info != null and info.element == SpellSpec.Glitter.BLUE
+	# A hit of her own colour does nothing, so it never breaks the ice.
+	var landed := info != null and ReactionTable.affinity_multiplier(affinity, info.element) > 0.0
 	super.take_hit(info)
 	if dead:
 		return
 	_update_dress()
 	_sync_frozen_mark()
-	if was_frozen and was_blue:
-		# The doubled Blue hit shatters the ice. She slides away, and must be frozen
-		# again before Blue does double once more.
+	if was_frozen and landed:
+		# The doubled hit shatters the ice. She slides away, and must be frozen
+		# again before a hit does double once more.
 		frozen = 0.0
 		_sync_frozen_mark()
 		_start_slide()

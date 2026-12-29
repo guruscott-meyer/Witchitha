@@ -11,14 +11,12 @@ class_name Hospital extends Node3D
 ## wings, so each run lays them out a little differently. It holds a few goblins,
 ## hospital props, jars of green glitter, and the doors lead back to suburbia.
 ##
-## The north ward is the arena of the third boss, the Stone Doctor: a huge stone
-## golem doctor in stone armour with a stone mortar in one hand. Green softens his
-## armour, then breaks it faster, and Green hits make him sick; a sick boss moves
-## slower and attacks less often. He rolls the mortar across the floor and throws
-## glass pill bottles. Sick air hangs in the ward, and he steps onto a clean-air pad
-## to heal and clear his sickness; she must break the ceramic jar at a pad to let
-## sick air reach him again. Later he hides behind three garden statues at the north
-## wall that must be softened and broken to reach him.
+## The north ward is the arena of the hospital boss, the Quarantine Matron: a giant
+## nurse in a pale uniform with a green cross and a glowing green flask. She has Green
+## affinity: Green does nothing to her, Blue does half, and Red, Yellow and Silver do
+## full. She throws flasks that make the witch sick and lays clouds of sick air on the
+## floor. Red burns the clouds away. If the witch leaves the north ward, the Matron
+## goes home, clears her clouds and heals to full hearts.
 
 const ENTRY := Vector3(0.0, 0.2, 27.8)
 const ENTRY_LOOK := Vector3(0.0, 1.5, -6.0)
@@ -27,12 +25,8 @@ const SIZE := Vector2(60.0, 60.0)
 const LEVEL_ID := "hospital"
 const GOBLIN_COUNT := 6
 const MIASMAS := 4
-## The north ward is the Stone Doctor's arena. He wakes when she steps in.
+## The north ward is the Quarantine Matron's arena. She wakes when she steps in.
 const BOSS_SPOT := Vector3(0.0, 0.1, -23.8)
-const ARENA_MIASMAS := 2
-const ARENA_JARS := 3
-const ARENA_STATUES := 3
-const CLEAN_PAD_RADIUS := 1.7
 const STONE_PROPS := 8
 const GLASS_PROPS := 12
 const CERAMIC_PROPS := 8
@@ -115,15 +109,9 @@ var player: Girl
 var loot := {}
 var extra_props: Array[Vector3] = []
 var _goblins: Array[Goblin] = []
-var boss: StoneDoctor
+var boss: QuarantineMatron
 var _boss_spawned := false
 var _boss_defeated := false
-## The Stone Doctor's arena in the north ward: clean-air pads, the ceramic jars that
-## keep them clean, the sick air that hangs there, and the garden statues he hides behind.
-var clean_pads: Array[Vector3] = []
-var arena_jars: Array[Destructible] = []
-var arena_statues: Array[Destructible] = []
-var arena_miasmas: Array[Miasma] = []
 var _cleared := false
 
 
@@ -568,55 +556,12 @@ func _build_north_ward() -> void:
 		Vector3(0.6, 0.6, 0.6), PAPER)
 	Destructible.make(self, Vector3(18.0, 0.3, -28.8), SpellSpec.PropMaterial.PAPER,
 		Vector3(0.6, 0.6, 0.6), PAPER)
-	_build_boss_arena()
 
 
 func _build_boss_arena() -> void:
-	## The Stone Doctor's arena fills the north ward: three clean-air pads with a sealed
-	## ceramic jar beside each, two clouds of sick air, and three garden statues in front
-	## of his hiding place at the north wall.
-	for pad_spot in [
-		Vector3(-20.0, 0.1, -25.4), Vector3(20.0, 0.1, -25.4), Vector3(0.0, 0.1, -20.4),
-	]:
-		var pad: Vector3 = pad_spot
-		clean_pads.append(pad)
-		var pad_node := Node3D.new()
-		pad_node.position = Vector3(pad.x, 0.025, pad.z)
-		add_child(pad_node)
-		# A pale disc of clean air on the floor, with a brighter ring and a label.
-		var disc := Grey.mesh_cylinder(pad_node, Vector3.ZERO, CLEAN_PAD_RADIUS, 0.02,
-			Color(0.84, 0.98, 0.92))
-		disc.material_override = Grey.mat(Color(0.84, 0.98, 0.92), true, 0.45)
-		var ring := Grey.mesh_cylinder(pad_node, Vector3(0.0, 0.006, 0.0), CLEAN_PAD_RADIUS * 0.62, 0.02,
-			Color(0.94, 1.0, 0.97))
-		ring.material_override = Grey.mat(Color(0.94, 1.0, 0.97), true, 0.6)
-		Grey.label(pad_node, "clean air", Vector3(0.0, 0.42, 0.0), 24, Color(0.86, 1.0, 0.9))
-		var jar_at := Vector3(pad.x + 2.0, 0.42, pad.z)
-		var jar := Destructible.make(self, jar_at, SpellSpec.PropMaterial.CERAMIC,
-			Vector3(0.58, 0.84, 0.58), CERAMIC if arena_jars.size() % 2 == 0 else CERAMIC_COOL)
-		jar.shattered.connect(_on_clean_jar_shattered.bind(pad, pad_node))
-		arena_jars.append(jar)
-	for air_spot in [Vector3(-9.5, 0.0, -25.6), Vector3(9.5, 0.0, -25.6)]:
-		arena_miasmas.append(Miasma.make(self, air_spot, 2.2))
-	# Three garden statues in front of HIDE_SPOT (0, -28.6), with the open way round to
-	# the east side at x = 5.5 kept clear for StoneDoctor._think_hide_approach.
-	for statue_x in [-1.9, 0.0, 1.9]:
-		var statue := Destructible.make(self, Vector3(statue_x, 0.75, -26.9),
-			SpellSpec.PropMaterial.STONE, Vector3(0.85, 1.5, 0.85),
-			STONE if statue_x == 0.0 else STONE_LIGHT)
-		arena_statues.append(statue)
-
-
-func _on_clean_jar_shattered(pad: Vector3, pad_node: Node3D) -> void:
-	## A sealed ceramic jar breaks: sick air spills over its clean pad. The Stone Doctor
-	## can no longer heal there, and the sick air makes him sick if he stands in it.
-	if pad_node != null and is_instance_valid(pad_node):
-		pad_node.visible = false
-	clean_pads.erase(pad)
-	Miasma.make(self, Vector3(pad.x, 0.0, pad.z), CLEAN_PAD_RADIUS + 0.7)
-	DestructionManager.spawn_flash(Vector3(pad.x, 0.6, pad.z), Color(0.6, 0.92, 0.5), 0.5)
-	if boss_alive():
-		boss.contaminate_clean_pad(pad)
+	## The Quarantine Matron's arena in the north ward. The middle stays open for the
+	## fight; she lays her own sick clouds on the floor.
+	pass
 
 
 func _build_extra_props() -> void:
@@ -697,22 +642,21 @@ func _process(_delta: float) -> void:
 
 
 func _in_boss_arena(point: Vector3) -> bool:
-	return point.x >= StoneDoctor.ARENA_MIN_X and point.x <= StoneDoctor.ARENA_MAX_X \
-		and point.z >= StoneDoctor.ARENA_MIN_Z and point.z <= StoneDoctor.ARENA_MAX_Z
+	return point.x >= QuarantineMatron.ARENA_MIN_X and point.x <= QuarantineMatron.ARENA_MAX_X \
+		and point.z >= QuarantineMatron.ARENA_MIN_Z and point.z <= QuarantineMatron.ARENA_MAX_Z
 
 
 func _spawn_boss() -> void:
-	## The Stone Doctor waits in the north ward. He wakes when she walks in.
+	## The Quarantine Matron waits in the north ward. She wakes when she walks in.
 	if _boss_spawned:
 		return
 	_boss_spawned = true
-	boss = StoneDoctor.new()
+	boss = QuarantineMatron.new()
 	add_child(boss)
 	boss.global_position = BOSS_SPOT
 	boss.home = BOSS_SPOT
-	boss.set_arena(clean_pads, arena_statues)
 	boss.defeated.connect(_on_boss_defeated)
-	GameState.toast.emit("The Stone Doctor stomps out! Soften his stone armour with Green, and break the ceramic jars to stop him healing.")
+	GameState.toast.emit("The Quarantine Matron wheels out! Green does nothing to her. Red and Yellow hurt her full, and Red burns her sick clouds away.")
 
 
 func boss_alive() -> bool:
@@ -724,7 +668,7 @@ func _on_boss_defeated() -> void:
 		return
 	_boss_defeated = true
 	DestructionManager.fanfare()
-	GameState.toast.emit("The Stone Doctor is beaten! The north ward is quiet.")
+	GameState.toast.emit("The Quarantine Matron is beaten! The north ward is quiet.")
 	# A prize in the middle of the ward: one heart container and two jars of Green.
 	HeartContainer.make(self, Vector3(BOSS_SPOT.x, 0.32, BOSS_SPOT.z), 2)
 	GlitterCache.make(self, Vector3(BOSS_SPOT.x - 2.2, 0.12, BOSS_SPOT.z), SpellSpec.Glitter.GREEN, 10)
