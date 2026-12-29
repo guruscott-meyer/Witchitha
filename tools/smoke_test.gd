@@ -5784,6 +5784,34 @@ func _run() -> void:
 	_check(mark_ogre._sick_mark.position.y > mark_ogre._visual_top() + 0.05,
 		"an ogre's status drops sit above his head too (%.2f > %.2f)" % [mark_ogre._sick_mark.position.y, mark_ogre._visual_top()])
 	mark_ogre.queue_free()
+	# Bosses resist control: freeze and stun last much less on them.
+	var boss_goblin := _plain_goblin()
+	scene.add_child(boss_goblin)
+	boss_goblin.set_physics_process(false)
+	boss_goblin.add_to_group("boss")
+	var plain_goblin := _plain_goblin()
+	scene.add_child(plain_goblin)
+	plain_goblin.set_physics_process(false)
+	await _frames(1)
+	var freeze_spell := SpellData.new()
+	freeze_spell.element = SpellSpec.Glitter.BLUE
+	var stun_spell := SpellData.new()
+	stun_spell.element = SpellSpec.Glitter.YELLOW
+	var raw_freeze: float = ReactionTable.monster_status(SpellSpec.Glitter.BLUE).get("freeze", 0.0)
+	var raw_stun: float = ReactionTable.monster_status(SpellSpec.Glitter.YELLOW).get("stun", 0.0)
+	boss_goblin.take_hit(DamageInfo.make(0.5, SpellSpec.Glitter.BLUE, boss_goblin.global_position, null, freeze_spell))
+	plain_goblin.take_hit(DamageInfo.make(0.5, SpellSpec.Glitter.BLUE, plain_goblin.global_position, null, freeze_spell))
+	boss_goblin.take_hit(DamageInfo.make(0.5, SpellSpec.Glitter.YELLOW, boss_goblin.global_position, null, stun_spell))
+	plain_goblin.take_hit(DamageInfo.make(0.5, SpellSpec.Glitter.YELLOW, plain_goblin.global_position, null, stun_spell))
+	_check(raw_freeze > 0.0 and raw_stun > 0.0
+			and is_equal_approx(plain_goblin.frozen, raw_freeze) and is_equal_approx(plain_goblin.stunned, raw_stun)
+			and is_equal_approx(boss_goblin.frozen, raw_freeze * BaseMonster.BOSS_CONTROL_SCALE)
+			and is_equal_approx(boss_goblin.stunned, raw_stun * BaseMonster.BOSS_CONTROL_SCALE)
+			and boss_goblin.frozen <= plain_goblin.frozen * 0.5
+			and boss_goblin.stunned <= plain_goblin.stunned * 0.5,
+		"a boss freezes and stuns for much less time than a goblin (freeze %.2f vs %.2f, stun %.2f vs %.2f)" % [boss_goblin.frozen, plain_goblin.frozen, boss_goblin.stunned, plain_goblin.stunned])
+	boss_goblin.queue_free()
+	plain_goblin.queue_free()
 	await _frames(1)
 
 	_finish()

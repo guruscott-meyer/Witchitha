@@ -28,6 +28,8 @@ const BURN_MARK := Color(1.0, 0.55, 0.2)
 const SICK_MARK := Color(0.62, 0.92, 0.4)
 const FREEZE_MARK := Color(0.65, 0.88, 1.0)
 const STUN_MARK := Color(1.0, 0.92, 0.35)
+## Bosses are hard to hold: freeze and stun last this much of the full time on them.
+const BOSS_CONTROL_SCALE := 0.35
 
 var hp := 30.0
 var max_hp := 30.0
@@ -217,6 +219,13 @@ func _physics_process(delta: float) -> void:
 		_set_tint(_tint)
 
 
+func control_scale() -> float:
+	## Bosses are hard to hold: freeze and stun last much less on them.
+	if is_in_group("boss") or "boss" in tags:
+		return BOSS_CONTROL_SCALE
+	return 1.0
+
+
 func status_pace() -> float:
 	## How fast his movement and attack timers run. Sick slows both.
 	return ReactionTable.SICK_SCALE if poisoned > 0.0 else 1.0
@@ -314,10 +323,10 @@ func take_hit(info: DamageInfo) -> void:
 				burning = maxf(burning, value)
 				burn_now = true
 			"freeze":
-				frozen = maxf(frozen, value)
+				frozen = maxf(frozen, value * control_scale())
 				froze_now = true
 			"stun":
-				stunned = maxf(stunned, value)
+				stunned = maxf(stunned, value * control_scale())
 			"poison":
 				poisoned = maxf(poisoned, value)
 				sick_now = true
