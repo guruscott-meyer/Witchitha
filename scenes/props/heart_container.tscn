@@ -1,0 +1,82 @@
+[gd_scene format=3]
+
+[sub_resource type="StandardMaterial3D" id="StandardMaterial3D_rrgtj"]
+albedo_color = Color(0.97, 0.92, 0.8, 1)
+roughness = 0.95
+
+[sub_resource type="BoxMesh" id="BoxMesh_asuf5"]
+size = Vector3(0.46, 0.46, 0.035)
+
+[sub_resource type="StandardMaterial3D" id="StandardMaterial3D_q3urc"]
+albedo_color = Color(0.24, 0.16, 0.18, 1)
+roughness = 0.95
+
+[sub_resource type="SphereMesh" id="SphereMesh_rb17x"]
+radius = 0.07
+height = 0.14
+radial_segments = 12
+rings = 6
+
+[sub_resource type="BoxMesh" id="BoxMesh_gdyjh"]
+size = Vector3(0.16, 0.16, 0.02)
+
+[sub_resource type="StandardMaterial3D" id="StandardMaterial3D_cj40h"]
+albedo_color = Color(0.93, 0.16, 0.24, 1)
+roughness = 0.95
+
+[sub_resource type="SphereMesh" id="SphereMesh_bvokd"]
+radius = 0.06
+height = 0.12
+radial_segments = 12
+rings = 6
+
+[sub_resource type="BoxMesh" id="BoxMesh_8jx41"]
+size = Vector3(0.12, 0.12, 0.015)
+
+[node name="HeartContainer" type="Node3D" unique_id=1315039299]
+
+[node name="Visual" type="Node3D" parent="." unique_id=1484687222]
+
+[node name="Card" type="MeshInstance3D" parent="Visual" unique_id=2056229512]
+material_override = SubResource("StandardMaterial3D_rrgtj")
+mesh = SubResource("BoxMesh_asuf5")
+
+[node name="HoleLeft" type="MeshInstance3D" parent="Visual" unique_id=491686063]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, -0.07, 0.06, 0.03)
+material_override = SubResource("StandardMaterial3D_q3urc")
+mesh = SubResource("SphereMesh_rb17x")
+
+[node name="HoleRight" type="MeshInstance3D" parent="Visual" unique_id=226506046]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0.07, 0.06, 0.03)
+material_override = SubResource("StandardMaterial3D_q3urc")
+mesh = SubResource("SphereMesh_rb17x")
+
+[node name="HolePoint" type="MeshInstance3D" parent="Visual" unique_id=1215873082]
+transform = Transform3D(0.7073882, -0.7068252, 0, 0.7068252, 0.7073882, 0, 0, 0, 1, 0, -0.03, 0.03)
+material_override = SubResource("StandardMaterial3D_q3urc")
+mesh = SubResource("BoxMesh_gdyjh")
+
+[node name="Fill" type="Node3D" parent="Visual" unique_id=162860501]
+
+[node name="LobeLeft" type="MeshInstance3D" parent="Visual/Fill" unique_id=1399256204]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, -0.05, 0.06, 0.05)
+material_override = SubResource("StandardMaterial3D_cj40h")
+mesh = SubResource("SphereMesh_bvokd")
+
+[node name="LobeRight" type="MeshInstance3D" parent="Visual/Fill" unique_id=1645021731]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0.05, 0.06, 0.05)
+material_override = SubResource("StandardMaterial3D_cj40h")
+mesh = SubResource("SphereMesh_bvokd")
+
+[node name="Point" type="MeshInstance3D" parent="Visual/Fill" unique_id=115990190]
+transform = Transform3D(0.7073882, -0.7068252, 0, 0.7068252, 0.7073882, 0, 0, 0, 1, 0, -0.02, 0.05)
+material_override = SubResource("StandardMaterial3D_cj40h")
+mesh = SubResource("BoxMesh_8jx41")
+
+[node name="Label" type="Label3D" parent="Visual" unique_id=248610080]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0, 0.34, 0)
+pixel_size = 0.0025
+billboard = 1
+modulate = Color(0.35, 0.2, 0.22, 1)
+text = "heart container"
+font_size = 16

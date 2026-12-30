@@ -1,8 +1,11 @@
 class_name SchoolBell extends Area3D
 ## The end of the chapter: the bell rings. There is no failure screen, just a rank.
 
+const SCENE := preload("res://scenes/props/school_bell.tscn")
+
 var _rung := false
 var _bell: MeshInstance3D
+var _scene_root: Node3D
 
 
 static func make(parent: Node, pos: Vector3) -> SchoolBell:
@@ -21,8 +24,11 @@ func _ready() -> void:
 	shape.shape = sphere
 	add_child(shape)
 	body_entered.connect(_on_body_entered)
-	_bell = Grey.mesh_cylinder(self, Vector3.ZERO, 0.3, 0.34, Color(0.85, 0.7, 0.35), Vector3.ZERO, 0.12)
-	Grey.mesh_sphere(self, Vector3(0, -0.22, 0), 0.07, Color(0.4, 0.3, 0.2))
+	# The bell's look lives in scenes/props/school_bell.tscn. The bell mesh is kept so
+	# ringing can swing it.
+	_scene_root = SCENE.instantiate() as Node3D
+	add_child(_scene_root)
+	_bell = _scene_root.get_node("Visual/Bell") as MeshInstance3D
 
 
 func _on_body_entered(body: Node3D) -> void:

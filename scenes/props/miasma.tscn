@@ -1,0 +1,49 @@
+[gd_scene format=3]
+
+[sub_resource type="StandardMaterial3D" id="StandardMaterial3D_lebwg"]
+transparency = 1
+shading_mode = 0
+albedo_color = Color(0.55, 0.9, 0.45, 0.22)
+
+[sub_resource type="SphereMesh" id="SphereMesh_prlwg"]
+radius = 0.82
+height = 1.64
+radial_segments = 12
+rings = 6
+
+[sub_resource type="SphereMesh" id="SphereMesh_4unib"]
+radius = 0.55
+height = 1.1
+radial_segments = 12
+rings = 6
+
+[sub_resource type="SphereMesh" id="SphereMesh_qro0u"]
+radial_segments = 12
+rings = 6
+
+[node name="Miasma" type="Node3D" unique_id=714858502]
+
+[node name="Visual" type="Node3D" parent="." unique_id=1112014961]
+
+[node name="BlobCenter" type="MeshInstance3D" parent="Visual" unique_id=1256375341]
+transform = Transform3D(1, 0, 0, 0, 0.45, 0, 0, 0, 1, 0, 0.45, 0)
+material_override = SubResource("StandardMaterial3D_lebwg")
+mesh = SubResource("SphereMesh_prlwg")
+
+[node name="BlobLeft" type="MeshInstance3D" parent="Visual" unique_id=1718313836]
+transform = Transform3D(1, 0, 0, 0, 0.45, 0, 0, 0, 1, 0.35, 0.35, 0.2)
+material_override = SubResource("StandardMaterial3D_lebwg")
+mesh = SubResource("SphereMesh_4unib")
+
+[node name="BlobRight" type="MeshInstance3D" parent="Visual" unique_id=744994104]
+transform = Transform3D(1, 0, 0, 0, 0.45, 0, 0, 0, 1, -0.3, 0.4, -0.25)
+material_override = SubResource("StandardMaterial3D_lebwg")
+mesh = SubResource("SphereMesh_qro0u")
+
+[node name="Label" type="Label3D" parent="." unique_id=695394329]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0, 1.5, 0)
+pixel_size = 0.0025
+billboard = 1
+modulate = Color(0.82, 0.98, 0.72, 1)
+text = "sick air"
+font_size = 22

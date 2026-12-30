@@ -4,11 +4,11 @@ class_name HeartContainer extends Pickup
 ## heart sticker, and what is stuck in the hole is the heal that comes with it:
 ## 0 empty, 1 a torn piece, 2 a whole heart.
 
-const CARD := Color(0.97, 0.92, 0.8)
-const HOLE := Color(0.24, 0.16, 0.18)
+const SCENE := preload("res://scenes/props/heart_container.tscn")
 const RED := Color(0.93, 0.16, 0.24)
 
 var contents := 0
+var _scene_root: Node3D
 
 
 static func make(parent: Node, pos: Vector3, p_contents: int = 0) -> HeartContainer:
@@ -25,18 +25,16 @@ func _ready() -> void:
 
 
 func _build_visual() -> void:
-	# The card, the heart-shaped hole cut in it, then whatever is stuck in the hole.
-	Grey.mesh_box(self, Vector3.ZERO, Vector3(0.46, 0.46, 0.035), CARD)
-	Grey.mesh_sphere(self, Vector3(-0.07, 0.06, 0.03), 0.07, HOLE)
-	Grey.mesh_sphere(self, Vector3(0.07, 0.06, 0.03), 0.07, HOLE)
-	Grey.mesh_box(self, Vector3(0.0, -0.03, 0.03), Vector3(0.16, 0.16, 0.02), HOLE, Vector3(0, 0, 0.785))
-	if contents > 0:
-		Grey.mesh_sphere(self, Vector3(-0.05, 0.06, 0.05), 0.06, RED)
-		if contents == 2:
-			Grey.mesh_sphere(self, Vector3(0.05, 0.06, 0.05), 0.06, RED)
-		Grey.mesh_box(self, Vector3(0.03 if contents == 1 else 0.0, -0.02, 0.05),
-			Vector3(0.12, 0.12, 0.015), RED, Vector3(0, 0, 0.785))
-	Grey.label(self, "heart container", Vector3(0, 0.34, 0.0), 16, Color(0.35, 0.2, 0.22))
+	# The card and the heart-shaped hole live in scenes/props/heart_container.tscn. The
+	# fill shows what is stuck in the hole: nothing, one torn piece, or a whole heart.
+	_scene_root = SCENE.instantiate() as Node3D
+	add_child(_scene_root)
+	var fill := _scene_root.get_node("Visual/Fill") as Node3D
+	if contents == 0:
+		fill.visible = false
+	elif contents == 1:
+		(fill.get_node("LobeRight") as Node3D).visible = false
+		(fill.get_node("Point") as Node3D).position.x = 0.03
 
 
 func _grant() -> String:

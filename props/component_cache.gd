@@ -3,8 +3,11 @@ class_name ComponentCache extends Pickup
 ## It gives its stickers every time. A cache found again pays a duplicate copy that
 ## can be stuck over an old sticker.
 
+const SCENE := preload("res://scenes/props/component_cache.tscn")
+
 var carrier := SpellSpec.Carrier.PINCH
 var twist := SpellSpec.Twist.NONE
+var _scene_root: Node3D
 
 
 static func make(parent: Node, pos: Vector3, p_carrier: int, p_twist: int = SpellSpec.Twist.NONE) -> ComponentCache:
@@ -17,14 +20,13 @@ static func make(parent: Node, pos: Vector3, p_carrier: int, p_twist: int = Spel
 
 
 func _build_visual() -> void:
-	var colour := SpellSpec.glitter_colour(SpellSpec.Glitter.SILVER)
-	Grey.mesh_box(self, Vector3.ZERO, Vector3(0.3, 0.22, 0.3), Color(0.92, 0.88, 0.75))
-	Grey.mesh_box(self, Vector3(0, 0.16, 0), Vector3(0.12, 0.12, 0.12), colour)
+	# The bag's look lives in scenes/props/component_cache.tscn. Only its name varies.
+	_scene_root = SCENE.instantiate() as Node3D
+	add_child(_scene_root)
 	var label_text: String = SpellSpec.CARRIER_SHORT[clampi(carrier, 0, 5)]
 	if twist != SpellSpec.Twist.NONE:
 		label_text = SpellSpec.twist_name(twist)
-	var l := Grey.label(self, label_text, Vector3(0, 0.55, 0), 32, Color(1, 0.96, 0.85))
-	l.no_depth_test = false
+	(_scene_root.get_node("Visual/Label") as Label3D).text = label_text
 
 
 func _grant() -> String:

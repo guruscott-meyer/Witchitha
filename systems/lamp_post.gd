@@ -2,8 +2,11 @@ class_name LampPost extends Area3D
 ## §8.1: the lamp post checkpoint. Waking here pays full hearts and full glitter.
 ## The stickers she found stay in her book, so dying never takes them away.
 
+const SCENE := preload("res://scenes/props/lamp_post.tscn")
+
 var _lit := false
 var _lamp: MeshInstance3D
+var _scene_root: Node3D
 
 
 static func make(parent: Node, pos: Vector3) -> LampPost:
@@ -25,10 +28,11 @@ func _ready() -> void:
 	add_child(shape)
 	body_entered.connect(_on_body_entered)
 
-	Grey.mesh_cylinder(self, Vector3(0, 1.4, 0), 0.06, 2.8, Color(0.24, 0.26, 0.3))
-	Grey.mesh_box(self, Vector3(0, 0.15, 0), Vector3(0.4, 0.3, 0.4), Color(0.2, 0.22, 0.25))
-	_lamp = Grey.mesh_sphere(self, Vector3(0, 2.95, 0), 0.26, Color(0.55, 0.5, 0.38))
-	Grey.mesh_cylinder(self, Vector3(0, 3.2, 0), 0.3, 0.16, Color(0.18, 0.2, 0.22), Vector3.ZERO, 0.02)
+	# The post's look lives in scenes/props/lamp_post.tscn. The lamp is kept so waking
+	# here can light it.
+	_scene_root = SCENE.instantiate() as Node3D
+	add_child(_scene_root)
+	_lamp = _scene_root.get_node("Visual/Lamp") as MeshInstance3D
 
 
 func _on_body_entered(body: Node3D) -> void:
