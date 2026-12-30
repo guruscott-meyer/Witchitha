@@ -7,11 +7,13 @@ signal shattered
 const MAX_HP := 300.0
 const BODY := Color(0.93, 0.44, 0.55)
 const TRIM := Color(0.98, 0.82, 0.35)
+const SCENE := preload("res://scenes/props/pinata.tscn")
 
 var hp := MAX_HP
 var broken := false
 var _meshes: Array[MeshInstance3D] = []
 var _shape: CollisionShape3D
+var _scene_root: Node3D
 var _swing := 0.0
 
 
@@ -30,22 +32,14 @@ func _ready() -> void:
 
 
 func _build() -> void:
-	_meshes.append(Grey.mesh_box(self, Vector3.ZERO, Vector3(2.0, 1.2, 0.8), BODY))
-	_meshes.append(Grey.mesh_box(self, Vector3(-1.15, 0.35, 0), Vector3(0.6, 0.55, 0.55), BODY))
-	_meshes.append(Grey.mesh_box(self, Vector3(-1.5, 0.15, 0), Vector3(0.35, 0.3, 0.35), BODY))
-	# ears, legs and a tail, so the silhouette reads as a donkey
-	_meshes.append(Grey.mesh_box(self, Vector3(-1.2, 0.75, 0.18), Vector3(0.12, 0.3, 0.1), BODY, Vector3(0, 0, 0.3)))
-	_meshes.append(Grey.mesh_box(self, Vector3(-1.2, 0.75, -0.18), Vector3(0.12, 0.3, 0.1), BODY, Vector3(0, 0, 0.3)))
-	for z in [-0.3, 0.3]:
-		for x in [-0.6, 0.6]:
-			_meshes.append(Grey.mesh_box(self, Vector3(x, -0.8, z), Vector3(0.16, 0.6, 0.16), BODY))
-	_meshes.append(Grey.mesh_box(self, Vector3(1.15, 0.2, 0), Vector3(0.3, 0.12, 0.12), TRIM, Vector3(0, 0, 0.4)))
-	# crepe paper stripes: the part that says "party" from across the playground
-	for i in 5:
-		_meshes.append(Grey.mesh_box(self, Vector3(-0.8 + float(i) * 0.4, 0.1, 0.0),
-			Vector3(0.16, 1.22, 0.84), TRIM if i % 2 == 0 else Color(0.45, 0.72, 0.85)))
-	# The rope it hangs from: a short one, up to the frame above it.
-	Grey.mesh_cylinder(self, Vector3(0, 1.12, 0), 0.035, 1.34, Color(0.35, 0.3, 0.25))
+	# The donkey lives in scenes/props/pinata.tscn. Its rope sits outside Visual, so it
+	# stays up when the donkey breaks.
+	_scene_root = SCENE.instantiate() as Node3D
+	add_child(_scene_root)
+	for node in _scene_root.get_node("Visual").get_children():
+		var mi := node as MeshInstance3D
+		if mi != null:
+			_meshes.append(mi)
 
 
 func _process(delta: float) -> void:

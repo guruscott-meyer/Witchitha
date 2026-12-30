@@ -1,0 +1,58 @@
+[gd_scene format=3]
+
+[sub_resource type="StandardMaterial3D" id="StandardMaterial3D_w76eq"]
+albedo_color = Color(0.72, 0.86, 0.92, 1)
+roughness = 0.95
+
+[sub_resource type="CylinderMesh" id="CylinderMesh_bi3co"]
+top_radius = 0.16
+bottom_radius = 0.16
+height = 0.3
+radial_segments = 12
+
+[sub_resource type="StandardMaterial3D" id="StandardMaterial3D_kpisf"]
+albedo_color = Color(0.82, 0.92, 0.96, 1)
+roughness = 0.95
+
+[sub_resource type="CylinderMesh" id="CylinderMesh_ym46h"]
+top_radius = 0.06
+bottom_radius = 0.06
+height = 0.14
+radial_segments = 12
+
+[sub_resource type="StandardMaterial3D" id="StandardMaterial3D_unmmy"]
+albedo_color = Color(0.55, 0.4, 0.26, 1)
+roughness = 0.95
+
+[sub_resource type="CylinderMesh" id="CylinderMesh_ulju3"]
+top_radius = 0.07
+bottom_radius = 0.07
+height = 0.06
+radial_segments = 12
+
+[node name="PotionBottle" type="Node3D" unique_id=1387011704]
+
+[node name="Visual" type="Node3D" parent="." unique_id=1993140318]
+
+[node name="Body" type="MeshInstance3D" parent="Visual" unique_id=1540830162]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0, -0.06, 0)
+material_override = SubResource("StandardMaterial3D_w76eq")
+mesh = SubResource("CylinderMesh_bi3co")
+
+[node name="Neck" type="MeshInstance3D" parent="Visual" unique_id=1467360651]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0, 0.13, 0)
+material_override = SubResource("StandardMaterial3D_kpisf")
+mesh = SubResource("CylinderMesh_ym46h")
+
+[node name="Cork" type="MeshInstance3D" parent="Visual" unique_id=1539320689]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0, 0.22, 0)
+material_override = SubResource("StandardMaterial3D_unmmy")
+mesh = SubResource("CylinderMesh_ulju3")
+
+[node name="Label" type="Label3D" parent="Visual" unique_id=1943186634]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0, 0.44, 0)
+pixel_size = 0.0025
+billboard = 1
+modulate = Color(1, 0.96, 0.82, 1)
+text = "POTION"
+font_size = 22

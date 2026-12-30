@@ -9,9 +9,11 @@ const SICK_TIME := 6.0
 const SICK_HEIGHT := 1.6
 ## How often the cloud looks for monsters in it, in seconds.
 const CHECK_TIME := 0.12
+const SCENE := preload("res://scenes/props/miasma.tscn")
 
 var radius := 2.0
 var _check := 0.0
+var _scene_root: Node3D
 
 
 static func make(parent: Node, pos: Vector3, p_radius: float = 2.0) -> Miasma:
@@ -24,23 +26,17 @@ static func make(parent: Node, pos: Vector3, p_radius: float = 2.0) -> Miasma:
 
 func _ready() -> void:
 	add_to_group("miasma")
-	var mist := StandardMaterial3D.new()
-	mist.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
-	mist.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA
-	mist.albedo_color = Color(0.55, 0.9, 0.45, 0.22)
-	# Three soft balls of green mist, flattened so they hug the floor.
-	var blobs := [
-		[Vector3(0.0, 0.45, 0.0), 0.82],
-		[Vector3(radius * 0.35, 0.35, radius * 0.2), 0.55],
-		[Vector3(-radius * 0.3, 0.4, -radius * 0.25), 0.5],
-	]
-	for blob in blobs:
-		var at: Vector3 = blob[0]
-		var size: float = float(blob[1]) * radius
-		var ball := Grey.mesh_sphere(self, at, size, Color(0.55, 0.9, 0.45))
-		ball.material_override = mist
-		ball.scale = Vector3(1.0, 0.45, 1.0)
-	Grey.label(self, "sick air", Vector3(0, 1.5, 0), 22, Color(0.82, 0.98, 0.72))
+	# Three soft balls of green mist, flattened so they hug the floor. They live in
+	# scenes/props/miasma.tscn at one metre of reach and stretch with this cloud's
+	# radius: wider apart across the floor, and bigger in every direction.
+	_scene_root = SCENE.instantiate() as Node3D
+	add_child(_scene_root)
+	for node in _scene_root.get_node("Visual").get_children():
+		var blob := node as Node3D
+		if blob != null:
+			blob.scale *= radius
+			blob.position.x *= radius
+			blob.position.z *= radius
 	set_physics_process(true)
 
 
