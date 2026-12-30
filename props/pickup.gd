@@ -7,6 +7,9 @@ class_name Pickup extends Area3D
 ##
 ## Subclasses build their own greybox look in _build_visual() and return the toast line
 ## for what she actually gained from _grant().
+##
+## The cat may fetch a needed pickup: pick_up() holds it in her mouth (`held`) and
+## set_down() puts it back on the floor.
 
 signal collected
 
@@ -28,6 +31,10 @@ const TAKE_TIME := 0.16
 ## it. The hallway shelf uses this, so the glitter is hers only after the cat knocks it
 ## down.
 var locked := false
+
+## True while the cat carries it in her mouth. The bob, the spin, the magnet and the
+## player's reach all wait until she sets it down again.
+var held := false
 
 ## A pickup _grant() cannot take in full sets this, so it stays on the floor instead of
 ## popping. A short pause stops the magnet from retrying it every frame.
@@ -73,7 +80,7 @@ func _ready() -> void:
 
 
 func _process(delta: float) -> void:
-	if _collecting:
+	if _collecting or held:
 		return
 	if _dropping:
 		_fall(delta)
@@ -120,6 +127,31 @@ func place_at(point: Vector3) -> void:
 	_pull = Vector3.ZERO
 
 
+func rest_position() -> Vector3:
+	## Where the pickup rests on the floor, without the bob. The cat uses this to set
+	## it down at the same height it lay at before she took it.
+	return _home
+
+
+func can_be_carried() -> bool:
+	## True when the cat may pick it up and carry it: on the floor and not locked on a
+	## shelf, already taken, falling, or in her mouth now.
+	return is_inside_tree() and not locked and not _collecting and not _dropping and not held
+
+
+func pick_up() -> void:
+	## The cat takes it in her mouth. Nothing pulls it or moves it until she lets go.
+	held = true
+	_pull = Vector3.ZERO
+
+
+func set_down(point: Vector3) -> void:
+	## The cat lets it go on the floor. Its resting spot moves with it, so it stays
+	## where she put it.
+	held = false
+	place_at(point)
+
+
 func hold_on_shelf() -> void:
 	## Put it up on a shelf, out of her reach. The cat is the only way it comes down.
 	locked = true
@@ -145,7 +177,7 @@ func is_collected() -> bool:
 func collect_now() -> void:
 	## Take it at once, wherever it is. The opening chapter uses this so a thing the
 	## cat knocks down is picked up without making her walk to it.
-	if locked or _collecting:
+	if locked or _collecting or held:
 		return
 	_dropping = false
 	_home = global_position
