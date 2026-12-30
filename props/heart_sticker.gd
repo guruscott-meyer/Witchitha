@@ -4,9 +4,13 @@ class_name HeartSticker extends Pickup
 ## Both are cut from the same shape, so a piece really reads as part of a heart. They
 ## come out of broken props, and they are never used for a spell: a heart is a heart.
 
+const SCENE := preload("res://scenes/props/heart_sticker.tscn")
 const RED := Color(0.93, 0.16, 0.24)
+## A torn piece has smaller lobes than the whole sticker in the scene.
+const LOBE_TORN := 0.075
 
 var pieces := GameState.HEART_PIECES
+var _scene_root: Node3D
 
 
 static func make(parent: Node, pos: Vector3, p_pieces: int = GameState.HEART_PIECES) -> HeartSticker:
@@ -27,18 +31,23 @@ func is_whole() -> bool:
 
 
 func _build_visual() -> void:
-	# Two round lobes and a diamond point. A torn piece keeps one lobe, so the bite is
-	# visible from a few metres away.
-	var whole := is_whole()
-	var lobe := 0.095 if whole else 0.075
-	Grey.mesh_sphere(self, Vector3(-0.06, 0.03, 0.0), lobe, RED)
-	if pieces >= 2:
-		Grey.mesh_sphere(self, Vector3(0.06, 0.03, 0.0), lobe, RED)
-	Grey.mesh_box(self, Vector3(0.0 if pieces >= 2 else 0.05, -0.06, 0.0),
-		Vector3(0.19, 0.19, 0.03), RED, Vector3(0, 0, 0.785))
-	Grey.label(self, "HP" if whole else "%d/%d" % [pieces, GameState.HEART_PIECES], Vector3(0, 0.34, 0.0), 18, Color(1.0, 0.86, 0.86))
-	if not whole:
-		rotation.z = 0.35
+	# Two round lobes and a diamond point, from scenes/props/heart_sticker.tscn. A torn
+	# piece keeps one lobe and a smaller one, so the bite is visible from a few metres away.
+	_scene_root = SCENE.instantiate() as Node3D
+	add_child(_scene_root)
+	if is_whole():
+		return
+	var visual := _scene_root.get_node("Visual") as Node3D
+	var left := visual.get_node("LobeLeft") as MeshInstance3D
+	var right := visual.get_node("LobeRight") as MeshInstance3D
+	var point := visual.get_node("Point") as MeshInstance3D
+	var shrink := LOBE_TORN / (left.mesh as SphereMesh).radius
+	left.scale = Vector3.ONE * shrink
+	right.scale = Vector3.ONE * shrink
+	right.visible = pieces >= 2
+	point.position.x = 0.0 if pieces >= 2 else 0.05
+	(visual.get_node("Label") as Label3D).text = "%d/%d" % [pieces, GameState.HEART_PIECES]
+	rotation.z = 0.35
 
 
 func _grant() -> String:

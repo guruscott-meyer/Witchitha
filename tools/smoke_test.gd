@@ -5405,6 +5405,133 @@ func _run() -> void:
 	plain_goblin.queue_free()
 	await _frames(1)
 
+	# ---------------------------------------------------------- prop scenes
+	print("[smoke] props have their own scene looks")
+	var prop_spot := Vector3(0.0, 600.0, 0.0)
+	var prop_cache := ComponentCache.make(scene, prop_spot, SpellSpec.Carrier.RIBBON, SpellSpec.Twist.TOAD)
+	await _frames(1)
+	_check(prop_cache._scene_root != null
+			and prop_cache._scene_root.find_children("*", "MeshInstance3D", true, false).size() == 2
+			and (prop_cache._scene_root.get_node("Visual/Label") as Label3D).text == "Toad",
+		"a component cache uses its own scene look and names its sticker")
+	prop_cache.queue_free()
+	await _frames(1)
+
+	var prop_jar := GlitterCache.make(scene, prop_spot, SpellSpec.Glitter.BLUE, 4)
+	await _frames(1)
+	var prop_jar_fill: MeshInstance3D = null
+	if prop_jar._scene_root != null:
+		prop_jar_fill = prop_jar._scene_root.get_node("Visual/Glitter") as MeshInstance3D
+	_check(prop_jar._scene_root != null and prop_jar_fill != null
+			and prop_jar_fill.material_override is StandardMaterial3D
+			and (prop_jar_fill.material_override as StandardMaterial3D).albedo_color == SpellSpec.glitter_colour(SpellSpec.Glitter.BLUE)
+			and (prop_jar._scene_root.get_node("Visual/Label") as Label3D).text == "Blue"
+			and prop_jar._scene_root.find_children("*", "MeshInstance3D", true, false).size() == 2,
+		"a glitter jar uses its own scene look, tinted and named for its colour")
+	prop_jar.queue_free()
+	await _frames(1)
+
+	var prop_empty_card := HeartContainer.make(scene, prop_spot, 0)
+	var prop_torn_card := HeartContainer.make(scene, prop_spot, 1)
+	var prop_whole_card := HeartContainer.make(scene, prop_spot, 2)
+	await _frames(1)
+	_check(prop_empty_card._scene_root != null and prop_torn_card._scene_root != null and prop_whole_card._scene_root != null
+			and not (prop_empty_card._scene_root.get_node("Visual/Fill") as Node3D).visible
+			and not (prop_torn_card._scene_root.get_node("Visual/Fill/LobeRight") as Node3D).visible
+			and is_equal_approx((prop_torn_card._scene_root.get_node("Visual/Fill/Point") as Node3D).position.x, 0.03)
+			and (prop_whole_card._scene_root.get_node("Visual/Fill") as Node3D).visible
+			and (prop_whole_card._scene_root.get_node("Visual/Fill/LobeRight") as Node3D).visible
+			and prop_whole_card._scene_root.find_children("*", "MeshInstance3D", true, false).size() == 7,
+		"a heart container uses its own scene look and shows its fill or its hole")
+	prop_empty_card.queue_free()
+	prop_torn_card.queue_free()
+	prop_whole_card.queue_free()
+	await _frames(1)
+
+	var prop_whole_heart := HeartSticker.make(scene, prop_spot, GameState.HEART_PIECES)
+	var prop_half_heart := HeartSticker.make(scene, prop_spot, 2)
+	var prop_torn_heart := HeartSticker.make(scene, prop_spot, 1)
+	await _frames(1)
+	var prop_half_left: MeshInstance3D = null
+	var prop_half_right: MeshInstance3D = null
+	if prop_half_heart._scene_root != null:
+		prop_half_left = prop_half_heart._scene_root.get_node("Visual/LobeLeft") as MeshInstance3D
+		prop_half_right = prop_half_heart._scene_root.get_node("Visual/LobeRight") as MeshInstance3D
+	_check(prop_whole_heart._scene_root != null and prop_half_heart._scene_root != null and prop_torn_heart._scene_root != null
+			and (prop_whole_heart._scene_root.get_node("Visual/LobeRight") as Node3D).visible
+			and is_equal_approx((prop_whole_heart._scene_root.get_node("Visual/LobeLeft") as Node3D).scale.x, 1.0)
+			and (prop_whole_heart._scene_root.get_node("Visual/Label") as Label3D).text == "HP"
+			and is_zero_approx(prop_whole_heart.rotation.z)
+			and not (prop_torn_heart._scene_root.get_node("Visual/LobeRight") as Node3D).visible
+			and (prop_torn_heart._scene_root.get_node("Visual/LobeLeft") as Node3D).scale.x < 0.85
+			and (prop_torn_heart._scene_root.get_node("Visual/Label") as Label3D).text == "1/4"
+			and is_equal_approx(prop_torn_heart.rotation.z, 0.35)
+			and prop_half_left != null and prop_half_right != null and prop_half_right.visible
+			and is_equal_approx(prop_half_left.scale.x, prop_half_right.scale.x)
+			and prop_half_right.scale.x < 0.85
+			and (prop_half_heart._scene_root.get_node("Visual/Label") as Label3D).text == "2/4",
+		"a heart sticker uses its own scene look, whole or torn, with two matching torn lobes")
+	prop_whole_heart.queue_free()
+	prop_half_heart.queue_free()
+	prop_torn_heart.queue_free()
+	await _frames(1)
+
+	var prop_bottle := PotionBottle.make(scene, prop_spot)
+	await _frames(1)
+	_check(prop_bottle._scene_root != null
+			and prop_bottle._scene_root.find_children("*", "MeshInstance3D", true, false).size() == 3
+			and (prop_bottle._scene_root.get_node("Visual/Label") as Label3D).text == "POTION",
+		"a potion bottle uses its own scene look")
+	prop_bottle.queue_free()
+	await _frames(1)
+
+	var prop_puddle := Puddle.make(scene, prop_spot, 2.0)
+	await _frames(1)
+	_check(prop_puddle._scene_root != null
+			and (prop_puddle._scene_root.get_node("Visual") as Node3D).scale.is_equal_approx(Vector3(2.0, 1.0, 2.0))
+			and prop_puddle._scene_root.find_children("*", "MeshInstance3D", true, false).size() == 3,
+		"a puddle uses its own scene look and stretches to its radius")
+	prop_puddle.queue_free()
+
+	var prop_air := Miasma.make(scene, prop_spot, 3.0)
+	await _frames(1)
+	var prop_air_blob: Node3D = null
+	if prop_air._scene_root != null:
+		prop_air_blob = prop_air._scene_root.get_node("Visual/BlobCenter") as Node3D
+	_check(prop_air._scene_root != null and prop_air_blob != null
+			and prop_air_blob.scale.is_equal_approx(Vector3(3.0, 1.35, 3.0))
+			and (prop_air._scene_root.get_node("Visual/BlobLeft") as Node3D).position.is_equal_approx(Vector3(1.05, 0.35, 0.60))
+			and (prop_air._scene_root.get_node("Visual/BlobRight") as Node3D).position.is_equal_approx(Vector3(-0.9, 0.40, -0.75))
+			and (prop_air._scene_root.get_node("Label") as Label3D).text == "sick air",
+		"a miasma cloud uses its own scene look and stretches its blobs from the centre")
+	prop_air.queue_free()
+
+	var prop_donkey := Pinata.new()
+	prop_donkey.position = prop_spot
+	scene.add_child(prop_donkey)
+	await _frames(1)
+	_check(prop_donkey._scene_root != null and prop_donkey._meshes.size() == 15
+			and prop_donkey._scene_root.find_children("*", "MeshInstance3D", true, false).size() == 16
+			and prop_donkey._scene_root.get_node_or_null("Rope") != null
+			and prop_donkey._scene_root.get_node_or_null("Visual/Rope") == null,
+		"the piñata uses its own scene look, with the rope outside the breakable parts")
+	prop_donkey.queue_free()
+
+	var prop_lamp := LampPost.make(scene, prop_spot)
+	var prop_bell := SchoolBell.make(scene, prop_spot + Vector3(2.0, 0.0, 0.0))
+	await _frames(1)
+	_check(prop_lamp._scene_root != null and prop_lamp._lamp != null
+			and prop_lamp._lamp == prop_lamp._scene_root.get_node("Visual/Lamp")
+			and prop_lamp._scene_root.find_children("*", "MeshInstance3D", true, false).size() == 4,
+		"a lamp post uses its own scene look and keeps its lamp to light up")
+	_check(prop_bell._scene_root != null and prop_bell._bell != null
+			and prop_bell._bell == prop_bell._scene_root.get_node("Visual/Bell")
+			and prop_bell._scene_root.find_children("*", "MeshInstance3D", true, false).size() == 2,
+		"the school bell uses its own scene look and keeps its bell to swing")
+	prop_lamp.queue_free()
+	prop_bell.queue_free()
+	await _frames(1)
+
 	_finish()
 
 

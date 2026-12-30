@@ -4,6 +4,11 @@ class_name PotionBottle extends Pickup
 ## starts with one bottle and the book holds five. A bottle usually comes from an
 ## achievement, so this one is placed on the path as a reward to pick up.
 
+const SCENE := preload("res://scenes/props/potion_bottle.tscn")
+
+var _scene_root: Node3D
+
+
 static func make(parent: Node, pos: Vector3) -> PotionBottle:
 	var bottle := PotionBottle.new()
 	parent.add_child(bottle)
@@ -17,11 +22,10 @@ func _ready() -> void:
 
 
 func _build_visual() -> void:
-	# A glass bottle with a cork and a label, so it reads as more than a sticker.
-	Grey.mesh_cylinder(self, Vector3(0, -0.06, 0), 0.16, 0.3, Color(0.72, 0.86, 0.92))
-	Grey.mesh_cylinder(self, Vector3(0, 0.13, 0), 0.06, 0.14, Color(0.82, 0.92, 0.96))
-	Grey.mesh_cylinder(self, Vector3(0, 0.22, 0), 0.07, 0.06, Color(0.55, 0.4, 0.26))
-	Grey.label(self, "POTION", Vector3(0, 0.44, 0), 22, Color(1.0, 0.96, 0.82))
+	# A glass bottle with a cork and a label, so it reads as more than a sticker. Its
+	# look lives in scenes/props/potion_bottle.tscn.
+	_scene_root = SCENE.instantiate() as Node3D
+	add_child(_scene_root)
 
 
 func _grant() -> String:
