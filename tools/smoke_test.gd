@@ -1582,25 +1582,45 @@ func _run() -> void:
 	cat._scan_hints(0.0)
 	_check(float(cat._waited.get(at_hand.get_instance_id(), 0.0)) == 0.0,
 		"an item near the player is not a hint")
+	var missed_start := missed.global_position
+	var missed_start_rest := missed.rest_position()
+	var missed_start_lift: float = missed_start_rest.y - float(cat._floor_under(missed_start_rest))
 	cat._errand_cool = 0.0
 	cat.errand = Cat.Errand.NONE
 	cat.state = Cat.State.IDLE
 	cat.target = null
 	cat._check_errand()
-	_check(cat.errand == Cat.Errand.HINT, "she takes a hint for a thing the player needs")
-	_check(cat.errand_target == missed, "the hint points at the jar")
-	_check(cat.state == Cat.State.HINT, "she sets off to sit by it")
-	var meowed := false
-	var sat_gap := 99.0
-	for _try in 60:
+	_check(cat.errand == Cat.Errand.FETCH, "she sets off to fetch a thing the player needs")
+	_check(cat.errand_target == missed, "the fetch is for the jar")
+	_check(cat.state == Cat.State.FETCH, "she walks to the jar to pick it up")
+	# She takes it in her mouth, carries it to the player and sets it down again.
+	var fetch_carried := false
+	var fetch_put := false
+	var fetch_gap := 99.0
+	var fetch_held_in_mouth := false
+	for _try in 90:
 		await _frames(6)
-		sat_gap = cat._flat_gap(missed.global_position)
-		if cat._meowed:
-			meowed = true
+		if cat._carried == missed:
+			fetch_carried = true
+			if missed.held:
+				fetch_held_in_mouth = true
+		if fetch_carried and not missed.held and cat.errand == Cat.Errand.NONE:
+			fetch_put = true
+			fetch_gap = Vector2(missed.global_position.x - player.global_position.x,
+				missed.global_position.z - player.global_position.z).length()
 			break
-	_check(sat_gap < Cat.HINT_SIT_GAP + 0.3, "she walks over to it (%.1f m away)" % sat_gap)
-	_check(meowed, "she meows to get the player's attention")
-	_check(cat._hinted_ids.has(missed.get_instance_id()), "she remembers what she pointed at")
+	_check(fetch_carried, "she picks the jar up in her mouth")
+	_check(fetch_held_in_mouth, "a carried jar is held: the magnet cannot take it")
+	_check(fetch_put, "she carries the jar to the player and sets it down")
+	_check(missed.global_position.distance_to(missed_start) > 4.0, "the jar has moved from where it lay")
+	_check(fetch_gap > Pickup.MAGNET_RADIUS and fetch_gap < Cat.FETCH_SET_DOWN + 0.5,
+		"the jar is set down near the player, just out of the magnet (%.1f m)" % fetch_gap)
+	_check(not missed.is_collected(), "the jar waits on the floor for the player to take it")
+	var missed_rest := missed.rest_position()
+	var missed_lift: float = missed_rest.y - float(cat._floor_under(missed_rest))
+	_check(absf(missed_lift - missed_start_lift) < 0.03,
+		"the jar keeps its height above the floor (%.2f -> %.2f)" % [missed_start_lift, missed_lift])
+	_check(cat._hinted_ids.has(missed.get_instance_id()), "she remembers what she fetched")
 
 	# She does not go back for the same kind of thing on the next errand.
 	var another := GlitterCache.make(cat.get_parent(), cat.global_position + Vector3(2.2, 0.05, 0.0), SpellSpec.Glitter.BLUE, 4)
@@ -1614,9 +1634,112 @@ func _run() -> void:
 	cat.state = Cat.State.IDLE
 	cat.target = null
 	cat._check_errand()
-	_check(cat.errand != Cat.Errand.HINT, "a second jar of the same colour is left alone")
+	_check(cat.errand == Cat.Errand.NONE, "a second jar of the same colour is left alone")
+
+	# A thing up on a shelf is not hers to carry: she sits by it and meows.
+	var fetch_shelf_jar := GlitterCache.make(cat.get_parent(), player.global_position + Vector3(-10.0, 0.05, 0.0), SpellSpec.Glitter.BLUE, 4)
+	fetch_shelf_jar.hold_on_shelf()
+	await _frames(2)
+	_check(not fetch_shelf_jar.can_be_carried(), "a pickup up on a shelf is not hers to carry")
+	cat._finish_errand()
+	cat._hinted_ids.clear()
+	cat._hinted_kinds.clear()
+	cat._waited.clear()
+	cat._waited[fetch_shelf_jar.get_instance_id()] = Cat.HINT_PATIENCE + 1.0
+	cat._errand_cool = 0.0
+	cat.errand = Cat.Errand.NONE
+	cat.state = Cat.State.IDLE
+	cat.target = null
+	cat._check_errand()
+	_check(cat.errand == Cat.Errand.HINT and cat.errand_target == fetch_shelf_jar,
+		"a thing she cannot carry is still only pointed at")
+	_check(cat.state == Cat.State.HINT, "a shelf pickup is a sit-and-meow hint")
+	cat._finish_errand()
+
+	# A sticker the player has not found is fetched the same way, and an errand cut
+	# short while she carries it puts the sticker down instead of leaving it in her mouth.
+	var fetch_kind := -1
+	var fetch_value := -1
+	for fetch_carrier in GameState.unlocked_carriers:
+		if not ComponentPocket.has_carrier(fetch_carrier):
+			fetch_kind = ComponentPocket.KIND_CARRIER
+			fetch_value = fetch_carrier
+			break
+	if fetch_kind < 0:
+		for fetch_twist in GameState.unlocked_twists:
+			if fetch_twist != SpellSpec.Twist.NONE and not ComponentPocket.has_twist(fetch_twist):
+				fetch_kind = ComponentPocket.KIND_TWIST
+				fetch_value = fetch_twist
+				break
+	if fetch_kind < 0:
+		_check(false, "a missing sticker is there to fetch")
+	else:
+		var fetch_sticker := ComponentDrop.make(cat.get_parent(),
+			cat.global_position + Vector3(7.0, 0.17, 0.0),
+			fetch_value if fetch_kind == ComponentPocket.KIND_CARRIER else 0,
+			-1 if fetch_kind == ComponentPocket.KIND_CARRIER else fetch_value, Vector3.ZERO)
+		await _frames(2)
+		var fetch_sticker_start := fetch_sticker.rest_position()
+		var fetch_sticker_lift: float = fetch_sticker_start.y - float(cat._floor_under(fetch_sticker_start))
+		_check(cat._hint_need(fetch_sticker) != "", "a sticker the player has not found is a need")
+		_check(fetch_sticker.can_be_carried(), "a settled sticker on the floor is hers to carry")
+		# An errand cut short mid-carry puts the sticker down where she stands.
+		cat._hinted_ids.clear()
+		cat._hinted_kinds.clear()
+		cat._waited.clear()
+		cat._waited[fetch_sticker.get_instance_id()] = Cat.HINT_PATIENCE + 1.0
+		cat._errand_cool = 0.0
+		cat.errand = Cat.Errand.NONE
+		cat.state = Cat.State.IDLE
+		cat.target = null
+		cat._pick_timer = 99.0
+		cat._check_errand()
+		_check(cat.errand == Cat.Errand.FETCH and cat.errand_target == fetch_sticker,
+			"a sticker the player needs is fetched too")
+		var fetch_grab := false
+		for _try in 60:
+			await _frames(6)
+			if cat._carried == fetch_sticker and fetch_sticker.held:
+				fetch_grab = true
+				break
+		_check(fetch_grab, "she picks the sticker up in her mouth")
+		cat._finish_errand()
+		_check(not fetch_sticker.held and cat._carried == null and cat.errand == Cat.Errand.NONE,
+			"an errand cut short sets the sticker down again")
+		var fetch_sticker_rest := fetch_sticker.rest_position()
+		var fetch_sticker_lift_now: float = fetch_sticker_rest.y - float(cat._floor_under(fetch_sticker_rest))
+		_check(absf(fetch_sticker_lift_now - fetch_sticker_lift) < 0.03,
+			"the set-down sticker keeps its height above the floor (%.2f -> %.2f)" % [fetch_sticker_lift, fetch_sticker_lift_now])
+		# Now she takes it all the way to the player.
+		cat._hinted_ids.clear()
+		cat._hinted_kinds.clear()
+		cat._waited.clear()
+		cat._waited[fetch_sticker.get_instance_id()] = Cat.HINT_PATIENCE + 1.0
+		cat._errand_cool = 0.0
+		cat.errand = Cat.Errand.NONE
+		cat.state = Cat.State.IDLE
+		cat.target = null
+		cat._pick_timer = 99.0
+		cat._check_errand()
+		var fetch_sticker_put := false
+		var fetch_sticker_gap := 99.0
+		for _try in 90:
+			await _frames(6)
+			if not fetch_sticker.held and cat._carried == null and cat.errand == Cat.Errand.NONE:
+				fetch_sticker_put = true
+				fetch_sticker_gap = Vector2(fetch_sticker.global_position.x - player.global_position.x,
+					fetch_sticker.global_position.z - player.global_position.z).length()
+				break
+		_check(fetch_sticker_put, "she carries the sticker to the player and sets it down")
+		_check(fetch_sticker_gap > Pickup.MAGNET_RADIUS and fetch_sticker_gap < Cat.FETCH_SET_DOWN + 0.5,
+			"the sticker is set down near the player (%.1f m)" % fetch_sticker_gap)
+		_check(not fetch_sticker.is_collected(), "the sticker waits on the floor for the player")
+		fetch_sticker.queue_free()
+		await _frames(2)
+
 	cat._errand_cool = 999.0
 	cat.global_position = player.global_position + Vector3(1.0, 0.0, 0.0)
+	fetch_shelf_jar.queue_free()
 	missed.queue_free()
 	at_hand.queue_free()
 	plenty.queue_free()

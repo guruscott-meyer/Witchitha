@@ -9,8 +9,11 @@ class_name Cat extends Node3D
 ##
 ## Two errands outrank the leash. If the witch is dire — low hearts or low glitter —
 ## she goes off to a far shelf and knocks it clear for her. If the witch has walked
-## past something she needs, Mochi goes and sits by it, meows, and maybe shoves a
-## shelf prop off on the way back. `_check_errand()` is the one place to add another.
+## past something she needs, Mochi fetches it: she takes a sticker or a jar in her
+## mouth, carries it to the player and sets it down near them. A thing she cannot
+## carry, such as one still up on a shelf, she sits by and meows at instead, and maybe
+## shoves a shelf prop off on the way back. `_check_errand()` is the one place to add
+## another.
 ##
 ## A shelf is not one push and a trot away: she climbs up, stays up there and works
 ## along the shelf, pushing a few things off with a groom, a look round or a sit in
@@ -96,7 +99,8 @@ const ERRAND_COOLDOWN := 30.0
 ## they have not found. LOW_GLITTER is counted against one full jar.
 const LOW_GLITTER := 5
 ## A pickup the player has not come within HINT_NEAR of for HINT_PATIENCE seconds is
-## something she thinks they have missed. She points at the nearest one they need.
+## something she thinks they have missed. She fetches the nearest one they need, or
+## sits and meows at it when it is out of her reach.
 const HINT_PATIENCE := 18.0
 ## Once she has pointed at a kind of thing, she leaves that whole kind alone for this
 ## long, so she does not trot off to another Blue jar thirty seconds later.
@@ -113,12 +117,26 @@ const HINT_SHELF_RANGE := 8.0
 const HINT_SHELF_STAND := 1.5
 ## How close she must get to that standing spot before she sits down.
 const HINT_STAND_NEAR := 0.4
+## Fetching: a sticker or a jar the player needs, left on the floor. She takes it in
+## her mouth when she is this close, carries it to the player and sets it down a
+## little way off. That is still outside the magnet, so the player walks over and
+## takes it, as they would any other pickup.
+const FETCH_GRAB := 0.45
+const FETCH_SET_DOWN := 3.2
+const FETCH_PLACE_AHEAD := 0.45
+## Where the thing sits in her mouth: a little ahead of her nose and up off the floor.
+const CARRY_AHEAD := 0.38
+const CARRY_UP := 0.16
+## The most a pickup may be lifted off the floor when she puts it down. The highest a
+## pickup rests on open floor is a little over 0.3, so a floor find keeps its height.
+## A jar on a counter comes down to the floor, not back up onto the counter.
+const CARRY_LIFT_MAX := 0.35
 
-enum State { IDLE, APPROACH, STALK_TOAD, HIDE, ON_SHELF, DESCEND, HINT }
+enum State { IDLE, APPROACH, STALK_TOAD, HIDE, ON_SHELF, DESCEND, HINT, FETCH }
 ## What she does between two pushes. Every one is a different shape on the same body.
 enum Pose { NONE, LOOK, GROOM, SIT, STRETCH }
 ## The reasons she leaves her own business. `NONE` means she is her own cat.
-enum Errand { NONE, RESCUE, HINT }
+enum Errand { NONE, RESCUE, HINT, FETCH }
 ## The parts of the toad game: creep, freeze, pounce, pat, and round again.
 enum Stalk { CREEP, HOLD, POUNCE, BAT }
 
@@ -202,6 +220,10 @@ var _meowed := false
 ## than on the thing itself. Worked out once, when the errand starts.
 var _hint_spot := Vector3.ZERO
 var _hint_up := false
+## The pickup in her mouth while she fetches, and how high off the floor it rested
+## before she took it, so she sets it down at that same height.
+var _carried: Pickup = null
+var _carry_lift := 0.0
 ## The hop up onto a shelf: where it starts and ends, and how far it has got.
 var _climbing := false
 var _climb_t := 0.0
@@ -282,6 +304,8 @@ func _physics_process(delta: float) -> void:
 				_descend(delta)
 			State.HINT:
 				_hint(delta)
+			State.FETCH:
+				_fetch(delta)
 
 	# The one fall, for every state that does not own her height. A slow glide looked
 	# like floating, so this drops her at a fixed speed.
@@ -314,6 +338,7 @@ func _settle_on_floor() -> void:
 func enter_room(point: Vector3) -> void:
 	## She comes into a new room with the player. Her own business starts over, and a
 	## shelf run from the room behind her is dropped.
+	_let_go_of_carry()
 	global_position = Vector3(point.x + 1.4, point.y + 0.4, point.z + 0.6)
 	state = State.IDLE
 	errand = Errand.NONE
@@ -344,6 +369,7 @@ func go_to_shelf(prop: Node3D, clear_all: bool = false) -> void:
 		return
 	if not prop.has_method("is_high_shelf") or not prop.is_high_shelf():
 		return
+	_let_go_of_carry()
 	errand = Errand.NONE
 	toad = null
 	target = prop
@@ -362,6 +388,7 @@ func start_shelf_story(prop: Node3D) -> void:
 		return
 	if not prop.has_method("is_high_shelf") or not prop.is_high_shelf():
 		return
+	_let_go_of_carry()
 	errand = Errand.NONE
 	toad = null
 	target = prop
@@ -1041,10 +1068,15 @@ func _need_rescue() -> bool:
 
 func _need_hint() -> bool:
 	## A thing the player needs and has missed, or a marker in group "hint" for a
-	## direction. A marker can give its own words with a hint_text() method.
-	var best: Node3D = null
-	var best_gap := HINT_RANGE
-	var best_need := ""
+	## direction. A marker can give its own words with a hint_text() method. A pickup
+	## she can carry is always taken before one she cannot, so she fetches a jar on the
+	## floor rather than sitting by a jar on a shelf.
+	var carry: Node3D = null
+	var carry_gap := HINT_RANGE
+	var carry_need := ""
+	var stuck: Node3D = null
+	var stuck_gap := HINT_RANGE
+	var stuck_need := ""
 	for node in get_tree().get_nodes_in_group("pickup"):
 		var item := node as Node3D
 		if item == null or not is_instance_valid(item):
@@ -1058,11 +1090,21 @@ func _need_hint() -> bool:
 		if need == "" or _hinted_kinds.has(need):
 			continue
 		var gap := _flat_gap(item.global_position)
-		if gap < best_gap:
-			best_gap = gap
-			best = item
-			best_need = need
+		if _can_carry(item):
+			if gap < carry_gap:
+				carry_gap = gap
+				carry = item
+				carry_need = need
+		elif gap < stuck_gap:
+			stuck_gap = gap
+			stuck = item
+			stuck_need = need
+	var best: Node3D = carry if carry != null else stuck
+	var best_need: String = carry_need if carry != null else stuck_need
 	if best == null:
+		var mark_best: Node3D = null
+		var mark_gap := HINT_RANGE
+		var mark_need := ""
 		for node in get_tree().get_nodes_in_group("hint"):
 			var mark := node as Node3D
 			if mark == null or not is_instance_valid(mark):
@@ -1073,17 +1115,29 @@ func _need_hint() -> bool:
 			if _flat_gap(mark.global_position) < HINT_NEAR:
 				continue
 			var gap := _flat_gap(mark.global_position)
-			if gap < best_gap:
-				best_gap = gap
-				best = mark
-				best_need = "mark:%d" % mark_id
+			if gap < mark_gap:
+				mark_gap = gap
+				mark_best = mark
+				mark_need = "mark:%d" % mark_id
+		best = mark_best
+		best_need = mark_need
 	if best == null:
 		return false
 	_mark_hinted(best, best_need)
 	_drop_toad_play()
+	if carry != null:
+		_start_errand(Errand.FETCH, best)
+		state = State.FETCH
+		return true
 	_start_errand(Errand.HINT, best)
 	state = State.HINT
 	return true
+
+
+func _can_carry(item: Node3D) -> bool:
+	## True when the cat may pick it up and carry it: on the floor and not locked on a
+	## shelf, already taken, falling, or in her mouth now.
+	return item is Pickup and (item as Pickup).can_be_carried()
 
 
 func _hint_need(item: Node3D) -> String:
@@ -1159,6 +1213,7 @@ func _start_errand(kind: int, thing: Node3D) -> void:
 
 
 func _finish_errand() -> void:
+	_let_go_of_carry()
 	if errand == Errand.NONE:
 		return
 	errand = Errand.NONE
@@ -1267,6 +1322,103 @@ func _hint(delta: float) -> void:
 		state = State.APPROACH
 		return
 	_finish_errand()
+
+
+func _fetch(delta: float) -> void:
+	## A thing the player needs and has walked away from. She walks to it, takes it in
+	## her mouth, trots to the player and sets it down beside them, a little outside
+	## the magnet so the player still takes it by hand.
+	if _carried == null:
+		var item := errand_target as Pickup
+		if item == null or not is_instance_valid(item) or not item.can_be_carried():
+			_finish_errand()
+			return
+		var rest := item.rest_position()
+		_carry_lift = clampf(rest.y - _floor_under(rest), 0.0, CARRY_LIFT_MAX)
+		var to_item := Vector3(item.global_position.x - global_position.x, 0.0,
+			item.global_position.z - global_position.z)
+		var gap := to_item.length()
+		if gap > FETCH_GRAB:
+			var dir := to_item / gap
+			global_position += dir * FOLLOW_SPEED * delta
+			rotation.y = lerp_angle(rotation.y, atan2(dir.x, dir.z), delta * 8.0)
+			_use_pose("rest", 0.15)
+			return
+		_carried = item
+		_carried.pick_up()
+		_carry_item()
+		_say_meow()
+		GameState.toast.emit("%s picks up %s." % [Names.cat, _hint_name(item)])
+		return
+	if not is_instance_valid(_carried):
+		_carried = null
+		_finish_errand()
+		return
+	if player == null or not is_instance_valid(player):
+		_finish_errand()
+		return
+	var to_player := Vector3(player.global_position.x - global_position.x, 0.0,
+		player.global_position.z - global_position.z)
+	var gap := to_player.length()
+	if gap > FETCH_SET_DOWN:
+		var dir := to_player / gap
+		global_position += dir * FOLLOW_SPEED * delta
+		rotation.y = lerp_angle(rotation.y, atan2(dir.x, dir.z), delta * 8.0)
+		_use_pose("rest", 0.15)
+		_carry_item()
+		return
+	var ahead := Vector3(sin(rotation.y), 0.0, cos(rotation.y))
+	if gap > 0.001:
+		ahead = to_player / gap
+	_set_down_carried(ahead)
+
+
+func _carry_item() -> void:
+	if _carried == null or not is_instance_valid(_carried):
+		return
+	var fwd := Vector3(sin(rotation.y), 0.0, cos(rotation.y))
+	_carried.global_position = global_position + fwd * CARRY_AHEAD + Vector3.UP * CARRY_UP
+
+
+func _set_down_carried(ahead: Vector3) -> void:
+	## Put the thing in her mouth on the floor a step in front of her, at the height it
+	## rested at before she took it, so a jar neither sinks nor floats.
+	var item := _carried
+	_carried = null
+	if item == null or not is_instance_valid(item):
+		_finish_errand()
+		return
+	var point := global_position + ahead * FETCH_PLACE_AHEAD
+	point.y = _floor_under(point) + _carry_lift
+	item.set_down(point)
+	_say_meow()
+	GameState.toast.emit("%s sets %s down for you." % [Names.cat, _hint_name(item)])
+	_finish_errand()
+
+
+func _floor_under(point: Vector3) -> float:
+	## The surface under a spot: the floor, or a low shelf or step. Used for setting a
+	## carried pickup down, and for measuring how high its own resting spot sits.
+	var from := point + Vector3.UP * 0.4
+	var query := PhysicsRayQueryParameters3D.create(from, from - Vector3.UP * 2.5, Grey.LAYER_WORLD)
+	var hit := get_world_3d().direct_space_state.intersect_ray(query)
+	if hit.is_empty():
+		return point.y
+	return hit.position.y
+
+
+func _let_go_of_carry() -> void:
+	## Let go of a carried pickup on the floor under it. An errand can end early (a
+	## new room, a fright), and a jar must never stay stuck in the air.
+	if _carried == null:
+		return
+	var item := _carried
+	_carried = null
+	if not is_instance_valid(item):
+		return
+	var point := item.global_position
+	point.y = _floor_under(point) + _carry_lift
+	item.set_down(point)
 
 
 func _age_hints(delta: float) -> void:

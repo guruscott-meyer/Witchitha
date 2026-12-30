@@ -73,6 +73,11 @@ func is_flying() -> bool:
 	return _flying
 
 
+func can_be_carried() -> bool:
+	## A sticker still tumbling through the air is not hers to take yet.
+	return not _flying and super.can_be_carried()
+
+
 func _fly(delta: float) -> void:
 	if _collecting:
 		return
