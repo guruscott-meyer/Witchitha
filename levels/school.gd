@@ -11,7 +11,7 @@ class_name School extends Node3D
 ##
 ## The north hall is the arena of the school boss, the Boiler Golem: a giant walking
 ## boiler in boiler iron with Red affinity. Red does half to it, Blue does double,
-## and Green and Yellow do full. It throws hot embers and stomps the floor, leaving a
+## and Green and Yellow do full. Red cannot burn it. It throws hot embers and stomps the floor, leaving a
 ## scalding puddle that soaks it, so a Yellow hit does double while it is wet.
 
 const SIZE := Vector2(60.0, 60.0)

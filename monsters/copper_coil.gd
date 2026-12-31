@@ -4,7 +4,7 @@ class_name CopperCoil extends BaseMonster
 ## insulators, and two bright sparking electrodes on its head.
 ##
 ## It has Yellow affinity: Yellow does half damage to it, Green does double, and Red,
-## Blue and Silver do full. It fights with two attacks:
+## Blue and Silver do full. Yellow also cannot stun it. It fights with two attacks:
 ## - a fan of three fast stun bolts fired from its coil, which stun the witch;
 ## - a charge-up discharge that stuns and hurts her if she stays close.
 ##

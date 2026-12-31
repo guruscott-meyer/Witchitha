@@ -9,7 +9,7 @@ class_name Laundromat extends Node3D
 ## clutter is scattered through the wings and back rooms, so each run lays them out a
 ## little differently. The open north store room is the arena of the first boss, the
 ## Copper Coil, a giant live electric coil. It has Yellow affinity: Yellow does
-## half to it, Green does double, and Red and Blue do full. It wakes when she steps
+## half to it, Green does double, and Red and Blue do full. Yellow cannot stun it. It wakes when she steps
 ## in, throws stun bolts and discharges a shock up close. It holds a few
 ## goblins, props, jars of yellow glitter, and the door leads back to suburbia.
 

@@ -7,7 +7,7 @@ class_name Market extends Node3D
 ## west lane, an east lane and a big open north yard. The north yard is the square of
 ## the second boss, the Snow Globe Queen: a tall witch in a glass and ceramic snow
 ## globe dress, with a glass staff. She has Blue affinity: Blue does half to her,
-## Yellow does double, and Red, Green and Silver do full. She freezes parts of the
+## Yellow does double, and Red, Green and Silver do full. Blue hits cannot freeze her. She freezes parts of the
 ## square with her staff, and a frozen boss takes double from the next hit. Break the
 ## glass lanterns and ceramic pots around the square to splash freezing water on her:
 ## a frozen Queen takes double from the next hit, then slides away

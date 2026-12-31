@@ -79,6 +79,7 @@ var red_burn_hint_shown := false
 ## Her affinity, set by the glitter sticker in the affinity patch of her book. No
 ## sticker leaves her at full damage; a colour sticker reads like coloured overalls:
 ## its own colour does half, the colour that counters it does double, the rest do full.
+## She also shrugs off that colour's status.
 var affinity: int = ReactionTable.AFFINITY_NONE
 
 ## §5.5: everything the slice ships with is available in this demo so the whole

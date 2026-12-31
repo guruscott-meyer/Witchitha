@@ -311,6 +311,9 @@ func take_hit(info: DamageInfo) -> void:
 	var sick_now := false
 	var burn_now := false
 	for key in info.status.keys():
+		if ReactionTable.affinity_immune_status(affinity, key):
+			# A colour affinity shrugs off the status of its own colour.
+			continue
 		var value: float = info.status[key]
 		match key:
 			"burn":
@@ -362,6 +365,9 @@ func apply_wet(seconds: float) -> bool:
 
 func apply_poison(seconds: float) -> bool:
 	## Sick air soaks into him. Returns true when he was well before, so the hint shows once.
+	## Green overalls shrug off poison, as they shrug off a Green hit's sickness.
+	if ReactionTable.affinity_immune_status(affinity, "poison"):
+		return false
 	var was_well := poisoned <= 0.0
 	poisoned = maxf(poisoned, seconds)
 	_sync_marks()

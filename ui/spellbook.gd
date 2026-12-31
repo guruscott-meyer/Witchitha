@@ -430,8 +430,8 @@ func _refresh_affinity() -> void:
 		return
 	var weak := ReactionTable.affinity_weak_element(affinity)
 	var colour_name := SpellSpec.glitter_name(affinity).to_lower()
-	_affinity_text.text = "%s affinity: %s does half, %s does double, the other colours do full" % [
-		colour_name, colour_name, SpellSpec.glitter_name(weak).to_lower()]
+	_affinity_text.text = "%s affinity: %s does half, %s does double, the other colours do full, and you shrug off %s" % [
+		colour_name, colour_name, SpellSpec.glitter_name(weak).to_lower(), ReactionTable.affinity_status(affinity)]
 
 
 func _refresh_glitter() -> void:

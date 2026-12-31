@@ -4,8 +4,8 @@ class_name SnowGlobeQueen extends BaseMonster
 ## glass shards and ceramic plates, a ceramic bodice, and a tall glass staff.
 ##
 ## She has Blue affinity: Blue does half damage to her, Yellow does double, and Red,
-## Green and Silver do full. Her dress is glass and ceramic and breaks piece by piece
-## as the fight goes on. She fights in two steps:
+## Green and Silver do full. Blue hits also cannot freeze her. Her dress is glass and
+## ceramic and breaks piece by piece as the fight goes on. She fights in two steps:
 ## - She raises her glass staff and freezes parts of the square: three rings of ice
 ##   grow on the floor, then burst and hurt her if she stands in them.
 ## - Break a glass lantern or a ceramic pot near her and freezing water splashes over
