@@ -5,9 +5,9 @@ class_name Shoebox extends Control
 
 signal sticker_dropped(sticker: SpellSticker)
 
-## Thirteen stickers across and three rows deep, so a box full of duplicates fits
-## beside the affinity patch.
-const COLS := 13
+## Sixteen stickers across and three rows deep, so a box full of duplicates fills the
+## width under the potions.
+const COLS := 16
 const ROWS := 3
 const PAD := Vector2(24.0, 40.0)
 const PAD_BOTTOM := 10.0

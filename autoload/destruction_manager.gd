@@ -183,6 +183,11 @@ func spawn_heart_container(pos: Vector3, contents: int = 0) -> HeartContainer:
 	return HeartContainer.make(_drop_root(), _floor_under(pos), contents)
 
 
+func spawn_shield_sticker(pos: Vector3) -> ShieldSticker:
+	## A shield sticker is as rare as a heart container: only a big reward drops one.
+	return ShieldSticker.make(_drop_root(), _floor_under(pos))
+
+
 func spawn_sticker_drop(pos: Vector3, thrown: bool = true) -> ComponentDrop:
 	## One random spell sticker on the floor. A thrown sticker tumbles out of a broken
 	## prop or a monster; otherwise it pops out where it was put. The opening chapter

@@ -1,0 +1,44 @@
+[gd_scene format=3]
+
+[sub_resource type="StandardMaterial3D" id="StandardMaterial3D_card"]
+albedo_color = Color(0.93, 0.95, 0.99, 1)
+roughness = 0.95
+
+[sub_resource type="BoxMesh" id="BoxMesh_card"]
+size = Vector3(0.46, 0.46, 0.035)
+
+[sub_resource type="StandardMaterial3D" id="StandardMaterial3D_hole"]
+albedo_color = Color(0.24, 0.2, 0.28, 1)
+roughness = 0.95
+
+[sub_resource type="BoxMesh" id="BoxMesh_hole"]
+size = Vector3(0.22, 0.2, 0.02)
+
+[sub_resource type="BoxMesh" id="BoxMesh_tip"]
+size = Vector3(0.15, 0.15, 0.02)
+
+[node name="ShieldSticker" type="Node3D"]
+
+[node name="Visual" type="Node3D" parent="."]
+
+[node name="Card" type="MeshInstance3D" parent="Visual"]
+material_override = SubResource("StandardMaterial3D_card")
+mesh = SubResource("BoxMesh_card")
+
+[node name="Hole" type="MeshInstance3D" parent="Visual"]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0, 0.03, 0.03)
+material_override = SubResource("StandardMaterial3D_hole")
+mesh = SubResource("BoxMesh_hole")
+
+[node name="HoleTip" type="MeshInstance3D" parent="Visual"]
+transform = Transform3D(0.7073882, -0.7068252, 0, 0.7068252, 0.7073882, 0, 0, 0, 1, 0, -0.09, 0.03)
+material_override = SubResource("StandardMaterial3D_hole")
+mesh = SubResource("BoxMesh_tip")
+
+[node name="Label" type="Label3D" parent="Visual"]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0, 0.34, 0)
+pixel_size = 0.0025
+billboard = 1
+modulate = Color(0.35, 0.2, 0.22, 1)
+text = "shield sticker"
+font_size = 16
