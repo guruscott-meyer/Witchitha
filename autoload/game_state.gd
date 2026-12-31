@@ -15,6 +15,8 @@ signal new_sticker_found(kind: int, value: int)
 signal potions_changed
 ## A new potion page is open for a bottle she just found, so the book can show it.
 signal new_potion_found(index: int)
+## A shield sticker was found or its colour changed, so the book redraws its row.
+signal shields_changed
 
 ## One full heart is 20 hit points. A heart sticker is cut into four pieces, so a
 ## torn piece is 5 points and a whole sticker fills one heart.
@@ -76,11 +78,15 @@ var player_freeze_hint_shown := false
 var red_fire_hint_shown := false
 var fire_spread_hint_shown := false
 var red_burn_hint_shown := false
-## Her affinity, set by the glitter sticker in the affinity patch of her book. No
-## sticker leaves her at full damage; a colour sticker reads like coloured overalls:
-## its own colour does half, the colour that counters it does double, the rest do full.
-## She also shrugs off that colour's status.
-var affinity: int = ReactionTable.AFFINITY_NONE
+## Shield stickers: rare finds like heart containers. Each shield sticker holds one
+## colour glitter sticker, and that colour is one of her affinities, read like
+## coloured overalls: its own colour does half, the colour that counters it does
+## double, the rest do full, and she shrugs off that colour's status. The full game
+## starts with none; the demo starts with one empty shield sticker.
+const START_SHIELD_STICKERS := 0
+const DEMO_SHIELD_STICKERS := 1
+## One entry per shield sticker: the colour in it, or ReactionTable.AFFINITY_NONE.
+var shield_colours: Array[int] = []
 
 ## §5.5: everything the slice ships with is available in this demo so the whole
 ## 6 x 6 x 9 matrix can be tried by hand. The real campaign unlocks one per chapter.
@@ -179,6 +185,9 @@ func reset_run() -> void:
 	open_exits.clear()
 	max_hearts = FULL_GAME_HEART_CONTAINERS if demo_mode else START_HEART_CONTAINERS
 	hp = max_hp()
+	shield_colours.clear()
+	for _i in (DEMO_SHIELD_STICKERS if demo_mode else START_SHIELD_STICKERS):
+		shield_colours.append(ReactionTable.AFFINITY_NONE)
 	hearts_lost = 0
 	props_broken = 0
 	monsters_uncursed = 0
@@ -205,7 +214,7 @@ func reset_run() -> void:
 	red_fire_hint_shown = false
 	fire_spread_hint_shown = false
 	red_burn_hint_shown = false
-	affinity = ReactionTable.AFFINITY_NONE
+	shields_changed.emit()
 	vitals_changed.emit(hp, max_hp())
 	stats_changed.emit()
 
@@ -278,6 +287,35 @@ func add_heart_container(pieces: int) -> void:
 	heal(float(clampi(pieces, 0, HEART_PIECES)) * PIECE_HP)
 	# Tell the HUD and the book even when the container healed nothing.
 	vitals_changed.emit(hp, max_hp())
+
+
+func add_shield_sticker() -> void:
+	## One more shield sticker: a new empty card with a slot for one colour sticker.
+	shield_colours.append(ReactionTable.AFFINITY_NONE)
+	shields_changed.emit()
+
+
+func set_shield_colour(index: int, colour: int) -> bool:
+	## Put an affinity colour (red, blue, yellow or green) in a shield card, or clear
+	## it with AFFINITY_NONE for a new run. Any other value is refused.
+	if index < 0 or index >= shield_colours.size():
+		return false
+	if colour != ReactionTable.AFFINITY_NONE and not ReactionTable.AFFINITY_ELEMENTS.has(colour):
+		return false
+	if shield_colours[index] != colour:
+		shield_colours[index] = colour
+		shields_changed.emit()
+	return true
+
+
+func shield_affinities() -> Array[int]:
+	## The colours in her shield stickers, each counted once: two red shields are still
+	## one red affinity.
+	var out: Array[int] = []
+	for colour in shield_colours:
+		if colour >= 0 and not out.has(colour):
+			out.append(colour)
+	return out
 
 
 func note_prop_broken() -> void:

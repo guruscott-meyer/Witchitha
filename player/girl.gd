@@ -463,7 +463,7 @@ func incapacitated() -> bool:
 
 
 func apply_burn(seconds: float) -> void:
-	if ReactionTable.affinity_immune_status(GameState.affinity, "burn"):
+	if ReactionTable.affinities_immune_status(GameState.shield_affinities(), "burn"):
 		return
 	var was_cool := burning <= 0.0
 	burning = maxf(burning, seconds)
@@ -476,7 +476,7 @@ func apply_burn(seconds: float) -> void:
 
 func apply_poison(seconds: float) -> void:
 	## Sick, as monsters get sick.
-	if ReactionTable.affinity_immune_status(GameState.affinity, "poison"):
+	if ReactionTable.affinities_immune_status(GameState.shield_affinities(), "poison"):
 		return
 	poisoned = maxf(poisoned, seconds)
 	poison_total = maxf(poison_total, seconds)
@@ -484,7 +484,7 @@ func apply_poison(seconds: float) -> void:
 
 
 func apply_stun(seconds: float) -> void:
-	if ReactionTable.affinity_immune_status(GameState.affinity, "stun"):
+	if ReactionTable.affinities_immune_status(GameState.shield_affinities(), "stun"):
 		return
 	var was_clear := stunned <= 0.0
 	stunned = maxf(stunned, seconds)
@@ -496,7 +496,7 @@ func apply_stun(seconds: float) -> void:
 
 
 func apply_freeze(seconds: float) -> void:
-	if ReactionTable.affinity_immune_status(GameState.affinity, "freeze"):
+	if ReactionTable.affinities_immune_status(GameState.shield_affinities(), "freeze"):
 		return
 	var was_clear := frozen <= 0.0
 	frozen = maxf(frozen, seconds)
@@ -584,14 +584,14 @@ func _near_burning_prop() -> bool:
 func take_damage(amount: float = GameState.PIECE_HP, status: Dictionary = {}, element: int = SpellSpec.Glitter.SILVER) -> void:
 	## amount is in hit points. The default is one piece of a heart sticker.
 	## status holds the status timers the hit adds, keyed as a spell hit keys them.
-	## element is the colour of the hit, read by the affinity sticker in her book.
-	## A plain hit counts as Silver. With no sticker she has no affinity and takes full
-	## damage; a colour sticker reads like coloured overalls: its own colour does half,
-	## the colour that counters it does double, the rest do full. A colour sticker also
-	## makes her immune to that colour's status.
+	## element is the colour of the hit, read by the colour stickers in her shields.
+	## A plain hit counts as Silver. With no shield colour she has no affinity and takes
+	## full damage; each shield colour reads like coloured overalls: its own colour does
+	## half, the colour that counters it does double, the rest do full, and she shrugs
+	## off that colour's status.
 	if GameState.is_invulnerable():
 		return
-	amount *= ReactionTable.affinity_multiplier(GameState.affinity, element)
+	amount *= ReactionTable.affinities_multiplier(GameState.shield_affinities(), element)
 	if frozen > 0.0:
 		# A frozen witch shatters like a frozen monster: the next hit does double.
 		amount *= 2.0

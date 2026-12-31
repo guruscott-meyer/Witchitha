@@ -129,7 +129,6 @@ static func affinity_multiplier(affinity: int, element: int) -> float:
 	return 1.0
 
 
-
 static func affinity_immune_status(affinity: int, status: String) -> bool:
 	## A colour affinity is immune to the status of its own colour: red shrugs off
 	## burn, blue freeze, yellow stun and green poison. White has no immunity.
@@ -141,6 +140,23 @@ static func affinity_status(affinity: int) -> String:
 	for key in monster_status(affinity).keys():
 		return key
 	return ""
+
+
+static func affinities_multiplier(affinities: Array[int], element: int) -> float:
+	## Several shields can each hold a colour. Each colour's rule applies, so a hit one
+	## shield halves and another doubles comes out normal. No colour is no affinity.
+	var multiplier := 1.0
+	for affinity in affinities:
+		multiplier *= affinity_multiplier(int(affinity), element)
+	return multiplier
+
+
+static func affinities_immune_status(affinities: Array[int], status: String) -> bool:
+	## True when any colour in her shields shrugs the status off.
+	for affinity in affinities:
+		if affinity_immune_status(int(affinity), status):
+			return true
+	return false
 
 
 static func affinity_colour(affinity: int) -> Color:

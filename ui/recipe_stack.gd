@@ -8,8 +8,8 @@ signal sticker_dropped(stack: RecipeStack, sticker: SpellSticker)
 
 ## The stickers are one inch square, so the three sit in a pile that overlaps a little.
 const SLOT_SIZE := Vector2(96.0, 96.0)
-const SLOT_STEP := 56.0
-const STACK_SIZE := Vector2(208.0, 208.0)
+const SLOT_STEP := 48.0
+const STACK_SIZE := Vector2(208.0, 192.0)
 ## Each sticker in the pile sits at a slight angle, the way a real one would.
 const SLOT_TILT := [-2.5, 2.0, -1.0]
 const SLOT_DRIFT := [-8.0, 8.0, 0.0]

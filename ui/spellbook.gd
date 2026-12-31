@@ -22,17 +22,15 @@ signal sticker_placed(kind: int, value: int)
 signal closed
 
 const SLOW_SCALE := 0.25
-const PAGE := Rect2(200.0, 126.0, 1200.0, 720.0)
+const PAGE := Rect2(200.0, 78.0, 1200.0, 760.0)
 const VIAL_SIZE := Vector2(74.0, 92.0)
 ## Three one-inch stickers in a pile taller than the old cards, so the page is
-## measured out again: vial, pile, shoebox, hearts, one line of text.
-const STACK_SIZE := Vector2(208.0, 208.0)
-const BOX_RECT := Rect2(24.0, 396.0, 936.0, 228.0)
-## The affinity patch sits beside the shoebox: one glitter sticker space, with a line
-## of words under it saying what her affinity does.
-const AFFINITY_COLUMN_X := 984.0
-const AFFINITY_COLUMN_WIDTH := 192.0
-const AFFINITY_SLOT_POSITION := Vector2(AFFINITY_COLUMN_X + (AFFINITY_COLUMN_WIDTH - AffinitySlot.SLOT_SIZE.x) * 0.5, 426.0)
+## measured out again: vial, pile, shoebox, hearts, shields, one line of text.
+const STACK_SIZE := Vector2(208.0, 192.0)
+const BOX_RECT := Rect2(24.0, 374.0, 1152.0, 222.0)
+const HEARTS_POSITION := Vector2(24.0, 602.0)
+const SHIELDS_POSITION := Vector2(24.0, 666.0)
+const ROW_SIZE := Vector2(1152.0, 58.0)
 const COLUMN_WIDTH := 216.0
 const COLUMN_STEP := 230.4
 const SLOT_COUNT := 5
@@ -42,8 +40,8 @@ var stacks: Array[RecipeStack] = []
 var stack_recipes: Array[Vector3i] = []
 var selected := 0
 var box: Shoebox
-var affinity_slot: AffinitySlot
 var hearts: HeartContainers
+var shields: ShieldStickers
 
 var _open := false
 var _pauses := false
@@ -53,8 +51,6 @@ var _vials: Array[PotionVial] = []
 var _captions: Array[Label] = []
 var _info: Label
 var _hint: Label
-var _affinity_caption: Label
-var _affinity_text: Label
 var _stickers_tab: HandTab
 var _options_tab: HandTab
 var _sticker_page: Control
@@ -203,14 +199,14 @@ func _build() -> void:
 
 	for i in SLOT_COUNT:
 		var col_x: float = 24.0 + float(i) * COLUMN_STEP
-		var caption := _label(panel, Vector2(col_x, 68.0), Vector2(COLUMN_WIDTH, 16.0),
+		var caption := _label(panel, Vector2(col_x, 66.0), Vector2(COLUMN_WIDTH, 16.0),
 			"POTION %d" % (i + 1), 12, Color(0.55, 0.49, 0.5))
 		caption.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 		_captions.append(caption)
 
 		var vial := PotionVial.new()
 		vial.index = i
-		vial.position = Vector2(col_x + (COLUMN_WIDTH - VIAL_SIZE.x) * 0.5, 86.0)
+		vial.position = Vector2(col_x + (COLUMN_WIDTH - VIAL_SIZE.x) * 0.5, 84.0)
 		vial.size = VIAL_SIZE
 		vial.clicked.connect(select_stack)
 		_sticker_page.add_child(vial)
@@ -218,7 +214,7 @@ func _build() -> void:
 
 		var stack := RecipeStack.new()
 		stack.index = i
-		stack.position = Vector2(col_x + (COLUMN_WIDTH - STACK_SIZE.x) * 0.5, 182.0)
+		stack.position = Vector2(col_x + (COLUMN_WIDTH - STACK_SIZE.x) * 0.5, 178.0)
 		stack.size = STACK_SIZE
 		stack.picked.connect(select_stack)
 		stack.sticker_dropped.connect(_on_stack_drop)
@@ -232,26 +228,22 @@ func _build() -> void:
 	box.sticker_dropped.connect(_on_box_drop)
 	_sticker_page.add_child(box)
 
-	_affinity_caption = _label(_sticker_page, Vector2(AFFINITY_COLUMN_X, 402.0),
-		Vector2(AFFINITY_COLUMN_WIDTH, 16.0), "AFFINITY", 12, Color(0.55, 0.49, 0.5))
-	_affinity_caption.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
-	affinity_slot = AffinitySlot.new()
-	affinity_slot.position = AFFINITY_SLOT_POSITION
-	affinity_slot.size = AffinitySlot.SLOT_SIZE
-	affinity_slot.sticker_dropped.connect(_on_affinity_drop)
-	_sticker_page.add_child(affinity_slot)
-	_affinity_text = _label(_sticker_page, Vector2(AFFINITY_COLUMN_X, 530.0),
-		Vector2(AFFINITY_COLUMN_WIDTH, 84.0), "", 13, Color(0.28, 0.22, 0.26))
-	_affinity_text.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
-
 	# The heart containers sit under the shoebox. They are cards, not stickers: they
 	# never go into a potion, so they are drawn rather than dragged.
 	hearts = HeartContainers.new()
-	hearts.position = Vector2(24.0, 632.0)
-	hearts.size = Vector2(1152.0, 58.0)
+	hearts.position = HEARTS_POSITION
+	hearts.size = ROW_SIZE
 	_sticker_page.add_child(hearts)
 
-	_info = _label(_sticker_page, Vector2(24.0, 692.0), Vector2(1152.0, 22.0), "", 15, Color(0.28, 0.22, 0.26))
+	# The shield stickers are the row under the hearts. Each card takes one colour
+	# sticker, and the colour in a shield is one of her affinities.
+	shields = ShieldStickers.new()
+	shields.position = SHIELDS_POSITION
+	shields.size = ROW_SIZE
+	shields.sticker_dropped.connect(_on_shield_drop)
+	_sticker_page.add_child(shields)
+
+	_info = _label(_sticker_page, Vector2(24.0, 730.0), Vector2(1152.0, 22.0), "", 15, Color(0.28, 0.22, 0.26))
 
 	_options_page = OptionsPage.new()
 	_options_page.position = Vector2.ZERO
@@ -340,6 +332,7 @@ func _load() -> void:
 		stack_recipes[i] = stacks[i].recipe()
 	_sync_box()
 	hearts.queue_redraw()
+	shields.rebuild(GameState.shield_colours)
 	_sync_caster()
 
 
@@ -417,21 +410,6 @@ func _refresh() -> void:
 		stacks[i].queue_redraw()
 	_refresh_glitter()
 	_refresh_info()
-	_refresh_affinity()
-
-
-func _refresh_affinity() -> void:
-	## The words under the patch say what her affinity does to the colours.
-	if _affinity_text == null:
-		return
-	var affinity: int = GameState.affinity
-	if affinity == ReactionTable.AFFINITY_NONE:
-		_affinity_text.text = "drop a red, blue, yellow or green glitter here to change her affinity"
-		return
-	var weak := ReactionTable.affinity_weak_element(affinity)
-	var colour_name := SpellSpec.glitter_name(affinity).to_lower()
-	_affinity_text.text = "%s affinity: %s does half, %s does double, the other colours do full, and you shrug off %s" % [
-		colour_name, colour_name, SpellSpec.glitter_name(weak).to_lower(), ReactionTable.affinity_status(affinity)]
 
 
 func _refresh_glitter() -> void:
@@ -491,45 +469,48 @@ func _on_box_drop(sticker: SpellSticker) -> void:
 	move_sticker_to_box(sticker)
 
 
-func _on_affinity_drop(slot: AffinitySlot, sticker: SpellSticker) -> void:
-	## A glitter colour dropped on the patch. Only red, blue, yellow or green is an
-	## affinity; the others bounce back with a word.
+func _on_shield_drop(slot: ShieldSlot, sticker: SpellSticker) -> void:
+	## A glitter colour dropped on a shield sticker. Only red, blue, yellow or green
+	## grants an affinity; the others bounce back with a word.
 	if has_replace_prompt() or slot == null or sticker == null:
 		return
 	if not (sticker.get_parent() is Shoebox):
 		return
-	if sticker.kind != SpellSticker.Kind.GLITTER or not ReactionTable.AFFINITY_ELEMENTS.has(sticker.value):
+	if not _is_affinity_sticker(sticker):
 		GameState.toast.emit("Only red, blue, yellow or green glitter changes her affinity.")
 		return
-	var held: SpellSticker = affinity_slot.slot_sticker()
+	var held: SpellSticker = slot.slot_sticker()
 	if held != null and held != sticker:
-		# A colour is already stuck there. Ask before it is destroyed, as on a potion.
+		# A colour is already in this shield. Ask before it is destroyed, as on a potion.
 		if not Settings.skip_replace_warning:
-			ask_replace_affinity(sticker)
+			ask_replace_shield(sticker, slot.index)
 			return
-		if move_sticker_to_affinity(sticker):
+		if move_sticker_to_shield(sticker, slot.index):
 			DestructionManager.sticker_place()
 		return
-	if move_sticker_to_affinity(sticker):
+	if move_sticker_to_shield(sticker, slot.index):
 		DestructionManager.sticker_place()
 
 
-func move_sticker_to_affinity(sticker: SpellSticker) -> bool:
-	## One glitter colour becomes her affinity. It is stuck on the patch for good, and a
-	## new colour covers the old sticker and destroys it.
-	if sticker == null or not (sticker.get_parent() is Shoebox):
+func move_sticker_to_shield(sticker: SpellSticker, index: int) -> bool:
+	## One glitter colour goes into a shield sticker and becomes one of her affinities.
+	## It is stuck in the card for good, and a new colour in the same card covers the
+	## old sticker and destroys it.
+	if sticker == null or not (sticker.get_parent() is Shoebox) or not _is_affinity_sticker(sticker):
 		return false
-	if sticker.kind != SpellSticker.Kind.GLITTER or not ReactionTable.AFFINITY_ELEMENTS.has(sticker.value):
+	if shields == null or index < 0 or index >= shields.slots.size() \
+			or index >= GameState.shield_colours.size():
 		return false
-	var held: SpellSticker = affinity_slot.slot_sticker()
+	var slot: ShieldSlot = shields.slots[index]
+	var held: SpellSticker = slot.slot_sticker()
 	box.release(sticker)
 	if held != null and held != sticker:
-		affinity_slot.take(held)
-		affinity_slot.remove_child(held)
+		slot.take(held)
+		slot.remove_child(held)
 		held.queue_free()
-	affinity_slot.attach(sticker)
+	slot.attach(sticker)
 	ComponentPocket.take_copy(_pocket_kind(sticker.kind), sticker.value)
-	GameState.affinity = sticker.value
+	GameState.set_shield_colour(index, sticker.value)
 	_refresh()
 	return true
 
@@ -557,14 +538,22 @@ func ask_replace(sticker: SpellSticker, index: int) -> bool:
 	return _open_replace_window(sticker, index, displaced)
 
 
-func ask_replace_affinity(sticker: SpellSticker) -> bool:
-	## Open the warning window for a glitter drop that would cover the affinity sticker.
+func _is_affinity_sticker(sticker: SpellSticker) -> bool:
+	## Only a red, blue, yellow or green glitter sticker can sit in a shield card.
+	return sticker != null and sticker.kind == SpellSticker.Kind.GLITTER \
+			and ReactionTable.AFFINITY_ELEMENTS.has(sticker.value)
+
+
+func ask_replace_shield(sticker: SpellSticker, shield_index: int) -> bool:
+	## Open the warning window for a glitter drop that would cover a shield's colour.
 	if has_replace_prompt() or sticker == null or not (sticker.get_parent() is Shoebox):
 		return false
-	var displaced: SpellSticker = affinity_slot.slot_sticker()
+	if shields == null or shield_index < 0 or shield_index >= shields.slots.size():
+		return false
+	var displaced: SpellSticker = shields.slots[shield_index].slot_sticker()
 	if displaced == null or displaced == sticker:
 		return false
-	return _open_replace_window(sticker, -1, displaced)
+	return _open_replace_window(sticker, -1 - shield_index, displaced)
 
 
 func _open_replace_window(sticker: SpellSticker, index: int, displaced: SpellSticker) -> bool:
@@ -609,7 +598,7 @@ func accept_replace() -> bool:
 		return false
 	var moved := false
 	if index < 0:
-		moved = move_sticker_to_affinity(sticker)
+		moved = move_sticker_to_shield(sticker, -1 - index)
 	else:
 		moved = move_sticker_to_stack(sticker, index)
 	if moved:
@@ -687,9 +676,10 @@ func find_sticker(kind: int, value: int) -> SpellSticker:
 			var held: SpellSticker = stack.slot_sticker(slot)
 			if held != null and held.kind == kind and held.value == value:
 				return held
-	var shown: SpellSticker = affinity_slot.slot_sticker()
-	if shown != null and shown.kind == kind and shown.value == value:
-		return shown
+	for slot in shields.slots:
+		var shown: SpellSticker = slot.slot_sticker()
+		if shown != null and shown.kind == kind and shown.value == value:
+			return shown
 	return null
 
 
@@ -704,8 +694,9 @@ func sticker_total() -> int:
 	var total := box.stickers().size()
 	for stack in stacks:
 		total += stack.count()
-	if affinity_slot.slot_sticker() != null:
-		total += 1
+	for slot in shields.slots:
+		if slot.slot_sticker() != null:
+			total += 1
 	return total
 
 
@@ -719,9 +710,10 @@ func stickers_of_kind(kind: int) -> int:
 			var held: SpellSticker = stack.slot_sticker(slot)
 			if held != null and held.kind == kind:
 				total += 1
-	var shown: SpellSticker = affinity_slot.slot_sticker()
-	if shown != null and shown.kind == kind:
-		total += 1
+	for slot in shields.slots:
+		var shown: SpellSticker = slot.slot_sticker()
+		if shown != null and shown.kind == kind:
+			total += 1
 	return total
 
 

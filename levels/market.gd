@@ -687,8 +687,9 @@ func _on_boss_defeated() -> void:
 	_boss_defeated = true
 	DestructionManager.fanfare()
 	GameState.toast.emit("The Snow Globe Queen is beaten! The square is quiet.")
-	# A prize in the middle of the square: one heart container and two jars of Blue.
+	# A prize in the middle of the square: one heart container, one shield sticker and two jars of Blue.
 	HeartContainer.make(self, Vector3(BOSS_SPOT.x, 0.32, BOSS_SPOT.z), 2)
+	ShieldSticker.make(self, Vector3(BOSS_SPOT.x + 1.3, 0.32, BOSS_SPOT.z))
 	GlitterCache.make(self, Vector3(BOSS_SPOT.x - 2.2, 0.12, BOSS_SPOT.z), SpellSpec.Glitter.BLUE, 10)
 	GlitterCache.make(self, Vector3(BOSS_SPOT.x + 2.2, 0.12, BOSS_SPOT.z), SpellSpec.Glitter.BLUE, 10)
 
