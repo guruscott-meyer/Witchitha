@@ -9,8 +9,8 @@ class_name BoilerGolem extends BaseMonster
 ## - a stomp leap that comes down on her head and leaves a scalding puddle where it
 ##   lands. That puddle soaks the golem too, so a Yellow hit does double while it is wet.
 ##
-## It is huge and too big to scare. It has Red affinity: Red does nothing to its boiler
-## iron, Green does half, and Blue, Yellow and Silver do full. Yellow does double while
+## It is huge and too big to scare. It has Red affinity: Red does half to its boiler
+## iron, Blue does double, and Green, Yellow and Silver do full. Yellow does double while
 ## it is wet. If she leaves the north hall, it walks home and cools down to full hearts.
 ## When it falls, the fight is won.
 
@@ -67,7 +67,7 @@ func _ready() -> void:
 	max_hp = BOSS_HP
 	hp = BOSS_HP
 	move_speed = BOSS_SPEED
-	# Red affinity: Red does nothing, Green does half, Blue and Yellow do full.
+	# Red affinity: Red does half, Blue does double, Green, Yellow and Silver do full.
 	wears_overalls = true
 	affinity = SpellSpec.Glitter.RED
 	tags = ["boss", "boiler_golem"]

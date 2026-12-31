@@ -428,10 +428,10 @@ func _refresh_affinity() -> void:
 	if affinity == ReactionTable.AFFINITY_NONE:
 		_affinity_text.text = "drop a red, blue, yellow or green glitter here to change her affinity"
 		return
-	var half := ReactionTable.affinity_half_element(affinity)
+	var weak := ReactionTable.affinity_weak_element(affinity)
 	var colour_name := SpellSpec.glitter_name(affinity).to_lower()
-	_affinity_text.text = "%s affinity: %s does nothing, %s does half, the other colours do full" % [
-		colour_name, colour_name, SpellSpec.glitter_name(half).to_lower()]
+	_affinity_text.text = "%s affinity: %s does half, %s does double, the other colours do full" % [
+		colour_name, colour_name, SpellSpec.glitter_name(weak).to_lower()]
 
 
 func _refresh_glitter() -> void:

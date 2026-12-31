@@ -6,11 +6,11 @@ class_name Market extends Node3D
 ## building adds an ice house and a bakery. Outside the old walls lie a gate square, a
 ## west lane, an east lane and a big open north yard. The north yard is the square of
 ## the second boss, the Snow Globe Queen: a tall witch in a glass and ceramic snow
-## globe dress, with a glass staff. She has Blue affinity: Blue does nothing to her,
-## Yellow does half, and Red, Green and Silver do full. She freezes parts of the
+## globe dress, with a glass staff. She has Blue affinity: Blue does half to her,
+## Yellow does double, and Red, Green and Silver do full. She freezes parts of the
 ## square with her staff, and a frozen boss takes double from the next hit. Break the
 ## glass lanterns and ceramic pots around the square to splash freezing water on her:
-## a frozen Queen takes double from the next hit that can hurt her, then slides away
+## a frozen Queen takes double from the next hit, then slides away
 ## and gets ready to freeze the square again. Metal and stone stalls stay as cover and
 ## as walls she must move around. Random
 ## clutter is scattered in the clear zones of the levels, so each run lays them out a
@@ -497,7 +497,7 @@ func _arena_pot(at: Vector3, colour: Color) -> Destructible:
 
 func _on_arena_prop_shattered(at: Vector3) -> void:
 	## A lantern or pot breaks: freezing water bursts out. If the Queen is close, it
-	## freezes her, so the next Blue hit does double.
+	## freezes her, so the next hit does double.
 	DestructionManager.spawn_flash(at, Color(0.72, 0.9, 1.0), 0.5)
 	DestructionManager.spawn_debris(at, Color(0.7, 0.9, 1.0), 10, 1.1)
 	if boss_alive():
@@ -674,7 +674,7 @@ func _spawn_boss() -> void:
 	boss.global_position = BOSS_SPOT
 	boss.home = BOSS_SPOT
 	boss.defeated.connect(_on_boss_defeated)
-	GameState.toast.emit("The Snow Globe Queen wakes! Blue does nothing to her. Red and Green hurt her full. Break a lantern or pot to freeze her, then hit her for double.")
+	GameState.toast.emit("The Snow Globe Queen wakes! Blue does half to her. Yellow hurts her double, and Red and Green hurt her full. Break a lantern or pot to freeze her, then hit her for double.")
 
 
 func boss_alive() -> bool:
