@@ -130,6 +130,19 @@ static func affinity_multiplier(affinity: int, element: int) -> float:
 
 
 
+static func affinity_immune_status(affinity: int, status: String) -> bool:
+	## A colour affinity is immune to the status of its own colour: red shrugs off
+	## burn, blue freeze, yellow stun and green poison. White has no immunity.
+	return affinity != AFFINITY_NONE and monster_status(affinity).has(status)
+
+
+static func affinity_status(affinity: int) -> String:
+	## The name of the one status that overalls of this colour shrug off, or "" for white.
+	for key in monster_status(affinity).keys():
+		return key
+	return ""
+
+
 static func affinity_colour(affinity: int) -> Color:
 	## The overalls colour that shows the affinity. No affinity is white overalls.
 	if affinity == AFFINITY_NONE:

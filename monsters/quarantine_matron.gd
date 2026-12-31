@@ -4,7 +4,7 @@ class_name QuarantineMatron extends BaseMonster
 ## round head and a glowing green flask in one hand.
 ##
 ## She has Green affinity: Green does half damage to her, Red does double, and Blue,
-## Yellow and Silver do full. She fights with two attacks:
+## Yellow and Silver do full. Green also cannot poison her. She fights with two attacks:
 ## - a fan of three green flasks that make the witch sick;
 ## - clouds of sick air laid on the floor at the witch's feet. A cloud makes her sick
 ##   for a while. She keeps three clouds at most, and clears them when she goes home.

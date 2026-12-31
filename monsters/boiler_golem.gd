@@ -10,8 +10,9 @@ class_name BoilerGolem extends BaseMonster
 ##   lands. That puddle soaks the golem too, so a Yellow hit does double while it is wet.
 ##
 ## It is huge and too big to scare. It has Red affinity: Red does half to its boiler
-## iron, Blue does double, and Green, Yellow and Silver do full. Yellow does double while
-## it is wet. If she leaves the north hall, it walks home and cools down to full hearts.
+## iron, Blue does double, and Green, Yellow and Silver do full. Red also cannot burn it.
+## Yellow does double while it is wet. If she leaves the north hall, it walks home and
+## cools down to full hearts.
 ## When it falls, the fight is won.
 
 signal defeated

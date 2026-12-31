@@ -463,6 +463,8 @@ func incapacitated() -> bool:
 
 
 func apply_burn(seconds: float) -> void:
+	if ReactionTable.affinity_immune_status(GameState.affinity, "burn"):
+		return
 	var was_cool := burning <= 0.0
 	burning = maxf(burning, seconds)
 	burn_total = maxf(burn_total, seconds)
@@ -474,12 +476,16 @@ func apply_burn(seconds: float) -> void:
 
 func apply_poison(seconds: float) -> void:
 	## Sick, as monsters get sick.
+	if ReactionTable.affinity_immune_status(GameState.affinity, "poison"):
+		return
 	poisoned = maxf(poisoned, seconds)
 	poison_total = maxf(poison_total, seconds)
 	_sync_marks()
 
 
 func apply_stun(seconds: float) -> void:
+	if ReactionTable.affinity_immune_status(GameState.affinity, "stun"):
+		return
 	var was_clear := stunned <= 0.0
 	stunned = maxf(stunned, seconds)
 	stun_total = maxf(stun_total, seconds)
@@ -490,6 +496,8 @@ func apply_stun(seconds: float) -> void:
 
 
 func apply_freeze(seconds: float) -> void:
+	if ReactionTable.affinity_immune_status(GameState.affinity, "freeze"):
+		return
 	var was_clear := frozen <= 0.0
 	frozen = maxf(frozen, seconds)
 	freeze_total = maxf(freeze_total, seconds)
@@ -579,7 +587,8 @@ func take_damage(amount: float = GameState.PIECE_HP, status: Dictionary = {}, el
 	## element is the colour of the hit, read by the affinity sticker in her book.
 	## A plain hit counts as Silver. With no sticker she has no affinity and takes full
 	## damage; a colour sticker reads like coloured overalls: its own colour does half,
-	## the colour that counters it does double, the rest do full.
+	## the colour that counters it does double, the rest do full. A colour sticker also
+	## makes her immune to that colour's status.
 	if GameState.is_invulnerable():
 		return
 	amount *= ReactionTable.affinity_multiplier(GameState.affinity, element)
