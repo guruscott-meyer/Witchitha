@@ -100,45 +100,34 @@ static func roll_affinity(chance: float) -> int:
 	return AFFINITY_ELEMENTS[SeedRNG.randi_range(0, AFFINITY_ELEMENTS.size() - 1)]
 
 
-static func affinity_half_element(affinity: int) -> int:
-	## The one element that does half damage to overalls of this affinity. It is a cycle:
-	## red overalls halve green, green halve blue, blue halve yellow, yellow halve red.
+static func affinity_weak_element(affinity: int) -> int:
+	## The one element that does double damage to overalls of this affinity. It is a
+	## cycle: blue doubles red, red doubles green, green doubles yellow, yellow doubles blue.
 	match affinity:
 		SpellSpec.Glitter.RED:
-			return SpellSpec.Glitter.GREEN
-		SpellSpec.Glitter.GREEN:
 			return SpellSpec.Glitter.BLUE
+		SpellSpec.Glitter.GREEN:
+			return SpellSpec.Glitter.RED
+		SpellSpec.Glitter.YELLOW:
+			return SpellSpec.Glitter.GREEN
 		SpellSpec.Glitter.BLUE:
 			return SpellSpec.Glitter.YELLOW
-		SpellSpec.Glitter.YELLOW:
-			return SpellSpec.Glitter.RED
 		_:
 			return -1
 
 
 static func affinity_multiplier(affinity: int, element: int) -> float:
-	## Coloured overalls: immune to their own element, half from one other element,
-	## normal from the rest, half from Silver. White overalls: half from every element
-	## except Silver, which does normal damage.
-	if affinity == AFFINITY_NONE:
-		return 1.0 if element == SpellSpec.Glitter.SILVER else 0.5
-	if element == SpellSpec.Glitter.SILVER:
-		return 0.5
-	if element == affinity:
-		return 0.0
-	if element == affinity_half_element(affinity):
-		return 0.5
-	return 1.0
-
-
-static func player_affinity_multiplier(affinity: int, element: int) -> float:
-	## Her side of the affinity rule. With no sticker she has no affinity and takes full
-	## damage from every colour, so the base game plays as it did before. A colour
-	## sticker then reads like coloured overalls: its own colour does nothing, the
-	## half colour does half, Silver and the other two colours do full.
+	## Coloured overalls: half from their own element, double from the element that
+	## counters them, normal from every other colour, Silver included. White overalls
+	## have no affinity and take normal damage from every colour.
 	if affinity == AFFINITY_NONE:
 		return 1.0
-	return affinity_multiplier(affinity, element)
+	if element == affinity:
+		return 0.5
+	if element == affinity_weak_element(affinity):
+		return 2.0
+	return 1.0
+
 
 
 static func affinity_colour(affinity: int) -> Color:

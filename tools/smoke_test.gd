@@ -3669,7 +3669,7 @@ func _run() -> void:
 					and coil._sick_mark.position.y > coil._visual_top() + 0.1,
 				"the Copper Coil uses its own scene look with a bob animation, and its drops sit above it")
 			coil.set_physics_process(false)
-			# Yellow affinity: Yellow does 0, Red does half, Blue, Green and Silver do full.
+			# Yellow affinity: Yellow does half, Green does double, Red, Blue and Silver do full.
 			var coil_hits := {}
 			for coil_element in [SpellSpec.Glitter.SILVER, SpellSpec.Glitter.RED, SpellSpec.Glitter.BLUE,
 					SpellSpec.Glitter.YELLOW, SpellSpec.Glitter.GREEN]:
@@ -3680,12 +3680,12 @@ func _run() -> void:
 				coil.poisoned = 0.0
 				coil.take_hit(DamageInfo.make(10.0, coil_element, coil.global_position, null, null))
 				coil_hits[coil_element] = coil.max_hp - coil.hp
-			_check(is_equal_approx(coil_hits[SpellSpec.Glitter.YELLOW], 0.0)
-					and is_equal_approx(coil_hits[SpellSpec.Glitter.RED], 5.0)
-					and is_equal_approx(coil_hits[SpellSpec.Glitter.SILVER], 5.0)
+			_check(is_equal_approx(coil_hits[SpellSpec.Glitter.YELLOW], 5.0)
+					and is_equal_approx(coil_hits[SpellSpec.Glitter.GREEN], 20.0)
+					and is_equal_approx(coil_hits[SpellSpec.Glitter.RED], 10.0)
 					and is_equal_approx(coil_hits[SpellSpec.Glitter.BLUE], 10.0)
-					and is_equal_approx(coil_hits[SpellSpec.Glitter.GREEN], 10.0),
-				"Yellow does nothing to the Copper Coil, Red does half, Blue and Green do full")
+					and is_equal_approx(coil_hits[SpellSpec.Glitter.SILVER], 10.0),
+				"Yellow does half to the Copper Coil, Green does double, Red, Blue and Silver do full (%s)" % str(coil_hits.values()))
 			var coil_gang_start := coil.henchmen_left()
 			_check(coil_gang_start == BossHenchmen.GROUP_SIZE,
 				"the Copper Coil wakes with a group of goblin henchmen (%d)" % coil_gang_start)
@@ -3875,15 +3875,15 @@ func _run() -> void:
 		if not market._goblins.is_empty():
 			market_goblin = market._goblins[0]
 		if market_goblin != null:
-			# Red overalls take normal blue damage, so the check reads only the freeze.
+			# Red overalls take double from blue: a 4 hit does 8 and freezes him.
 			market_goblin.affinity = SpellSpec.Glitter.RED
 			var blue_spell := SpellData.new()
 			blue_spell.element = SpellSpec.Glitter.BLUE
 			var goblin_before_blue := market_goblin.hp
 			market_goblin.take_hit(DamageInfo.make(4.0, SpellSpec.Glitter.BLUE,
 				market_goblin.global_position, null, blue_spell))
-			_check(market_goblin.frozen > 0.0 and is_equal_approx(goblin_before_blue - market_goblin.hp, 4.0),
-				"blue freezes a goblin (frozen %.1f s)" % market_goblin.frozen)
+			_check(market_goblin.frozen > 0.0 and is_equal_approx(goblin_before_blue - market_goblin.hp, 8.0),
+				"blue freezes a red goblin and does double to him (frozen %.1f s, %.1f)" % [market_goblin.frozen, goblin_before_blue - market_goblin.hp])
 			var goblin_frozen_hp := market_goblin.hp
 			market_goblin.take_hit(DamageInfo.make(4.0, SpellSpec.Glitter.SILVER,
 				market_goblin.global_position, null, null))
@@ -3955,7 +3955,7 @@ func _run() -> void:
 				if queen_hench != null and is_instance_valid(queen_hench):
 					queen_hench.queue_free()
 			await _frames(1)
-			# Blue breaks her glass and ceramic gown; the other colours do half.
+			# Blue affinity: Blue does half, Yellow does double, Red, Green and Silver do full.
 			var snow_dry := {}
 			for snow_element in [SpellSpec.Glitter.SILVER, SpellSpec.Glitter.RED, SpellSpec.Glitter.BLUE,
 					SpellSpec.Glitter.YELLOW, SpellSpec.Glitter.GREEN]:
@@ -3966,12 +3966,12 @@ func _run() -> void:
 				var snow_before := queen.hp
 				queen.take_hit(DamageInfo.make(10.0, snow_element, queen.global_position, null, null))
 				snow_dry[snow_element] = snow_before - queen.hp
-			_check(is_equal_approx(snow_dry[SpellSpec.Glitter.BLUE], 0.0)
-				and is_equal_approx(snow_dry[SpellSpec.Glitter.SILVER], 5.0)
-				and is_equal_approx(snow_dry[SpellSpec.Glitter.YELLOW], 5.0)
+			_check(is_equal_approx(snow_dry[SpellSpec.Glitter.BLUE], 5.0)
+				and is_equal_approx(snow_dry[SpellSpec.Glitter.YELLOW], 20.0)
+				and is_equal_approx(snow_dry[SpellSpec.Glitter.SILVER], 10.0)
 				and is_equal_approx(snow_dry[SpellSpec.Glitter.RED], 10.0)
 				and is_equal_approx(snow_dry[SpellSpec.Glitter.GREEN], 10.0),
-				"Blue does nothing to the blue Snow Globe Queen, Yellow does half, Red and Green do full")
+				"Blue does half to the blue Snow Globe Queen, Yellow does double, Red, Green and Silver do full")
 			_check(queen.dress_pieces_left() < SnowGlobeQueen.DRESS_PIECES
 				and queen.dress_pieces_left() > 0,
 				"her glass and ceramic dress loses pieces as she takes damage (%d left)" % queen.dress_pieces_left())
@@ -3985,6 +3985,21 @@ func _run() -> void:
 			queen.frozen = 4.0
 			queen.wet = 0.0
 			queen.poisoned = 0.0
+			queen.burning = 0.0
+			# Her own Blue colour now lands on her at half, doubled while she is frozen,
+			# and breaks the ice.
+			queen.hp = queen.max_hp
+			queen._reform_dress()
+			queen.frozen = 4.0
+			queen._sliding = false
+			queen.take_hit(DamageInfo.make(10.0, SpellSpec.Glitter.BLUE, queen.global_position, null, null))
+			_check(is_equal_approx(queen.max_hp - queen.hp, 10.0)
+					and queen.frozen <= 0.0 and queen._sliding,
+				"a Blue hit lands on the frozen blue Queen at half and doubled, and starts her slide (%.1f)" % (queen.max_hp - queen.hp))
+			queen.hp = queen.max_hp
+			queen._reform_dress()
+			queen.frozen = 4.0
+			queen._sliding = false
 			queen.burning = 0.0
 			var snow_spell := SpellData.new()
 			snow_spell.element = SpellSpec.Glitter.RED
@@ -4234,7 +4249,7 @@ func _run() -> void:
 					and matron._sick_mark.position.y > matron._visual_top() + 0.1,
 				"the Quarantine Matron uses her own scene look with a bob animation, and her drops sit above her")
 			matron.set_physics_process(false)
-			# Green affinity: Green does 0, Blue half, Red, Yellow and Silver full.
+			# Green affinity: Green does half, Red does double, Blue, Yellow and Silver do full.
 			var matron_hits := {}
 			for matron_element in [SpellSpec.Glitter.SILVER, SpellSpec.Glitter.RED,
 					SpellSpec.Glitter.BLUE, SpellSpec.Glitter.YELLOW, SpellSpec.Glitter.GREEN]:
@@ -4245,12 +4260,12 @@ func _run() -> void:
 				matron.poisoned = 0.0
 				matron.take_hit(DamageInfo.make(10.0, matron_element, matron.global_position, null, null))
 				matron_hits[matron_element] = matron.max_hp - matron.hp
-			_check(is_equal_approx(matron_hits[SpellSpec.Glitter.GREEN], 0.0)
-					and is_equal_approx(matron_hits[SpellSpec.Glitter.BLUE], 5.0)
-					and is_equal_approx(matron_hits[SpellSpec.Glitter.RED], 10.0)
+			_check(is_equal_approx(matron_hits[SpellSpec.Glitter.GREEN], 5.0)
+					and is_equal_approx(matron_hits[SpellSpec.Glitter.RED], 20.0)
+					and is_equal_approx(matron_hits[SpellSpec.Glitter.BLUE], 10.0)
 					and is_equal_approx(matron_hits[SpellSpec.Glitter.YELLOW], 10.0)
-					and is_equal_approx(matron_hits[SpellSpec.Glitter.SILVER], 5.0),
-				"Green does nothing to the Quarantine Matron, Blue does half, Red and Yellow do full")
+					and is_equal_approx(matron_hits[SpellSpec.Glitter.SILVER], 10.0),
+				"Green does half to the Quarantine Matron, Red does double, Blue, Yellow and Silver do full")
 			_check(matron.henchmen_left() == BossHenchmen.GROUP_SIZE,
 				"the Quarantine Matron wakes with a group of goblin henchmen (%d)" % matron.henchmen_left())
 			for matron_hench in matron._henchmen.members():
@@ -4482,7 +4497,7 @@ func _run() -> void:
 					and school_golem.is_in_group("boss") and not school_golem.is_in_group("goblin"),
 				"the Boiler Golem is the school boss with a name for the HUD (%.0f hp)" % school_golem.max_hp)
 			school_golem.set_physics_process(false)
-			# Red affinity: Red does 0, Green half, Blue, Yellow and Silver full.
+			# Red affinity: Red does half, Blue does double, Green, Yellow and Silver do full.
 			var golem_hits := {}
 			for golem_element in [SpellSpec.Glitter.SILVER, SpellSpec.Glitter.RED, SpellSpec.Glitter.BLUE,
 					SpellSpec.Glitter.YELLOW, SpellSpec.Glitter.GREEN]:
@@ -4494,12 +4509,12 @@ func _run() -> void:
 				school_golem.poisoned = 0.0
 				school_golem.take_hit(DamageInfo.make(10.0, golem_element, school_golem.global_position, null, null))
 				golem_hits[golem_element] = school_golem.max_hp - school_golem.hp
-			_check(is_equal_approx(golem_hits[SpellSpec.Glitter.RED], 0.0)
-					and is_equal_approx(golem_hits[SpellSpec.Glitter.GREEN], 5.0)
-					and is_equal_approx(golem_hits[SpellSpec.Glitter.SILVER], 5.0)
-					and is_equal_approx(golem_hits[SpellSpec.Glitter.BLUE], 10.0)
+			_check(is_equal_approx(golem_hits[SpellSpec.Glitter.RED], 5.0)
+					and is_equal_approx(golem_hits[SpellSpec.Glitter.BLUE], 20.0)
+					and is_equal_approx(golem_hits[SpellSpec.Glitter.GREEN], 10.0)
+					and is_equal_approx(golem_hits[SpellSpec.Glitter.SILVER], 10.0)
 					and is_equal_approx(golem_hits[SpellSpec.Glitter.YELLOW], 10.0),
-				"Red does nothing to the Boiler Golem, Green does half, Blue and Yellow do full")
+				"Red does half to the Boiler Golem, Blue does double, Green, Yellow and Silver do full")
 			# A wet golem takes double from Yellow.
 			school_golem.hp = school_golem.max_hp
 			school_golem.wet = 5.0
@@ -5112,11 +5127,11 @@ func _run() -> void:
 	print("[smoke] elemental affinity and overall colours")
 	_check(is_equal_approx(Goblin.AFFINITY_CHANCE, 0.5), "goblins have a 50% chance of an elemental affinity")
 	var affinity_table := {
-		ReactionTable.AFFINITY_NONE: [1.0, 0.5, 0.5, 0.5, 0.5],
-		SpellSpec.Glitter.RED: [0.5, 0.0, 1.0, 1.0, 0.5],
-		SpellSpec.Glitter.BLUE: [0.5, 1.0, 0.0, 0.5, 1.0],
-		SpellSpec.Glitter.GREEN: [0.5, 1.0, 0.5, 1.0, 0.0],
-		SpellSpec.Glitter.YELLOW: [0.5, 0.5, 1.0, 0.0, 1.0],
+		ReactionTable.AFFINITY_NONE: [1.0, 1.0, 1.0, 1.0, 1.0],
+		SpellSpec.Glitter.RED: [1.0, 0.5, 2.0, 1.0, 1.0],
+		SpellSpec.Glitter.BLUE: [1.0, 1.0, 0.5, 2.0, 1.0],
+		SpellSpec.Glitter.GREEN: [1.0, 2.0, 1.0, 1.0, 0.5],
+		SpellSpec.Glitter.YELLOW: [1.0, 1.0, 1.0, 0.5, 2.0],
 	}
 	var affinity_roll := [SpellSpec.Glitter.SILVER, SpellSpec.Glitter.RED, SpellSpec.Glitter.BLUE,
 		SpellSpec.Glitter.YELLOW, SpellSpec.Glitter.GREEN]
@@ -5128,8 +5143,8 @@ func _run() -> void:
 				affinity_ok = false
 				print("  affinity mismatch ", affinity, " vs ", affinity_roll[i])
 	_check(affinity_ok, "the overalls damage table matches every colour (white, red, blue, yellow, green)")
-	# Red overalls: red does nothing and leaves no burn; green is halved; blue and yellow
-	# are normal; silver is halved. White overalls halve every element except silver.
+	# Red overalls: red is halved and still burns; blue is doubled; yellow, green and
+	# silver are normal. White overalls take normal damage from every colour.
 	var red_clad := _plain_goblin()
 	red_clad.affinity = SpellSpec.Glitter.RED
 	scene.add_child(red_clad)
@@ -5148,32 +5163,22 @@ func _run() -> void:
 	_check(red_pocket_mat != null and red_pocket_mat.albedo_color.is_equal_approx(
 			ReactionTable.affinity_colour(SpellSpec.Glitter.RED).darkened(BaseMonster.POCKET_SHADE)),
 		"the overalls pocket takes a darker shade of the same colour")
-	var affinity_toasts: Array[String] = []
-	var on_affinity_toast := func(text: String) -> void: affinity_toasts.append(text)
-	GameState.toast.connect(on_affinity_toast)
-	GameState.affinity_hint_shown = false
 	var red_spell_data := SpellData.new()
 	red_spell_data.element = SpellSpec.Glitter.RED
 	red_clad.take_hit(DamageInfo.make(10.0, SpellSpec.Glitter.RED, red_clad.global_position, null, red_spell_data))
-	_check(is_equal_approx(red_clad.hp, 1000.0) and red_clad.burning <= 0.0,
-		"red overalls take no damage and no burn from red (%.1f hp, burning %.1f s)" % [red_clad.hp, red_clad.burning])
-	var affinity_hint := "That spell did nothing! Overall colour is the monster's affinity."
-	_check(GameState.affinity_hint_shown and affinity_toasts.count(affinity_hint) == 1,
-		"a hit that matches the overalls shows the affinity hint once")
+	_check(is_equal_approx(1000.0 - red_clad.hp, 5.0) and red_clad.burning > 0.0,
+		"red overalls take half from red and still catch burn (%.1f hp, burning %.1f s)" % [red_clad.hp, red_clad.burning])
 	var affinity_losses := {}
 	for element in affinity_roll:
 		var before_hit := red_clad.hp
 		red_clad.take_hit(DamageInfo.make(10.0, element, red_clad.global_position, null, null))
 		affinity_losses[element] = before_hit - red_clad.hp
-	_check(is_equal_approx(float(affinity_losses[SpellSpec.Glitter.RED]), 0.0)
-			and is_equal_approx(float(affinity_losses[SpellSpec.Glitter.GREEN]), 5.0)
-			and is_equal_approx(float(affinity_losses[SpellSpec.Glitter.BLUE]), 10.0)
+	_check(is_equal_approx(float(affinity_losses[SpellSpec.Glitter.RED]), 5.0)
+			and is_equal_approx(float(affinity_losses[SpellSpec.Glitter.GREEN]), 10.0)
+			and is_equal_approx(float(affinity_losses[SpellSpec.Glitter.BLUE]), 20.0)
 			and is_equal_approx(float(affinity_losses[SpellSpec.Glitter.YELLOW]), 10.0)
-			and is_equal_approx(float(affinity_losses[SpellSpec.Glitter.SILVER]), 5.0),
-		"red overalls: red 0, green 5, blue 10, yellow 10, silver 5 from a 10 hit (%s)" % str(affinity_losses.values()))
-	_check(affinity_toasts.count(affinity_hint) == 1,
-		"the affinity hint does not show again on the next matching hit")
-	GameState.toast.disconnect(on_affinity_toast)
+			and is_equal_approx(float(affinity_losses[SpellSpec.Glitter.SILVER]), 10.0),
+		"red overalls: red 5, blue 20, yellow 10, green 10, silver 10 from a 10 hit (%s)" % str(affinity_losses.values()))
 	red_clad.queue_free()
 	var white_clad := _plain_goblin()
 	scene.add_child(white_clad)
@@ -5193,11 +5198,11 @@ func _run() -> void:
 		white_clad.take_hit(DamageInfo.make(10.0, element, white_clad.global_position, null, null))
 		white_losses[element] = white_before - white_clad.hp
 	_check(is_equal_approx(float(white_losses[SpellSpec.Glitter.SILVER]), 10.0)
-			and is_equal_approx(float(white_losses[SpellSpec.Glitter.RED]), 5.0)
-			and is_equal_approx(float(white_losses[SpellSpec.Glitter.BLUE]), 5.0)
-			and is_equal_approx(float(white_losses[SpellSpec.Glitter.YELLOW]), 5.0)
-			and is_equal_approx(float(white_losses[SpellSpec.Glitter.GREEN]), 5.0),
-		"white overalls: silver 10, every colour 5 from a 10 hit (%s)" % str(white_losses.values()))
+			and is_equal_approx(float(white_losses[SpellSpec.Glitter.RED]), 10.0)
+			and is_equal_approx(float(white_losses[SpellSpec.Glitter.BLUE]), 10.0)
+			and is_equal_approx(float(white_losses[SpellSpec.Glitter.YELLOW]), 10.0)
+			and is_equal_approx(float(white_losses[SpellSpec.Glitter.GREEN]), 10.0),
+		"white overalls take normal damage from every colour (%s)" % str(white_losses.values()))
 	white_clad.queue_free()
 	# A group of spawned goblins rolls a mix: each cloth colour matches the rolled affinity.
 	var roll_goblins: Array[Goblin] = []
@@ -5375,37 +5380,28 @@ func _run() -> void:
 			"a sticker in the affinity patch cannot be dragged out")
 		_check(not patch_book.move_sticker_to_box(red_copy),
 			"a sticker in the affinity patch cannot go back to the shoebox")
-		_check(patch_book._affinity_text.text.begins_with("red affinity"),
+		_check(patch_book._affinity_text.text
+				== "red affinity: red does half, blue does double, the other colours do full",
 			"the patch says what red affinity does (%s)" % patch_book._affinity_text.text)
-	# Red affinity: red does nothing and leaves no burn; green does half; blue and
-	# yellow do full; silver does half.
+	# Red affinity: red does half and still burns; blue does double; yellow, green and
+	# silver do full.
+	# A 4 hit keeps the doubled Blue hit well under her full hearts, so no roll kills her.
 	var patch_losses := {}
 	for element in affinity_roll:
 		GameState.invuln_timer = 0.0
 		GameState.hp = GameState.max_hp()
 		attack_player.clear_statuses()
 		var before_patch := GameState.hp
-		attack_player.take_damage(10.0, ReactionTable.monster_status(element), element)
+		attack_player.take_damage(4.0, ReactionTable.monster_status(element), element)
 		patch_losses[element] = before_patch - GameState.hp
 		if element == SpellSpec.Glitter.RED:
-			_check(attack_player.burning <= 0.0, "red affinity takes no burn from a red hit")
-	_check(is_equal_approx(float(patch_losses[SpellSpec.Glitter.RED]), 0.0)
-			and is_equal_approx(float(patch_losses[SpellSpec.Glitter.GREEN]), 5.0)
-			and is_equal_approx(float(patch_losses[SpellSpec.Glitter.BLUE]), 10.0)
-			and is_equal_approx(float(patch_losses[SpellSpec.Glitter.YELLOW]), 10.0)
-			and is_equal_approx(float(patch_losses[SpellSpec.Glitter.SILVER]), 5.0),
-		"red affinity: red 0, green 5, blue 10, yellow 10, silver 5 from a 10 hit (%s)" % str(patch_losses.values()))
-	# The hint that her affinity matched the hit shows once.
-	GameState.player_affinity_hint_shown = false
-	patch_toasts.clear()
-	GameState.invuln_timer = 0.0
-	GameState.hp = GameState.max_hp()
-	attack_player.take_damage(5.0, {}, SpellSpec.Glitter.RED)
-	GameState.invuln_timer = 0.0
-	attack_player.take_damage(5.0, {}, SpellSpec.Glitter.RED)
-	var own_hint := "That did nothing! Your affinity matches that colour."
-	_check(GameState.player_affinity_hint_shown and patch_toasts.count(own_hint) == 1,
-		"a hit that matches her affinity shows the hint once (%d)" % patch_toasts.count(own_hint))
+			_check(attack_player.burning > 0.0, "red affinity takes half from red and still burns")
+	_check(is_equal_approx(float(patch_losses[SpellSpec.Glitter.RED]), 2.0)
+			and is_equal_approx(float(patch_losses[SpellSpec.Glitter.GREEN]), 4.0)
+			and is_equal_approx(float(patch_losses[SpellSpec.Glitter.BLUE]), 8.0)
+			and is_equal_approx(float(patch_losses[SpellSpec.Glitter.YELLOW]), 4.0)
+			and is_equal_approx(float(patch_losses[SpellSpec.Glitter.SILVER]), 4.0),
+		"red affinity: red 2, blue 8, yellow 4, green 4, silver 4 from a 4 hit (%s)" % str(patch_losses.values()))
 	# A new colour on the patch replaces the old sticker, with the same warning.
 	Settings.set_skip_replace_warning(false)
 	var green_copy: SpellSticker = patch_book.find_sticker(SpellSticker.Kind.GLITTER, SpellSpec.Glitter.GREEN)
@@ -5431,12 +5427,12 @@ func _run() -> void:
 			"Replace makes green her affinity")
 		_check(not patch_book.has_replace_prompt() and (red_copy == null or not is_instance_valid(red_copy)),
 			"the covered affinity sticker is gone for good")
-		_check(patch_book._affinity_text.text.begins_with("green affinity"),
+		_check(patch_book._affinity_text.text
+				== "green affinity: green does half, red does double, the other colours do full",
 			"the patch words follow the new colour (%s)" % patch_book._affinity_text.text)
 	Settings.set_skip_replace_warning(false)
 	Settings.save_settings()
 	GameState.affinity = ReactionTable.AFFINITY_NONE
-	GameState.player_affinity_hint_shown = false
 	GameState.toast.disconnect(on_patch_toast)
 	patch_book.close()
 	await _frames(2)

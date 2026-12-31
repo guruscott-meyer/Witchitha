@@ -577,17 +577,12 @@ func take_damage(amount: float = GameState.PIECE_HP, status: Dictionary = {}, el
 	## amount is in hit points. The default is one piece of a heart sticker.
 	## status holds the status timers the hit adds, keyed as a spell hit keys them.
 	## element is the colour of the hit, read by the affinity sticker in her book.
-	## A plain hit counts as Silver. With no sticker she takes full damage.
+	## A plain hit counts as Silver. With no sticker she has no affinity and takes full
+	## damage; a colour sticker reads like coloured overalls: its own colour does half,
+	## the colour that counters it does double, the rest do full.
 	if GameState.is_invulnerable():
 		return
-	var multiplier := ReactionTable.player_affinity_multiplier(GameState.affinity, element)
-	if multiplier <= 0.0:
-		# Her affinity matches the colour: the hit does nothing, status included.
-		if not GameState.player_affinity_hint_shown:
-			GameState.player_affinity_hint_shown = true
-			GameState.toast.emit("That did nothing! Your affinity matches that colour.")
-		return
-	amount *= multiplier
+	amount *= ReactionTable.affinity_multiplier(GameState.affinity, element)
 	if frozen > 0.0:
 		# A frozen witch shatters like a frozen monster: the next hit does double.
 		amount *= 2.0

@@ -76,12 +76,9 @@ var player_freeze_hint_shown := false
 var red_fire_hint_shown := false
 var fire_spread_hint_shown := false
 var red_burn_hint_shown := false
-## One-time hint when a hit does nothing because the overalls match the element.
-var affinity_hint_shown := false
-## One-time hint when an enemy hit does nothing because her own affinity matches it.
-var player_affinity_hint_shown := false
 ## Her affinity, set by the glitter sticker in the affinity patch of her book. No
-## sticker leaves her at full damage; a colour sticker reads like coloured overalls.
+## sticker leaves her at full damage; a colour sticker reads like coloured overalls:
+## its own colour does half, the colour that counters it does double, the rest do full.
 var affinity: int = ReactionTable.AFFINITY_NONE
 
 ## §5.5: everything the slice ships with is available in this demo so the whole
@@ -207,8 +204,6 @@ func reset_run() -> void:
 	red_fire_hint_shown = false
 	fire_spread_hint_shown = false
 	red_burn_hint_shown = false
-	affinity_hint_shown = false
-	player_affinity_hint_shown = false
 	affinity = ReactionTable.AFFINITY_NONE
 	vitals_changed.emit(hp, max_hp())
 	stats_changed.emit()
