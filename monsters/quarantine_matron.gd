@@ -3,8 +3,8 @@ class_name QuarantineMatron extends BaseMonster
 ## nurse in a pale uniform: a long white dress, a green cross on her apron and cap, a
 ## round head and a glowing green flask in one hand.
 ##
-## She has Green affinity: Green does nothing to her, Blue does half, and Red, Yellow
-## and Silver do full. She fights with two attacks:
+## She has Green affinity: Green does half damage to her, Red does double, and Blue,
+## Yellow and Silver do full. Green also cannot poison her. She fights with two attacks:
 ## - a fan of three green flasks that make the witch sick;
 ## - clouds of sick air laid on the floor at the witch's feet. A cloud makes her sick
 ##   for a while. She keeps three clouds at most, and clears them when she goes home.
@@ -60,7 +60,7 @@ func _ready() -> void:
 	max_hp = BOSS_HP
 	hp = BOSS_HP
 	move_speed = BOSS_SPEED
-	# Green affinity: Green does nothing, Blue does half, Red and Yellow do full.
+	# Green affinity: Green does half, Red does double, Blue, Yellow and Silver do full.
 	wears_overalls = true
 	affinity = SpellSpec.Glitter.GREEN
 	tags = ["boss", "quarantine_matron"]

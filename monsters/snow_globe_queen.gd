@@ -3,15 +3,15 @@ class_name SnowGlobeQueen extends BaseMonster
 ## a gown shaped like a snow globe: a ceramic base and a glass globe skirt edged with
 ## glass shards and ceramic plates, a ceramic bodice, and a tall glass staff.
 ##
-## She has Blue affinity: Blue does nothing to her, Yellow does half damage, and Red,
-## Green and Silver do full. Her dress is glass and ceramic and breaks piece by piece
-## as the fight goes on. She fights in two steps:
+## She has Blue affinity: Blue does half damage to her, Yellow does double, and Red,
+## Green and Silver do full. Blue hits also cannot freeze her. Her dress is glass and
+## ceramic and breaks piece by piece as the fight goes on. She fights in two steps:
 ## - She raises her glass staff and freezes parts of the square: three rings of ice
 ##   grow on the floor, then burst and hurt her if she stands in them.
 ## - Break a glass lantern or a ceramic pot near her and freezing water splashes over
-##   her, freezing her. A frozen boss takes double from the next hit. When a hit that
-##   can hurt her lands while she is frozen, it does double, the freeze breaks, and
-##   she slides away and gets ready to freeze the square again.
+##   her, freezing her. A frozen boss takes double from the next hit. When a hit lands
+##   while she is frozen, it does double, the freeze breaks, and she slides away and
+##   gets ready to freeze the square again.
 ##
 ## Metal and stone stalls in the square are not hers to break with Blue: they stay as
 ## cover and as walls she must move around. If she leaves the square, the Queen glides
@@ -82,7 +82,7 @@ func _ready() -> void:
 	max_hp = BOSS_HP
 	hp = BOSS_HP
 	move_speed = BOSS_SPEED
-	# Blue affinity: Blue does nothing, Yellow does half, Red and Green do full.
+	# Blue affinity: Blue does half, Yellow does double, Red, Green and Silver do full.
 	wears_overalls = true
 	affinity = SpellSpec.Glitter.BLUE
 	tags = ["boss", "snow_globe_queen"]
@@ -406,7 +406,7 @@ func freeze_from_splash(at: Vector3, seconds: float = SPLASH_FREEZE) -> bool:
 	DestructionManager.spawn_flash(global_position + Vector3.UP * 1.2, ICE, 0.5)
 	if not _splash_hint_shown:
 		_splash_hint_shown = true
-		GameState.toast.emit("Frozen! The next hit that can hurt the Snow Globe Queen does double.")
+		GameState.toast.emit("Frozen! The next hit does double, and breaks the ice.")
 	return true
 
 
@@ -430,14 +430,12 @@ func take_hit(info: DamageInfo) -> void:
 	if dead:
 		return
 	var was_frozen := frozen > 0.0
-	# A hit of her own colour does nothing, so it never breaks the ice.
-	var landed := info != null and ReactionTable.affinity_multiplier(affinity, info.element) > 0.0
 	super.take_hit(info)
 	if dead:
 		return
 	_update_dress()
 	_sync_frozen_mark()
-	if was_frozen and landed:
+	if was_frozen:
 		# The doubled hit shatters the ice. She slides away, and must be frozen
 		# again before a hit does double once more.
 		frozen = 0.0

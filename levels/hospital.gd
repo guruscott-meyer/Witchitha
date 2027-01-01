@@ -3,7 +3,7 @@ class_name Hospital extends Node3D
 ## Green softens stone: the benches, planters and statues in the healing garden and
 ## the physio room take one Green hit to soften, then break much faster. And Green
 ## makes monsters sick: sick air and Green spells poison them, and a sick monster
-## moves slower and attacks less often. The core still holds a wider reception, a
+## moves slower and attacks less often. Green overalls shrug the poison off. The core still holds a wider reception, a
 ## four-bed ward, a bigger pharmacy, the healing garden, a physio room and a
 ## laboratory. A large entrance hall lies to the south, a therapy garden to the west,
 ## a pharmacy store to the east and a wide north ward to the north, so the level has
@@ -13,8 +13,8 @@ class_name Hospital extends Node3D
 ##
 ## The north ward is the arena of the hospital boss, the Quarantine Matron: a giant
 ## nurse in a pale uniform with a green cross and a glowing green flask. She has Green
-## affinity: Green does nothing to her, Blue does half, and Red, Yellow and Silver do
-## full. She throws flasks that make the witch sick and lays clouds of sick air on the
+## affinity: Green does half to her, Red does double, and Blue, Yellow and Silver do
+## full. Green also cannot poison her. She throws flasks that make the witch sick and lays clouds of sick air on the
 ## floor. Red burns the clouds away. If the witch leaves the north ward, the Matron
 ## goes home, clears her clouds and heals to full hearts.
 
@@ -656,7 +656,7 @@ func _spawn_boss() -> void:
 	boss.global_position = BOSS_SPOT
 	boss.home = BOSS_SPOT
 	boss.defeated.connect(_on_boss_defeated)
-	GameState.toast.emit("The Quarantine Matron wheels out! Green does nothing to her. Red and Yellow hurt her full, and Red burns her sick clouds away.")
+	GameState.toast.emit("The Quarantine Matron wheels out! Green does half to her. Red hurts her double, and Yellow and Blue hurt her full, and Red burns her sick clouds away.")
 
 
 func boss_alive() -> bool:
@@ -669,8 +669,9 @@ func _on_boss_defeated() -> void:
 	_boss_defeated = true
 	DestructionManager.fanfare()
 	GameState.toast.emit("The Quarantine Matron is beaten! The north ward is quiet.")
-	# A prize in the middle of the ward: one heart container and two jars of Green.
+	# A prize in the middle of the ward: one heart container, one shield sticker and two jars of Green.
 	HeartContainer.make(self, Vector3(BOSS_SPOT.x, 0.32, BOSS_SPOT.z), 2)
+	ShieldSticker.make(self, Vector3(BOSS_SPOT.x + 1.3, 0.32, BOSS_SPOT.z))
 	GlitterCache.make(self, Vector3(BOSS_SPOT.x - 2.2, 0.12, BOSS_SPOT.z), SpellSpec.Glitter.GREEN, 10)
 	GlitterCache.make(self, Vector3(BOSS_SPOT.x + 2.2, 0.12, BOSS_SPOT.z), SpellSpec.Glitter.GREEN, 10)
 

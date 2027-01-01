@@ -10,8 +10,8 @@ class_name School extends Node3D
 ## and art props, jars of red glitter, and the door leads back to suburbia.
 ##
 ## The north hall is the arena of the school boss, the Boiler Golem: a giant walking
-## boiler in boiler iron with Red affinity. Red does nothing to it, Green does half,
-## and Blue and Yellow do full. It throws hot embers and stomps the floor, leaving a
+## boiler in boiler iron with Red affinity. Red does half to it, Blue does double,
+## and Green and Yellow do full. Red cannot burn it. It throws hot embers and stomps the floor, leaving a
 ## scalding puddle that soaks it, so a Yellow hit does double while it is wet.
 
 const SIZE := Vector2(60.0, 60.0)
@@ -559,7 +559,7 @@ func _spawn_boss() -> void:
 	boss.global_position = BOSS_SPOT
 	boss.home = BOSS_SPOT
 	boss.defeated.connect(_on_boss_defeated)
-	GameState.toast.emit("The Boiler Golem stomps out! Red does nothing to it. Blue and Yellow hurt it full, and Yellow does double while it is wet.")
+	GameState.toast.emit("The Boiler Golem stomps out! Red does half to it. Blue hurts it double, and Yellow and Green hurt it full, and Yellow does double while it is wet.")
 
 
 func boss_alive() -> bool:
@@ -572,8 +572,9 @@ func _on_boss_defeated() -> void:
 	_boss_defeated = true
 	DestructionManager.fanfare()
 	GameState.toast.emit("The Boiler Golem is beaten! The north hall is quiet.")
-	# A prize in the north hall: one heart container and two jars of Red.
+	# A prize in the north hall: one heart container, one shield sticker and two jars of Red.
 	HeartContainer.make(self, Vector3(BOSS_SPOT.x, 0.32, BOSS_SPOT.z), 2)
+	ShieldSticker.make(self, Vector3(BOSS_SPOT.x + 1.3, 0.32, BOSS_SPOT.z))
 	GlitterCache.make(self, Vector3(BOSS_SPOT.x - 2.2, 0.12, BOSS_SPOT.z), SpellSpec.Glitter.RED, 10)
 	GlitterCache.make(self, Vector3(BOSS_SPOT.x + 2.2, 0.12, BOSS_SPOT.z), SpellSpec.Glitter.RED, 10)
 

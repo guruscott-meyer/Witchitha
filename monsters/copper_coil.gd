@@ -3,8 +3,8 @@ class_name CopperCoil extends BaseMonster
 ## live electric coil: stacked copper windings round a dark iron core, pale ceramic
 ## insulators, and two bright sparking electrodes on its head.
 ##
-## It has Yellow affinity: Yellow does nothing to it, Red does half, Blue and Green
-## do full, and Silver does half. It fights with two attacks:
+## It has Yellow affinity: Yellow does half damage to it, Green does double, and Red,
+## Blue and Silver do full. Yellow also cannot stun it. It fights with two attacks:
 ## - a fan of three fast stun bolts fired from its coil, which stun the witch;
 ## - a charge-up discharge that stuns and hurts her if she stays close.
 ##
@@ -61,7 +61,7 @@ func _ready() -> void:
 	max_hp = BOSS_HP
 	hp = BOSS_HP
 	move_speed = BOSS_SPEED
-	# Yellow affinity: Yellow does nothing, Red does half, Blue and Green do full.
+	# Yellow affinity: Yellow does half, Green does double, Red, Blue and Silver do full.
 	wears_overalls = true
 	affinity = SpellSpec.Glitter.YELLOW
 	tags = ["boss", "copper_coil"]

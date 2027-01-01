@@ -9,7 +9,7 @@ class_name Laundromat extends Node3D
 ## clutter is scattered through the wings and back rooms, so each run lays them out a
 ## little differently. The open north store room is the arena of the first boss, the
 ## Copper Coil, a giant live electric coil. It has Yellow affinity: Yellow does
-## nothing to it, Red does half, and Blue and Green do full. It wakes when she steps
+## half to it, Green does double, and Red and Blue do full. Yellow cannot stun it. It wakes when she steps
 ## in, throws stun bolts and discharges a shock up close. It holds a few
 ## goblins, props, jars of yellow glitter, and the door leads back to suburbia.
 
@@ -470,7 +470,7 @@ func _spawn_boss() -> void:
 	boss.global_position = BOSS_SPOT
 	boss.home = BOSS_SPOT
 	boss.defeated.connect(_on_boss_defeated)
-	GameState.toast.emit("The Copper Coil hums awake! Yellow does nothing to it. Blue and Green hurt it full, and Red does half.")
+	GameState.toast.emit("The Copper Coil hums awake! Yellow does half to it. Green hurts it double, and Red and Blue hurt it full.")
 
 
 func boss_alive() -> bool:
@@ -483,8 +483,9 @@ func _on_boss_defeated() -> void:
 	_boss_defeated = true
 	DestructionManager.fanfare()
 	GameState.toast.emit("The Copper Coil is beaten! The store room is quiet.")
-	# A prize in the middle of the arena: one heart container and two jars of Blue.
+	# A prize in the middle of the arena: one heart container, one shield sticker and two jars of Blue.
 	HeartContainer.make(self, Vector3(0.0, 0.32, -24.0), 2)
+	ShieldSticker.make(self, Vector3(1.3, 0.32, -24.0))
 	GlitterCache.make(self, Vector3(-2.2, 0.12, -24.5), SpellSpec.Glitter.BLUE, 10)
 	GlitterCache.make(self, Vector3(2.2, 0.12, -24.5), SpellSpec.Glitter.BLUE, 10)
 

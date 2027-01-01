@@ -296,12 +296,6 @@ func take_hit(info: DamageInfo) -> void:
 	var multiplier := ReactionTable.monster_multiplier(info.element, tags)
 	if wears_overalls:
 		multiplier *= ReactionTable.affinity_multiplier(affinity, info.element)
-		if multiplier <= 0.0:
-			# The overalls match the element: the hit does nothing, status included.
-			if not GameState.affinity_hint_shown:
-				GameState.affinity_hint_shown = true
-				GameState.toast.emit("That spell did nothing! Overall colour is the monster's affinity.")
-			return
 	if frozen > 0.0:
 		# a frozen monster shatters on the next hit (§5.1)
 		multiplier *= 2.0
@@ -317,6 +311,9 @@ func take_hit(info: DamageInfo) -> void:
 	var sick_now := false
 	var burn_now := false
 	for key in info.status.keys():
+		if ReactionTable.affinity_immune_status(affinity, key):
+			# A colour affinity shrugs off the status of its own colour.
+			continue
 		var value: float = info.status[key]
 		match key:
 			"burn":
@@ -368,6 +365,9 @@ func apply_wet(seconds: float) -> bool:
 
 func apply_poison(seconds: float) -> bool:
 	## Sick air soaks into him. Returns true when he was well before, so the hint shows once.
+	## Green overalls shrug off poison, as they shrug off a Green hit's sickness.
+	if ReactionTable.affinity_immune_status(affinity, "poison"):
+		return false
 	var was_well := poisoned <= 0.0
 	poisoned = maxf(poisoned, seconds)
 	_sync_marks()
