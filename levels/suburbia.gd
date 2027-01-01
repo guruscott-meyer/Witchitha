@@ -121,22 +121,22 @@ func entry_look() -> Vector3:
 
 func _build_ground() -> void:
 	# One wide lawn under the whole town, from Main Street out to the town hall.
-	Grey.static_box(self, Vector3(0, -0.5, -10), Vector3(96, 1, 88), LAWN)
+	Grey.static_box(self, Vector3(0, -0.5, -10), Vector3(96, 1, 88), LAWN, Vector3.ZERO, "grass")
 	# the road across the middle of the map, with a dashed line down it
-	Grey.mesh_box(self, Vector3(0, 0.012, 0), Vector3(64, 0.024, 8.0), ASPHALT)
+	Grey.mesh_box(self, Vector3(0, 0.012, 0), Vector3(64, 0.024, 8.0), ASPHALT, Vector3.ZERO, "asphalt")
 	for i in 16:
 		Grey.mesh_box(self, Vector3(-30.0 + float(i) * 4.0, 0.03, 0.0), Vector3(1.8, 0.01, 0.16), LINE)
 	# a pavement on each side of the road
 	for z in [-5.0, 5.0]:
-		Grey.mesh_box(self, Vector3(0, 0.03, z), Vector3(64, 0.06, 1.8), PAVEMENT)
+		Grey.mesh_box(self, Vector3(0, 0.03, z), Vector3(64, 0.06, 1.8), PAVEMENT, Vector3.ZERO, "stone")
 	# High Street runs north from Main Street to the town square
-	Grey.mesh_box(self, Vector3(0, 0.012, -13.0), Vector3(8.0, 0.024, 18.0), ASPHALT)
+	Grey.mesh_box(self, Vector3(0, 0.012, -13.0), Vector3(8.0, 0.024, 18.0), ASPHALT, Vector3.ZERO, "asphalt")
 	for i in 4:
 		Grey.mesh_box(self, Vector3(0.0, 0.03, -6.0 - float(i) * 4.0), Vector3(0.16, 0.01, 1.8), LINE)
 	for x in [-5.0, 5.0]:
-		Grey.mesh_box(self, Vector3(x, 0.03, -13.95), Vector3(1.8, 0.06, 16.1), PAVEMENT)
+		Grey.mesh_box(self, Vector3(x, 0.03, -13.95), Vector3(1.8, 0.06, 16.1), PAVEMENT, Vector3.ZERO, "stone")
 	# the town square at the top of High Street
-	Grey.mesh_box(self, Vector3(0, 0.02, SQUARE_Z), Vector3(24.0, 0.04, 20.0), SQUARE_STONE)
+	Grey.mesh_box(self, Vector3(0, 0.02, SQUARE_Z), Vector3(24.0, 0.04, 20.0), SQUARE_STONE, Vector3.ZERO, "stone")
 
 
 func _build_houses() -> void:
@@ -154,8 +154,8 @@ func _build_houses() -> void:
 func _house(at: Vector3, index: int, facing: float) -> void:
 	var body: Color = BODIES[index % BODIES.size()]
 	var roof: Color = ROOFS[index % ROOFS.size()]
-	Grey.static_box(self, at + Vector3(0, 2.25, 0), Vector3(8.0, 4.5, 6.0), body)
-	Grey.mesh_box(self, at + Vector3(0, 5.0, 0), Vector3(9.2, 0.7, 7.2), roof)
+	Grey.static_box(self, at + Vector3(0, 2.25, 0), Vector3(8.0, 4.5, 6.0), body, Vector3.ZERO, "brick")
+	Grey.mesh_box(self, at + Vector3(0, 5.0, 0), Vector3(9.2, 0.7, 7.2), roof, Vector3.ZERO, "tile")
 	Grey.mesh_box(self, at + Vector3(1.8, 5.8, 0.8), Vector3(0.8, 1.4, 0.8), roof.darkened(0.2))
 	# the door and the windows face the road
 	var face := at.z + facing * 3.03
@@ -213,16 +213,21 @@ func _build_street_furniture() -> void:
 
 
 func _lamp(at: Vector3) -> void:
-	Grey.static_box(self, at + Vector3(0, 1.7, 0), Vector3(0.14, 3.4, 0.14), Color(0.3, 0.3, 0.34))
-	Grey.mesh_sphere(self, at + Vector3(0, 3.5, 0), 0.22, Color(1.0, 0.95, 0.8))
+	## A streetlamp: a dark post, a warm glowing bulb and a wide pool of shadowed light.
+	## At night these are the main light on the streets.
+	Grey.static_box(self, at + Vector3(0, 1.7, 0), Vector3(0.14, 3.4, 0.14), Color(0.3, 0.3, 0.34), Vector3.ZERO, "metal")
+	var bulb := Grey.mesh_sphere(self, at + Vector3(0, 3.5, 0), 0.22, Night.BULB_COLOUR)
+	bulb.material_override = Grey.mat(Night.BULB_COLOUR, false, 2.4)
+	bulb.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+	Night.street_lamp(self, at + Vector3(0, 3.3, 0))
 
 
 func _build_hospital() -> void:
 	## West side of the town square. A small hospital with a green cross, shut until
 	## she burns the wooden boards or charges the metal box.
 	var face := -11.97
-	Grey.static_box(self, Vector3(-16.0, 3.0, SQUARE_Z), Vector3(8.0, 6.0, 14.0), Color(0.78, 0.82, 0.8))
-	Grey.mesh_box(self, Vector3(-16.0, 6.35, SQUARE_Z), Vector3(9.0, 0.7, 15.0), ROOFS[1])
+	Grey.static_box(self, Vector3(-16.0, 3.0, SQUARE_Z), Vector3(8.0, 6.0, 14.0), Color(0.78, 0.82, 0.8), Vector3.ZERO, "brick")
+	Grey.mesh_box(self, Vector3(-16.0, 6.35, SQUARE_Z), Vector3(9.0, 0.7, 15.0), ROOFS[1], Vector3.ZERO, "tile")
 	# the front faces the square: doors, windows, a low step and a green cross
 	Grey.mesh_box(self, Vector3(face, 1.2, SQUARE_Z), Vector3(0.08, 2.4, 1.4), WOOD.darkened(0.2))
 	for z in [SQUARE_Z - 4.0, SQUARE_Z + 4.0]:
@@ -239,8 +244,8 @@ func _build_hospital() -> void:
 func _build_town_hall() -> void:
 	## North end of the town square. The boss is in there, later.
 	var front := -42.0
-	Grey.static_box(self, Vector3(0.0, 4.0, -46.5), Vector3(16.0, 8.0, 9.0), STONE)
-	Grey.mesh_box(self, Vector3(0.0, 8.4, -46.5), Vector3(17.6, 0.8, 10.6), ROOFS[1])
+	Grey.static_box(self, Vector3(0.0, 4.0, -46.5), Vector3(16.0, 8.0, 9.0), STONE, Vector3.ZERO, "stone")
+	Grey.mesh_box(self, Vector3(0.0, 8.4, -46.5), Vector3(17.6, 0.8, 10.6), ROOFS[1], Vector3.ZERO, "tile")
 	# the porch: four columns, a header, the door and two windows
 	for x in [-5.6, -2.4, 2.4, 5.6]:
 		Grey.mesh_cylinder(self, Vector3(x, 2.6, front + 0.6), 0.34, 5.2, STONE.lightened(0.1))
@@ -259,8 +264,8 @@ func _build_hidden_lane() -> void:
 	## A narrow lane off the east side of the square, shut behind a gate until the
 	## secret is found. A dark wall closes the far end.
 	for side in [-2.3, 2.3]:
-		Grey.static_box(self, Vector3(19.0, 1.2, SQUARE_Z + side), Vector3(14.0, 2.4, 0.3), BRICK.darkened(0.15))
-	Grey.mesh_box(self, Vector3(19.0, 0.02, SQUARE_Z), Vector3(14.0, 0.04, 4.3), SQUARE_STONE.darkened(0.12))
+		Grey.static_box(self, Vector3(19.0, 1.2, SQUARE_Z + side), Vector3(14.0, 2.4, 0.3), BRICK.darkened(0.15), Vector3.ZERO, "brick")
+	Grey.mesh_box(self, Vector3(19.0, 0.02, SQUARE_Z), Vector3(14.0, 0.04, 4.3), SQUARE_STONE.darkened(0.12), Vector3.ZERO, "stone")
 	for dz in [-2.1, 2.1]:
 		Grey.static_box(self, Vector3(14.6, 1.3, SQUARE_Z + dz), Vector3(0.34, 2.6, 0.34), ROCK.darkened(0.1))
 	Grey.static_box(self, Vector3(14.6, 1.1, SQUARE_Z), Vector3(0.18, 2.2, 4.0), WOOD.darkened(0.22))
@@ -277,12 +282,12 @@ func _build_market() -> void:
 	## she burns the wooden barricade or softens the stone boulder.
 	var x := -32.8
 	for z in [-4.3, 4.3]:
-		Grey.static_box(self, Vector3(x, 1.3, z), Vector3(0.4, 2.6, 0.4), WOOD.darkened(0.12))
-	Grey.static_box(self, Vector3(x, 1.1, 0.0), Vector3(0.26, 2.2, 8.2), WOOD.darkened(0.2))
-	Grey.static_box(self, Vector3(x, 3.05, 0.0), Vector3(0.4, 0.3, 9.4), WOOD.darkened(0.12))
+		Grey.static_box(self, Vector3(x, 1.3, z), Vector3(0.4, 2.6, 0.4), WOOD.darkened(0.12), Vector3.ZERO, "wood")
+	Grey.static_box(self, Vector3(x, 1.1, 0.0), Vector3(0.26, 2.2, 8.2), WOOD.darkened(0.2), Vector3.ZERO, "wood")
+	Grey.static_box(self, Vector3(x, 3.05, 0.0), Vector3(0.4, 0.3, 9.4), WOOD.darkened(0.12), Vector3.ZERO, "wood")
 	# two stalls past the gate, so the sign points at a market
 	for z in [-2.4, 2.4]:
-		Grey.static_box(self, Vector3(x - 2.4, 0.55, z), Vector3(1.6, 1.1, 1.6), WOOD.lightened(0.06))
+		Grey.static_box(self, Vector3(x - 2.4, 0.55, z), Vector3(1.6, 1.1, 1.6), WOOD.lightened(0.06), Vector3.ZERO, "wood")
 		Grey.mesh_box(self, Vector3(x - 2.4, 1.3, z), Vector3(2.0, 0.14, 2.0),
 			Color(0.84, 0.5, 0.38).lerp(Color(0.42, 0.6, 0.72), 0.5))
 	Grey.label(self, "OPEN AIR MARKET", Vector3(x + 0.5, 3.85, 0.0), 46, Color(1.0, 0.93, 0.78))
@@ -295,16 +300,16 @@ func _build_school() -> void:
 	## shut until she freezes the glass lock or charges the metal bell.
 	var x := 32.8
 	for z in [-4.3, 4.3]:
-		Grey.static_box(self, Vector3(x, 1.3, z), Vector3(0.4, 2.6, 0.4), BRICK.darkened(0.1))
-	Grey.static_box(self, Vector3(x, 1.1, 0.0), Vector3(0.26, 2.2, 8.2), BRICK.darkened(0.2))
-	Grey.static_box(self, Vector3(x, 3.05, 0.0), Vector3(0.4, 0.3, 9.4), BRICK.darkened(0.1))
+		Grey.static_box(self, Vector3(x, 1.3, z), Vector3(0.4, 2.6, 0.4), BRICK.darkened(0.1), Vector3.ZERO, "brick")
+	Grey.static_box(self, Vector3(x, 1.1, 0.0), Vector3(0.26, 2.2, 8.2), BRICK.darkened(0.2), Vector3.ZERO, "brick")
+	Grey.static_box(self, Vector3(x, 3.05, 0.0), Vector3(0.4, 0.3, 9.4), BRICK.darkened(0.1), Vector3.ZERO, "brick")
 	for rail in 2:
 		Grey.mesh_box(self, Vector3(x + 0.1, 0.5 + float(rail) * 1.0, 0.0), Vector3(0.08, 0.1, 7.6), WOOD.darkened(0.25))
 	Grey.label(self, "SCHOOL", Vector3(x - 0.4, 3.85, 0.0), 52, Color(1.0, 0.93, 0.78))
 	_exit_tag("school", Vector3(x - 0.4, 3.25, 0.0), 26)
 	_locked_exit("school", Vector3(x - 0.9, 0.1, 0.0), "try the school gate (locked)", 2.6)
-	Grey.static_box(self, Vector3(x + 4.6, 2.2, 0.0), Vector3(4.0, 4.4, 9.0), BRICK)
-	Grey.mesh_box(self, Vector3(x + 4.6, 4.6, 0.0), Vector3(4.6, 0.5, 9.8), ROOFS[0])
+	Grey.static_box(self, Vector3(x + 4.6, 2.2, 0.0), Vector3(4.0, 4.4, 9.0), BRICK, Vector3.ZERO, "brick")
+	Grey.mesh_box(self, Vector3(x + 4.6, 4.6, 0.0), Vector3(4.6, 0.5, 9.8), ROOFS[0], Vector3.ZERO, "tile")
 
 
 func _build_laundromat() -> void:
@@ -313,8 +318,8 @@ func _build_laundromat() -> void:
 	## the stone block.
 	var x := -10.1
 	var front := -7.5
-	Grey.static_box(self, Vector3(x, 2.5, -14.0), Vector3(5.2, 5.0, 8.0), Color(0.74, 0.68, 0.58))
-	Grey.mesh_box(self, Vector3(x, 5.2, -14.0), Vector3(6.0, 0.5, 8.8), ROOFS[2])
+	Grey.static_box(self, Vector3(x, 2.5, -14.0), Vector3(5.2, 5.0, 8.0), Color(0.74, 0.68, 0.58), Vector3.ZERO, "brick")
+	Grey.mesh_box(self, Vector3(x, 5.2, -14.0), Vector3(6.0, 0.5, 8.8), ROOFS[2], Vector3.ZERO, "tile")
 	# the laundromat door, and a big glass window with the machines behind it
 	Grey.mesh_box(self, Vector3(front + 0.07, 1.15, -15.6), Vector3(0.08, 2.1, 1.1), WOOD.darkened(0.2))
 	Grey.mesh_box(self, Vector3(front + 0.07, 2.25, -17.4), Vector3(0.06, 1.1, 1.5), GLASS)

@@ -79,11 +79,11 @@ func _build_ground() -> void:
 	## The lawn in two pieces, with the pit between them. The house side runs from the
 	## wall to PIT_NEAR_Z; the gate side runs from PIT_FAR_Z to the far fence.
 	var near_len: float = 5.0 - PIT_NEAR_Z
-	Grey.static_box(self, Vector3(0.0, -0.5, 5.0 - near_len * 0.5), Vector3(18.4, 1.0, near_len), GRASS)
+	Grey.static_box(self, Vector3(0.0, -0.5, 5.0 - near_len * 0.5), Vector3(18.4, 1.0, near_len), GRASS, Vector3.ZERO, "grass")
 	Grey.mesh_box(self, Vector3(0.0, 0.005, 4.0 - (4.0 - PIT_NEAR_Z) * 0.5),
 		Vector3(8.0, 0.01, 4.0 - PIT_NEAR_Z), TURF)
 	var far_len: float = PIT_FAR_Z - FAR_FENCE_Z
-	Grey.static_box(self, Vector3(0.0, -0.5, FAR_FENCE_Z + far_len * 0.5), Vector3(18.4, 1.0, far_len), GRASS)
+	Grey.static_box(self, Vector3(0.0, -0.5, FAR_FENCE_Z + far_len * 0.5), Vector3(18.4, 1.0, far_len), GRASS, Vector3.ZERO, "grass")
 	Grey.mesh_box(self, Vector3(0.0, 0.005, (GATE_Z + PIT_FAR_Z) * 0.5),
 		Vector3(8.0, 0.01, PIT_FAR_Z - GATE_Z), TURF)
 	# a path of slabs from the kitchen door to the gate, broken by the pit
@@ -99,28 +99,30 @@ func _build_ground() -> void:
 
 func _build_house_wall() -> void:
 	## The kitchen wall she comes out of, with the door in it.
-	Grey.static_box(self, Vector3(0.0, 1.6, 4.9), Vector3(18.4, 3.2, 0.3), Color(0.66, 0.6, 0.5))
-	Grey.mesh_box(self, Vector3(0.0, 1.05, 4.72), Vector3(1.2, 2.1, 0.12), WOOD.darkened(0.15))
+	Grey.static_box(self, Vector3(0.0, 1.6, 4.9), Vector3(18.4, 3.2, 0.3), Color(0.66, 0.6, 0.5), Vector3.ZERO, "brick")
+	Grey.mesh_box(self, Vector3(0.0, 1.05, 4.72), Vector3(1.2, 2.1, 0.12), WOOD.darkened(0.15), Vector3.ZERO, "wood")
 	Grey.mesh_sphere(self, Vector3(0.44, 1.0, 4.64), 0.045, Color(0.85, 0.72, 0.35))
 	# a window, and the roof edge
-	Grey.mesh_box(self, Vector3(3.2, 1.9, 4.72), Vector3(1.6, 1.0, 0.06), Color(0.4, 0.5, 0.6))
-	Grey.mesh_box(self, Vector3(-3.4, 1.9, 4.72), Vector3(1.6, 1.0, 0.06), Color(0.4, 0.5, 0.6))
-	Grey.mesh_box(self, Vector3(0.0, 3.35, 4.9), Vector3(18.4, 0.24, 0.6), WOOD.darkened(0.2))
+	Grey.mesh_box(self, Vector3(3.2, 1.9, 4.72), Vector3(1.6, 1.0, 0.06),
+		Color(0.4, 0.5, 0.6)).material_override = Grey.mat(Color(0.22, 0.3, 0.5), false, 0.7)
+	Grey.mesh_box(self, Vector3(-3.4, 1.9, 4.72), Vector3(1.6, 1.0, 0.06),
+		Color(0.4, 0.5, 0.6)).material_override = Grey.mat(Color(0.22, 0.3, 0.5), false, 0.7)
+	Grey.mesh_box(self, Vector3(0.0, 3.35, 4.9), Vector3(18.4, 0.24, 0.6), WOOD.darkened(0.2), Vector3.ZERO, "wood")
 
 
 func _build_fences() -> void:
 	## The yard fences. The two across the path are the ones she has to jump; the low one
 	## is one jump, the tall one is two.
 	Grey.static_box(self, Vector3(0.0, LOW_FENCE_HEIGHT * 0.5, LOW_FENCE_Z),
-		Vector3(18.0, LOW_FENCE_HEIGHT, 0.16), WOOD)
+		Vector3(18.0, LOW_FENCE_HEIGHT, 0.16), WOOD, Vector3.ZERO, "wood")
 	Grey.mesh_box(self, Vector3(0.0, LOW_FENCE_HEIGHT - 0.06, LOW_FENCE_Z), Vector3(18.0, 0.1, 0.22),
-		WOOD.lightened(0.1))
+		WOOD.lightened(0.1), Vector3.ZERO, "wood")
 	for i in 12:
 		Grey.mesh_box(self, Vector3(-8.2 + float(i) * 1.5, LOW_FENCE_HEIGHT * 0.5, LOW_FENCE_Z + 0.11),
-			Vector3(0.1, LOW_FENCE_HEIGHT, 0.05), WOOD.darkened(0.15))
+			Vector3(0.1, LOW_FENCE_HEIGHT, 0.05), WOOD.darkened(0.15), Vector3.ZERO, "wood")
 
 	Grey.static_box(self, Vector3(0.0, TALL_FENCE_HEIGHT * 0.5, TALL_FENCE_Z),
-		Vector3(18.0, TALL_FENCE_HEIGHT, 0.16), WOOD.darkened(0.08))
+		Vector3(18.0, TALL_FENCE_HEIGHT, 0.16), WOOD.darkened(0.08), Vector3.ZERO, "wood")
 	for rail in 2:
 		Grey.mesh_box(self, Vector3(0.0, 0.55 + float(rail) * 0.6, TALL_FENCE_Z + 0.11),
 			Vector3(18.0, 0.1, 0.05), WOOD.lightened(0.08))
@@ -131,13 +133,13 @@ func _build_fences() -> void:
 	# the side fences, and the far fence with the gate in it
 	var side_len: float = 5.0 - FAR_FENCE_Z
 	for x in [-9.1, 9.1]:
-		Grey.static_box(self, Vector3(x, 0.9, 5.0 - side_len * 0.5), Vector3(0.16, 1.8, side_len), WOOD.darkened(0.1))
+		Grey.static_box(self, Vector3(x, 0.9, 5.0 - side_len * 0.5), Vector3(0.16, 1.8, side_len), WOOD.darkened(0.1), Vector3.ZERO, "wood")
 	# the far fence, in two pieces with the gate between them
-	Grey.static_box(self, Vector3(-5.3, 0.9, GATE_Z), Vector3(7.6, 1.8, 0.16), WOOD.darkened(0.1))
-	Grey.static_box(self, Vector3(5.3, 0.9, GATE_Z), Vector3(7.6, 1.8, 0.16), WOOD.darkened(0.1))
+	Grey.static_box(self, Vector3(-5.3, 0.9, GATE_Z), Vector3(7.6, 1.8, 0.16), WOOD.darkened(0.1), Vector3.ZERO, "wood")
+	Grey.static_box(self, Vector3(5.3, 0.9, GATE_Z), Vector3(7.6, 1.8, 0.16), WOOD.darkened(0.1), Vector3.ZERO, "wood")
 	# the gate itself, shut and solid across the whole gap, so she goes through with
 	# Space or Esc and cannot walk out of the yard into open air
-	Grey.static_box(self, Vector3(0.0, 0.9, GATE_Z), Vector3(3.0, 1.8, 0.16), WOOD.lightened(0.12))
+	Grey.static_box(self, Vector3(0.0, 0.9, GATE_Z), Vector3(3.0, 1.8, 0.16), WOOD.lightened(0.12), Vector3.ZERO, "wood")
 	for x in [-0.75, 0.0, 0.75]:
 		Grey.mesh_box(self, Vector3(x, 0.9, GATE_Z + 0.09), Vector3(0.12, 1.7, 0.05), WOOD.darkened(0.15))
 	Grey.mesh_box(self, Vector3(0.0, 1.5, GATE_Z + 0.11), Vector3(2.9, 0.12, 0.1), WOOD.darkened(0.2))
@@ -150,9 +152,9 @@ func _build_pit() -> void:
 	var mid_z: float = (PIT_NEAR_Z + PIT_FAR_Z) * 0.5
 	var length: float = PIT_NEAR_Z - PIT_FAR_Z
 	Grey.mesh_box(self, Vector3(0.0, -PIT_WALL_DROP * 0.5, PIT_NEAR_Z),
-		Vector3(18.4, PIT_WALL_DROP, 0.2), EARTH)
+		Vector3(18.4, PIT_WALL_DROP, 0.2), EARTH, Vector3.ZERO, "stone")
 	Grey.mesh_box(self, Vector3(0.0, -PIT_WALL_DROP * 0.5, PIT_FAR_Z),
-		Vector3(18.4, PIT_WALL_DROP, 0.2), EARTH)
+		Vector3(18.4, PIT_WALL_DROP, 0.2), EARTH, Vector3.ZERO, "stone")
 	for x in [-9.1, 9.1]:
 		Grey.static_box(self, Vector3(x, -PIT_WALL_DROP * 0.5, mid_z),
 			Vector3(0.2, PIT_WALL_DROP, length), EARTH.darkened(0.15))
@@ -344,16 +346,22 @@ func _go_playground() -> void:
 
 
 func _build_lights() -> void:
-	var sun_fill := OmniLight3D.new()
-	sun_fill.position = Vector3(0.0, 4.0, -6.0)
-	sun_fill.light_color = Color(1.0, 0.9, 0.72)
-	sun_fill.light_energy = 0.7
-	sun_fill.omni_range = 18.0
-	add_child(sun_fill)
+	## Night in the back yard: a cold moon fill high over the pit, warm light from the
+	## kitchen door and four streetlamps along the fences.
+	var moon_fill := OmniLight3D.new()
+	moon_fill.position = Vector3(0.0, 4.0, -6.0)
+	moon_fill.light_color = Night.MOON_COLOUR
+	moon_fill.light_energy = 0.35
+	moon_fill.omni_range = 22.0
+	add_child(moon_fill)
 
 	var door_light := OmniLight3D.new()
 	door_light.position = Vector3(0.0, 2.2, 4.1)
 	door_light.light_color = Color(1.0, 0.8, 0.55)
-	door_light.light_energy = 1.0
-	door_light.omni_range = 5.0
+	door_light.light_energy = 1.3
+	door_light.omni_range = 7.0
 	add_child(door_light)
+
+	LampPost.decor(self, Vector3(-7.6, 0.05, -0.6))
+	LampPost.decor(self, Vector3(7.6, 0.05, -33.2))
+	LampPost.decor(self, Vector3(7.6, 0.05, 3.0))

@@ -1,6 +1,7 @@
 class_name Grey extends RefCounted
-## Greybox construction helpers. Everything in the demo is untextured primitives with
-## flat colours, which keeps the read of a room honest: you can see the collision.
+## Construction helpers. Every shaded block gets a procedural surface texture by
+## style (grass, wood, brick, stone, tile, metal, snow or a plain grain), so the flat
+## colours read as real material. Unshaded and glowing materials stay plain.
 
 const LAYER_WORLD := 1
 const LAYER_PLAYER := 2
@@ -12,8 +13,11 @@ const LAYER_PICKUP := 32
 static var _cache: Dictionary = {}
 
 
-static func mat(colour: Color, unshaded: bool = false, emission: float = 0.0) -> StandardMaterial3D:
-	var key := "%s|%s|%.2f" % [colour.to_html(), unshaded, emission]
+static func mat(colour: Color, unshaded: bool = false, emission: float = 0.0, style: String = "") -> StandardMaterial3D:
+	## `style` picks the surface texture: grass, wood, brick, stone, asphalt, tile,
+	## metal, snow, or grain (the default painted look). Unshaded and glowing
+	## materials get no texture, so labels, glitter and flames stay clean.
+	var key := "%s|%s|%.2f|%s" % [colour.to_html(), unshaded, emission, style]
 	if _cache.has(key):
 		return _cache[key]
 	var m := StandardMaterial3D.new()
@@ -22,27 +26,29 @@ static func mat(colour: Color, unshaded: bool = false, emission: float = 0.0) ->
 	m.metallic = 0.0
 	if unshaded:
 		m.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
-	if emission > 0.0:
+	elif emission > 0.0:
 		m.emission_enabled = true
 		m.emission = colour
 		m.emission_energy_multiplier = emission
+	else:
+		SurfaceTextures.apply(m, style)
 	_cache[key] = m
 	return m
 
 
-static func mesh_box(parent: Node, pos: Vector3, size: Vector3, colour: Color, rot: Vector3 = Vector3.ZERO) -> MeshInstance3D:
+static func mesh_box(parent: Node, pos: Vector3, size: Vector3, colour: Color, rot: Vector3 = Vector3.ZERO, style: String = "") -> MeshInstance3D:
 	var mi := MeshInstance3D.new()
 	var box := BoxMesh.new()
 	box.size = size
 	mi.mesh = box
-	mi.material_override = mat(colour)
+	mi.material_override = mat(colour, false, 0.0, style)
 	mi.position = pos
 	mi.rotation = rot
 	parent.add_child(mi)
 	return mi
 
 
-static func mesh_cylinder(parent: Node, pos: Vector3, radius: float, height: float, colour: Color, rot: Vector3 = Vector3.ZERO, top_radius: float = -1.0) -> MeshInstance3D:
+static func mesh_cylinder(parent: Node, pos: Vector3, radius: float, height: float, colour: Color, rot: Vector3 = Vector3.ZERO, top_radius: float = -1.0, style: String = "") -> MeshInstance3D:
 	var mi := MeshInstance3D.new()
 	var cyl := CylinderMesh.new()
 	cyl.bottom_radius = radius
@@ -50,14 +56,14 @@ static func mesh_cylinder(parent: Node, pos: Vector3, radius: float, height: flo
 	cyl.height = height
 	cyl.radial_segments = 12
 	mi.mesh = cyl
-	mi.material_override = mat(colour)
+	mi.material_override = mat(colour, false, 0.0, style)
 	mi.position = pos
 	mi.rotation = rot
 	parent.add_child(mi)
 	return mi
 
 
-static func mesh_sphere(parent: Node, pos: Vector3, radius: float, colour: Color) -> MeshInstance3D:
+static func mesh_sphere(parent: Node, pos: Vector3, radius: float, colour: Color, style: String = "") -> MeshInstance3D:
 	var mi := MeshInstance3D.new()
 	var sphere := SphereMesh.new()
 	sphere.radius = radius
@@ -65,13 +71,13 @@ static func mesh_sphere(parent: Node, pos: Vector3, radius: float, colour: Color
 	sphere.radial_segments = 12
 	sphere.rings = 6
 	mi.mesh = sphere
-	mi.material_override = mat(colour)
+	mi.material_override = mat(colour, false, 0.0, style)
 	mi.position = pos
 	parent.add_child(mi)
 	return mi
 
 
-static func static_box(parent: Node, pos: Vector3, size: Vector3, colour: Color, rot: Vector3 = Vector3.ZERO) -> StaticBody3D:
+static func static_box(parent: Node, pos: Vector3, size: Vector3, colour: Color, rot: Vector3 = Vector3.ZERO, style: String = "") -> StaticBody3D:
 	var body := StaticBody3D.new()
 	body.position = pos
 	body.rotation = rot
@@ -87,7 +93,7 @@ static func static_box(parent: Node, pos: Vector3, size: Vector3, colour: Color,
 	var mesh := BoxMesh.new()
 	mesh.size = size
 	mi.mesh = mesh
-	mi.material_override = mat(colour)
+	mi.material_override = mat(colour, false, 0.0, style)
 	body.add_child(mi)
 	return body
 
