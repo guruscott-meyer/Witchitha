@@ -93,6 +93,7 @@ func build(p_player: Girl) -> void:
 	_build_west_wing()
 	_build_east_wing()
 	_build_north_wing()
+	_build_lights()
 	_build_extra_props()
 	_build_loot()
 	loot = LevelLoot.fill(self, LOOT_ZONES)
@@ -109,11 +110,11 @@ func _build_shell() -> void:
 	## A bigger hall: linoleum across the whole floor, a tiled laundry half on the
 	## west and a concrete fire station bay on the east. A wall across the north
 	## opens into two back rooms. The top is open, so the greybox reads in daylight.
-	Grey.static_box(self, Vector3(0, -0.25, 0), Vector3(60.0, 0.5, 60.0), FLOOR)
-	Grey.mesh_box(self, Vector3(-8.575, 0.006, 6.0), Vector3(16.85, 0.012, 18.0), TILE)
-	Grey.mesh_box(self, Vector3(8.575, 0.006, 6.0), Vector3(16.85, 0.012, 18.0), BAY)
-	Grey.mesh_box(self, Vector3(-8.575, 0.006, -9.0), Vector3(16.85, 0.012, 12.0), BOILER_FLOOR)
-	Grey.mesh_box(self, Vector3(8.575, 0.006, -9.0), Vector3(16.85, 0.012, 12.0), GEAR_FLOOR)
+	Grey.static_box(self, Vector3(0, -0.25, 0), Vector3(60.0, 0.5, 60.0), FLOOR, Vector3.ZERO, "tile")
+	Grey.mesh_box(self, Vector3(-8.575, 0.006, 6.0), Vector3(16.85, 0.012, 18.0), TILE, Vector3.ZERO, "tile")
+	Grey.mesh_box(self, Vector3(8.575, 0.006, 6.0), Vector3(16.85, 0.012, 18.0), BAY, Vector3.ZERO, "stone")
+	Grey.mesh_box(self, Vector3(-8.575, 0.006, -9.0), Vector3(16.85, 0.012, 12.0), BOILER_FLOOR, Vector3.ZERO, "stone")
+	Grey.mesh_box(self, Vector3(8.575, 0.006, -9.0), Vector3(16.85, 0.012, 12.0), GEAR_FLOOR, Vector3.ZERO, "stone")
 	# the outer shell of the bigger 60 x 60 m floor
 	Grey.static_box(self, Vector3(0, 2.2, 30.15), Vector3(60.6, 4.4, 0.3), WALL)
 	Grey.static_box(self, Vector3(0, 2.2, -30.15), Vector3(60.6, 4.4, 0.3), WALL)
@@ -143,6 +144,25 @@ func _build_shell() -> void:
 	Grey.label(self, "fire station", Vector3(8.5, 3.4, -1.6), 44, Color(1.0, 0.86, 0.74))
 	Grey.label(self, "boiler room", Vector3(-8.5, 3.4, -14.6), 34, Color(0.9, 0.94, 1.0))
 	Grey.label(self, "gear room", Vector3(8.5, 3.4, -14.6), 34, Color(0.96, 0.94, 0.86))
+
+
+func _build_lights() -> void:
+	## Night lamps through the laundromat and the station, with a cold white strip over
+	## the machines and a warm glow in the boiler room.
+	for spot in [
+		[Vector3(0.0, 3.4, 24.0), 1.3, Color(1.0, 0.86, 0.66)],
+		[Vector3(-8.5, 3.4, 6.0), 1.6, Color(0.92, 0.96, 1.0)],
+		[Vector3(8.5, 3.4, 6.0), 1.5, Color(1.0, 0.82, 0.6)],
+		[Vector3(-8.5, 3.4, -9.0), 1.3, Color(1.0, 0.72, 0.5)],
+		[Vector3(8.5, 3.4, -9.0), 1.4, Color(0.86, 0.94, 1.0)],
+		[Vector3(-18.0, 3.4, -24.0), 1.0, Color(1.0, 0.86, 0.66)],
+		[Vector3(0.0, 3.4, -24.0), 1.2, Color(1.0, 0.86, 0.66)],
+		[Vector3(18.0, 3.4, -24.0), 1.0, Color(1.0, 0.86, 0.66)],
+		[Vector3(-24.5, 3.4, -6.0), 1.2, Color(1.0, 0.86, 0.66)],
+		[Vector3(23.0, 3.4, 8.0), 1.2, Color(1.0, 0.82, 0.6)],
+	]:
+		var at: Vector3 = spot[0]
+		Night.room_lamp(self, at, spot[2], float(spot[1]), 15.0)
 
 
 func _build_laundromat() -> void:

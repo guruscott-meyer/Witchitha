@@ -150,13 +150,13 @@ func build(p_player: Girl) -> void:
 # ---------------------------------------------------------------- anchors
 
 func _build_ground() -> void:
-	Grey.static_box(self, Vector3(0, -0.5, 0), Vector3(90, 1, 90), GREEN)
-	Grey.mesh_box(self, Vector3(0, 0.005, 0), Vector3(26, 0.01, 40), TURF)
+	Grey.static_box(self, Vector3(0, -0.5, 0), Vector3(90, 1, 90), GREEN, Vector3.ZERO, "grass")
+	Grey.mesh_box(self, Vector3(0, 0.005, 0), Vector3(26, 0.01, 40), TURF, Vector3.ZERO, "grass")
 	# A short path of paving slabs from the gate into the yard. It stops short of the
 	# middle, because what stands there changes every run.
 	for i in 4:
 		Grey.static_box(self, Vector3(0 + sin(float(i)) * 0.6, 0.02, 14.0 - float(i) * 2.6),
-			Vector3(2.2, 0.05, 1.6), SANDSTONE)
+			Vector3(2.2, 0.05, 1.6), SANDSTONE, Vector3.ZERO, "stone")
 
 
 func _build_grass() -> void:
@@ -265,10 +265,10 @@ func _build_fence() -> void:
 	var gate_half := 1.85
 	var back_piece := half - gate_half
 	for x in [-(gate_half + back_piece * 0.5), gate_half + back_piece * 0.5]:
-		Grey.static_box(self, Vector3(x, height * 0.5, -half), Vector3(back_piece, height, 0.2), WOOD)
+		Grey.static_box(self, Vector3(x, height * 0.5, -half), Vector3(back_piece, height, 0.2), WOOD, Vector3.ZERO, "wood")
 		for rail in 2:
 			Grey.mesh_box(self, Vector3(x, 0.7 + float(rail) * 1.1, -half),
-				Vector3(back_piece, 0.12, 0.26), WOOD.darkened(0.15))
+				Vector3(back_piece, 0.12, 0.26), WOOD.darkened(0.15), Vector3.ZERO, "wood")
 	for side in 3:
 		var pos: Vector3
 		var size: Vector3
@@ -282,15 +282,15 @@ func _build_fence() -> void:
 			_:
 				pos = Vector3(half, height * 0.5, 0)
 				size = Vector3(0.2, height, half * 2.0)
-		Grey.static_box(self, pos, size, WOOD)
+		Grey.static_box(self, pos, size, WOOD, Vector3.ZERO, "wood")
 		# rails read as a fence instead of a wall
 		for rail in 2:
 			var rail_size := size
 			rail_size.y = 0.12
-			Grey.mesh_box(self, Vector3(pos.x, 0.7 + float(rail) * 1.1, pos.z), rail_size, WOOD.darkened(0.15))
+			Grey.mesh_box(self, Vector3(pos.x, 0.7 + float(rail) * 1.1, pos.z), rail_size, WOOD.darkened(0.15), Vector3.ZERO, "wood")
 
 	# the gate she came in through
-	Grey.mesh_box(self, Vector3(0, 0.9, half + 0.02), Vector3(2.6, 1.8, 0.1), METAL.darkened(0.2))
+	Grey.mesh_box(self, Vector3(0, 0.9, half + 0.02), Vector3(2.6, 1.8, 0.1), METAL.darkened(0.2), Vector3.ZERO, "metal")
 	_build_back_gate()
 
 
@@ -299,7 +299,7 @@ func _build_back_gate() -> void:
 	## are closed, a solid block fills the gap, and the interact stays off until the
 	## goblin king falls.
 	for x in [-1.85, 1.85]:
-		Grey.static_box(self, Vector3(x, 1.2, -29.8), Vector3(0.24, 2.4, 0.32), WOOD.darkened(0.18))
+		Grey.static_box(self, Vector3(x, 1.2, -29.8), Vector3(0.24, 2.4, 0.32), WOOD.darkened(0.18), Vector3.ZERO, "wood")
 	_gate_left = Node3D.new()
 	_gate_left.position = Vector3(-1.73, 0.0, -29.78)
 	add_child(_gate_left)
@@ -309,15 +309,15 @@ func _build_back_gate() -> void:
 	for door in [[_gate_left, 1.0], [_gate_right, -1.0]]:
 		var hinge: Node3D = door[0]
 		var side: float = door[1]
-		Grey.mesh_box(hinge, Vector3(side * 0.85, 0.95, 0.0), Vector3(1.7, 1.7, 0.1), WOOD.lightened(0.1))
+		Grey.mesh_box(hinge, Vector3(side * 0.85, 0.95, 0.0), Vector3(1.7, 1.7, 0.1), WOOD.lightened(0.1), Vector3.ZERO, "wood")
 		for rail in 2:
 			Grey.mesh_box(hinge, Vector3(side * 0.85, 0.4 + float(rail) * 1.1, 0.06),
-				Vector3(1.62, 0.12, 0.05), WOOD.darkened(0.18))
+				Vector3(1.62, 0.12, 0.05), WOOD.darkened(0.18), Vector3.ZERO, "wood")
 	Grey.label(self, "streets of suburbia", Vector3(0.0, 2.85, -29.6), 36, Color(1.0, 0.92, 0.78))
 	# slabs on the far side, so the way out reads as a path
 	for i in 4:
 		Grey.mesh_box(self, Vector3(sin(float(i)) * 0.4, 0.02, -31.0 - float(i) * 2.4),
-			Vector3(2.0, 0.04, 1.5), SANDSTONE)
+			Vector3(2.0, 0.04, 1.5), SANDSTONE, Vector3.ZERO, "stone")
 	_gate_block = StaticBody3D.new()
 	_gate_block.position = Vector3(0.0, 1.1, -30.0)
 	_gate_block.collision_layer = Grey.LAYER_WORLD
@@ -352,9 +352,9 @@ func _build_jungle_gym() -> void:
 			Grey.static_box(root, Vector3(x, 1.6, z), Vector3(0.18, 3.2, 0.18), METAL)
 
 	# the platform the swarm sits on, 2.6 m up: out of reach of a thrown beanbag
-	Grey.static_box(root, Vector3(0, 2.6, 0), Vector3(4.4, 0.2, 4.4), WOOD)
-	Grey.mesh_box(root, Vector3(0, 2.72, 0), Vector3(4.4, 0.04, 4.4), TURF)
-	Grey.static_box(root, Vector3(0, 1.4, 2.4), Vector3(2.4, 0.2, 2.4), WOOD)
+	Grey.static_box(root, Vector3(0, 2.6, 0), Vector3(4.4, 0.2, 4.4), WOOD, Vector3.ZERO, "wood")
+	Grey.mesh_box(root, Vector3(0, 2.72, 0), Vector3(4.4, 0.04, 4.4), TURF, Vector3.ZERO, "grass")
+	Grey.static_box(root, Vector3(0, 1.4, 2.4), Vector3(2.4, 0.2, 2.4), WOOD, Vector3.ZERO, "wood")
 
 	# rope net: paper-tier, burnable, and the first "the level is the weapon" moment
 	for i in 7:
@@ -389,8 +389,8 @@ func _build_pinata() -> void:
 	root.rotation.y = float(_yaw.get("Pinata", 0.0))
 	add_child(root)
 	for x in [-3.1, 3.1]:
-		Grey.static_box(root, Vector3(x, 1.8, 0), Vector3(0.3, 3.6, 0.3), METAL)
-	Grey.static_box(root, Vector3(0, 3.5, 0), Vector3(6.5, 0.18, 0.2), METAL)
+		Grey.static_box(root, Vector3(x, 1.8, 0), Vector3(0.3, 3.6, 0.3), METAL, Vector3.ZERO, "metal")
+	Grey.static_box(root, Vector3(0, 3.5, 0), Vector3(6.5, 0.18, 0.2), METAL, Vector3.ZERO, "metal")
 	pinata = Pinata.new()
 	root.add_child(pinata)
 	pinata.position = Vector3(0.0, 1.62, 0.0)
@@ -412,9 +412,9 @@ func _build_pavilion() -> void:
 
 	for x in [-1.8, 1.8]:
 		for z in [-1.8, 1.8]:
-			Grey.static_box(root, Vector3(x, 1.2, z), Vector3(0.14, 2.4, 0.14), WOOD)
-	Grey.static_box(root, Vector3(0, 2.5, 0), Vector3(4.6, 0.16, 4.6), Color(0.72, 0.36, 0.32))
-	Grey.static_box(root, Vector3(0, 0.8, 0), Vector3(3.0, 0.12, 1.4), WOOD)
+			Grey.static_box(root, Vector3(x, 1.2, z), Vector3(0.14, 2.4, 0.14), WOOD, Vector3.ZERO, "wood")
+	Grey.static_box(root, Vector3(0, 2.5, 0), Vector3(4.6, 0.16, 4.6), Color(0.72, 0.36, 0.32), Vector3.ZERO, "wood")
+	Grey.static_box(root, Vector3(0, 0.8, 0), Vector3(3.0, 0.12, 1.4), WOOD, Vector3.ZERO, "wood")
 	for x in [-1.2, 1.2]:
 		Grey.mesh_box(root, Vector3(x, 0.4, 0), Vector3(0.12, 0.8, 0.12), WOOD)
 
@@ -443,8 +443,8 @@ func _build_sandbox() -> void:
 	add_child(root)
 	_structures.append({"pos": at, "radius": 5.8, "name": "Sandbox"})
 
-	Grey.mesh_box(root, Vector3(0, 0.02, 0), Vector3(8.0, 0.04, 8.0), SAND)
-	Grey.static_box(root, Vector3(0, 0.005, 0), Vector3(8.0, 0.02, 8.0), SAND)
+	Grey.mesh_box(root, Vector3(0, 0.02, 0), Vector3(8.0, 0.04, 8.0), SAND, Vector3.ZERO, "snow")
+	Grey.static_box(root, Vector3(0, 0.005, 0), Vector3(8.0, 0.02, 8.0), SAND, Vector3.ZERO, "snow")
 	# the low wall eight goblins hide behind: Bounce's tutorial
 	for side in 4:
 		var pos: Vector3
@@ -461,7 +461,7 @@ func _build_sandbox() -> void:
 		else:
 			pos = Vector3(4.0, 0.18, 0)
 			size = Vector3(0.2, 0.36, 8.2)
-		Grey.static_box(root, pos, size, Color(0.72, 0.62, 0.44))
+		Grey.static_box(root, pos, size, Color(0.72, 0.62, 0.44), Vector3.ZERO, "wood")
 
 	# a sandcastle worth breaking, and the bucket that made it
 	Destructible.make(root, Vector3(-2.0, 0.28, -1.5), SpellSpec.PropMaterial.PAPER, Vector3(0.5, 0.55, 0.5), SAND)
@@ -480,12 +480,12 @@ func _build_slide() -> void:
 	# shortens the 2 m of grass round it.
 	_structures.append({"pos": at, "radius": 6.0, "name": "Slide"})
 
-	Grey.static_box(root, Vector3(0, 1.6, 0), Vector3(1.8, 0.16, 1.8), METAL.darkened(0.1))
+	Grey.static_box(root, Vector3(0, 1.6, 0), Vector3(1.8, 0.16, 1.8), METAL.darkened(0.1), Vector3.ZERO, "metal")
 	for x in [-0.8, 0.8]:
 		for z in [-0.8, 0.8]:
-			Grey.static_box(root, Vector3(x, 0.8, z), Vector3(0.12, 1.6, 0.12), METAL)
+			Grey.static_box(root, Vector3(x, 0.8, z), Vector3(0.12, 1.6, 0.12), METAL, Vector3.ZERO, "metal")
 	# High end at the deck, low end on the grass. The sign of the tilt is the slide.
-	Grey.static_box(root, Vector3(0, 0.75, -3.2), Vector3(1.4, 0.12, 5.2), Color(0.6, 0.62, 0.66), Vector3(-0.32, 0, 0))
+	Grey.static_box(root, Vector3(0, 0.75, -3.2), Vector3(1.4, 0.12, 5.2), Color(0.6, 0.62, 0.66), Vector3(-0.32, 0, 0), "metal")
 	Grey.static_box(root, Vector3(0, 1.9, 0), Vector3(1.9, 0.1, 0.1), Color(0.95, 0.75, 0.3))
 
 	# The combination gate (§9.3): a wall of cardboard that Alphabet Soup alone
@@ -508,14 +508,14 @@ func _build_shed() -> void:
 	_structures.append({"pos": at, "radius": 3.5, "name": "Shed"})
 
 	var wall := Color(0.42, 0.46, 0.4)
-	Grey.static_box(root, Vector3(0, 1.3, -2.2), Vector3(4.6, 2.6, 0.16), wall)
-	Grey.static_box(root, Vector3(0, 1.3, 2.2), Vector3(4.6, 2.6, 0.16), wall)
-	Grey.static_box(root, Vector3(-2.3, 1.3, 0), Vector3(0.16, 2.6, 4.4), wall)
+	Grey.static_box(root, Vector3(0, 1.3, -2.2), Vector3(4.6, 2.6, 0.16), wall, Vector3.ZERO, "wood")
+	Grey.static_box(root, Vector3(0, 1.3, 2.2), Vector3(4.6, 2.6, 0.16), wall, Vector3.ZERO, "wood")
+	Grey.static_box(root, Vector3(-2.3, 1.3, 0), Vector3(0.16, 2.6, 4.4), wall, Vector3.ZERO, "wood")
 	# The open side, with a door in the middle: two panels, not one long fin, so the shed
 	# stays inside its roof and she can walk in.
-	Grey.static_box(root, Vector3(2.3, 1.3, -1.4), Vector3(0.16, 2.6, 1.6), wall)
-	Grey.static_box(root, Vector3(2.3, 1.3, 1.4), Vector3(0.16, 2.6, 1.6), wall)
-	Grey.static_box(root, Vector3(0, 2.7, 0), Vector3(5.0, 0.16, 4.8), Color(0.36, 0.34, 0.3))
+	Grey.static_box(root, Vector3(2.3, 1.3, -1.4), Vector3(0.16, 2.6, 1.6), wall, Vector3.ZERO, "wood")
+	Grey.static_box(root, Vector3(2.3, 1.3, 1.4), Vector3(0.16, 2.6, 1.6), wall, Vector3.ZERO, "wood")
+	Grey.static_box(root, Vector3(0, 2.7, 0), Vector3(5.0, 0.16, 4.8), Color(0.36, 0.34, 0.3), Vector3.ZERO, "wood")
 	Grey.mesh_box(root, Vector3(2.3, 2.0, 1.4), Vector3(0.2, 0.2, 1.2), Color(0.55, 0.55, 0.5))
 
 	# paint cans: ceramic, so the shed is the room you break to reload
@@ -532,6 +532,11 @@ func _build_lamp_posts() -> void:
 	for at in [Vector3(3.8, 0.05, 14.6), Vector3(-5.5, 0.05, 0)]:
 		LampPost.make(self, at)
 		_structures.append({"pos": Vector3(at.x, 0.0, at.z), "radius": 0.9})
+	# Extra streetlamps in the clear aprons round the gate, her door, the porch and the
+	# back gate, so the dark yard has pools of light beyond the two checkpoint lamps.
+	for at in [Vector3(-3.4, 0.05, 18.0), Vector3(2.0, 0.05, 25.6),
+			Vector3(2.2, 0.05, -28.0), Vector3(-6.2, 0.05, 23.2)]:
+		LampPost.decor(self, at)
 
 
 func _build_bell() -> void:
@@ -821,9 +826,9 @@ func _build_shelf_line() -> void:
 	## The back fence carries its own shelf, split round the back gate so the way out
 	## stays clear. The pavilion and gym carry a row each as well.
 	for x in [-14.5, 14.5]:
-		Grey.static_box(self, Vector3(x, 2.14, -29.5), Vector3(25.0, 0.12, 0.8), WOOD)
+		Grey.static_box(self, Vector3(x, 2.14, -29.5), Vector3(25.0, 0.12, 0.8), WOOD, Vector3.ZERO, "wood")
 	for x in [-24.0, -14.4, -4.8, 4.8, 14.4, 24.0]:
-		Grey.static_box(self, Vector3(x, 2.0, -29.7), Vector3(0.16, 0.16, 0.7), WOOD)
+		Grey.static_box(self, Vector3(x, 2.0, -29.7), Vector3(0.16, 0.16, 0.7), WOOD, Vector3.ZERO, "wood")
 	var shelf_xs := [-26.0, -21.4, -16.8, -12.2, -7.6, 6.2, 10.8, 15.4, 20.0, 24.6]
 	for i in shelf_xs.size():
 		var x: float = shelf_xs[i]

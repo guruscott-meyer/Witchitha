@@ -84,11 +84,25 @@ func _ready() -> void:
 	var mesh := BoxMesh.new()
 	mesh.size = size
 	_mesh.mesh = mesh
-	_mesh.material_override = Grey.mat(colour)
+	_mesh.material_override = Grey.mat(colour, false, 0.0, _surface())
 	add_child(_mesh)
 
 	_chunks = clampi(int(size.length() * 6.0), 3, 10)
 	set_process(false)
+
+
+func _surface() -> String:
+	## The surface texture that suits the material, so wood props read as wood and
+	## stone props as stone.
+	match material:
+		SpellSpec.PropMaterial.WOOD:
+			return "wood"
+		SpellSpec.PropMaterial.STONE:
+			return "stone"
+		SpellSpec.PropMaterial.METAL:
+			return "metal"
+		_:
+			return "grain"
 
 
 func take_hit(info: DamageInfo) -> void:
@@ -117,7 +131,7 @@ func take_hit(info: DamageInfo) -> void:
 	if ReactionTable.prop_softens(material, info.element):
 		var was_soft := softened
 		softened = true
-		_mesh.material_override = Grey.mat(colour.darkened(0.25))
+		_mesh.material_override = Grey.mat(colour.darkened(0.25), false, 0.0, _surface())
 		if not was_soft and not GameState.soften_hint_shown:
 			GameState.soften_hint_shown = true
 			GameState.toast.emit("Green softens stone!")

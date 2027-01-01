@@ -5923,6 +5923,16 @@ func _run() -> void:
 			and prop_lamp._lamp == prop_lamp._scene_root.get_node("Visual/Lamp")
 			and prop_lamp._scene_root.find_children("*", "MeshInstance3D", true, false).size() == 4,
 		"a lamp post uses its own scene look and keeps its lamp to light up")
+	_check(prop_lamp._light != null and prop_lamp._light is OmniLight3D
+			and prop_lamp._light.light_color == Night.LAMP_COLOUR
+			and prop_lamp._light.light_energy >= 3.0 and prop_lamp._light.shadow_enabled,
+		"a lamp post carries a shadowed warm streetlamp light")
+	var prop_decor := LampPost.decor(scene, prop_spot + Vector3(4.0, 0.0, 0.0))
+	await _frames(1)
+	_check(prop_decor.find_children("*", "OmniLight3D", true, false).size() == 1
+			and prop_decor.find_children("*", "MeshInstance3D", true, false).size() == 4,
+		"a decorative streetlamp lights the place and is not a checkpoint")
+	prop_decor.queue_free()
 	_check(prop_bell._scene_root != null and prop_bell._bell != null
 			and prop_bell._bell == prop_bell._scene_root.get_node("Visual/Bell")
 			and prop_bell._scene_root.find_children("*", "MeshInstance3D", true, false).size() == 2,
@@ -5930,6 +5940,43 @@ func _run() -> void:
 	prop_lamp.queue_free()
 	prop_bell.queue_free()
 	await _frames(1)
+
+	# Night look: a dark world, a faint moon, and textured surfaces on the blocks.
+	var world_env: WorldEnvironment = null
+	for node in scene.find_children("*", "WorldEnvironment", true, false):
+		world_env = node as WorldEnvironment
+	_check(world_env != null and world_env.environment != null
+			and world_env.environment.ambient_light_energy <= 0.25
+			and world_env.environment.fog_enabled and world_env.environment.glow_enabled,
+		"the world is dark night with fog and glowing lamps")
+	# Only the sky lights of the main scene count: the wardrobe mirror has its own bright
+	# studio lights inside its preview viewport.
+	var moon_energy := 0.0
+	for node in scene.get_children():
+		if node is DirectionalLight3D:
+			moon_energy = maxf(moon_energy, (node as DirectionalLight3D).light_energy)
+	_check(moon_energy > 0.0 and moon_energy <= 0.4,
+		"the moon is faint and the streetlamps do the lighting")
+	var yard_lights: Array = scene.get_node("Playground").find_children("*", "OmniLight3D", true, false)
+	_check(yard_lights.size() >= 6,
+		"the playground carries streetlamps beyond the two checkpoint posts (%d)" % yard_lights.size())
+	_check(SurfaceTextures.albedo("grass") is Texture2D
+			and SurfaceTextures.albedo("grass") != SurfaceTextures.albedo("brick")
+			and SurfaceTextures.normal_map("grass") is Texture2D,
+		"each surface style has its own detail and normal texture")
+	var grass_mat := Grey.mat(Color(0.3, 0.5, 0.25), false, 0.0, "grass")
+	_check(grass_mat.albedo_texture != null and grass_mat.normal_enabled
+			and grass_mat.uv1_triplanar
+			and grass_mat.albedo_color.is_equal_approx(Color(0.3, 0.5, 0.25)),
+		"a shaded material carries a triplanar texture and keeps its colour")
+	var glow_mat := Grey.mat(Color(1.0, 0.86, 0.55), false, 2.0)
+	_check(glow_mat.albedo_texture == null and glow_mat.emission_enabled,
+		"a glowing material stays plain so bulbs and flames read clean")
+	_check(SurfaceTextures.has_style("wood") and SurfaceTextures.has_style("brick")
+			and SurfaceTextures.has_style("stone") and SurfaceTextures.has_style("asphalt")
+			and SurfaceTextures.has_style("tile") and SurfaceTextures.has_style("metal")
+			and SurfaceTextures.has_style("snow") and SurfaceTextures.has_style("grass"),
+		"the surface styles cover grass, wood, brick, stone, asphalt, tile, metal and snow")
 
 	_finish()
 

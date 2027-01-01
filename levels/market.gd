@@ -138,11 +138,11 @@ func entry_look() -> Vector3:
 func _build_ground() -> void:
 	## Snow covers the whole square. A cleared cobble path runs from the gate up the
 	## aisle and across in front of the fountain, with a cross path before the rooms.
-	Grey.static_box(self, Vector3(0, -0.5, 0), Vector3(60.0, 1.0, 60.0), SNOW)
-	Grey.mesh_box(self, Vector3(0, 0.01, 3.5), Vector3(4.2, 0.02, 33.0), PATH)
-	Grey.mesh_box(self, Vector3(0, 0.01, -7.0), Vector3(35.4, 0.02, 3.0), PATH)
-	Grey.mesh_box(self, Vector3(0, 0.01, -12.6), Vector3(20.0, 0.02, 2.4), PATH)
-	Grey.mesh_box(self, Vector3(0, 0.01, 25.5), Vector3(4.2, 0.02, 9.0), PATH)
+	Grey.static_box(self, Vector3(0, -0.5, 0), Vector3(60.0, 1.0, 60.0), SNOW, Vector3.ZERO, "snow")
+	Grey.mesh_box(self, Vector3(0, 0.01, 3.5), Vector3(4.2, 0.02, 33.0), PATH, Vector3.ZERO, "stone")
+	Grey.mesh_box(self, Vector3(0, 0.01, -7.0), Vector3(35.4, 0.02, 3.0), PATH, Vector3.ZERO, "stone")
+	Grey.mesh_box(self, Vector3(0, 0.01, -12.6), Vector3(20.0, 0.02, 2.4), PATH, Vector3.ZERO, "stone")
+	Grey.mesh_box(self, Vector3(0, 0.01, 25.5), Vector3(4.2, 0.02, 9.0), PATH, Vector3.ZERO, "stone")
 	# snow piles along the walls
 	var drifts := [
 		Vector3(-16.5, 0.15, 16.5), Vector3(-16.7, 0.1, 8.0), Vector3(-16.5, 0.2, -1.0),
@@ -153,15 +153,15 @@ func _build_ground() -> void:
 	]
 	var radii := [1.6, 1.8, 1.5, 1.6, 1.6, 1.9, 1.5, 1.6, 1.4, 1.4, 1.3, 1.3, 1.2, 1.2]
 	for i in drifts.size():
-		Grey.mesh_sphere(self, drifts[i], radii[i], SNOW_SHADE)
+		Grey.mesh_sphere(self, drifts[i], radii[i], SNOW_SHADE, "snow")
 
 
 func _build_boundary() -> void:
 	## Tall stone walls hold the 60 m square, with snow along the top. The old market
 	## walls are now inner walls with doorways out to the gate square and the lanes.
-	Grey.static_box(self, Vector3(-11.225, 1.8, 21.15), Vector3(14.45, 3.6, 0.3), WALL)
-	Grey.static_box(self, Vector3(11.225, 1.8, 21.15), Vector3(14.45, 3.6, 0.3), WALL)
-	Grey.static_box(self, Vector3(0, 1.8, -23.15), Vector3(36.9, 3.6, 0.3), WALL)
+	Grey.static_box(self, Vector3(-11.225, 1.8, 21.15), Vector3(14.45, 3.6, 0.3), WALL, Vector3.ZERO, "stone")
+	Grey.static_box(self, Vector3(11.225, 1.8, 21.15), Vector3(14.45, 3.6, 0.3), WALL, Vector3.ZERO, "stone")
+	Grey.static_box(self, Vector3(0, 1.8, -23.15), Vector3(36.9, 3.6, 0.3), WALL, Vector3.ZERO, "stone")
 	for side in [-1.0, 1.0]:
 		var wx: float = side * 18.15
 		Grey.static_box(self, Vector3(wx, 1.8, -16.65), Vector3(0.3, 3.6, 13.3), WALL)
@@ -598,8 +598,8 @@ func _build_lights() -> void:
 		var light := OmniLight3D.new()
 		light.position = pos
 		light.light_color = BULB
-		light.light_energy = 0.8
-		light.omni_range = 9.0
+		light.light_energy = 1.3
+		light.omni_range = 10.0
 		add_child(light)
 
 
