@@ -33,12 +33,12 @@ func build(p_player: Girl) -> void:
 ## ------------------------------------------------------------------ the room
 
 func _build_shell() -> void:
-	Grey.static_box(self, Vector3(0.0, -0.1, 0.0), Vector3(12.4, 0.2, 10.4), FLOOR)
+	Grey.static_box(self, Vector3(0.0, -0.1, 0.0), Vector3(12.4, 0.2, 10.4), FLOOR, Vector3.ZERO, "wood")
 	# floorboards, so the floor reads as a wooden room and not a slab
 	for i in 12:
 		var z := -4.8 + float(i) * 0.86
 		Grey.mesh_box(self, Vector3(0.0, 0.004, z), Vector3(12.1, 0.008, 0.05),
-			FLOOR.darkened(0.12))
+			FLOOR.darkened(0.12), Vector3.ZERO, "wood")
 	Grey.static_box(self, Vector3(0.0, 1.5, -5.0), Vector3(12.2, 3.0, 0.2), WALL)
 	Grey.static_box(self, Vector3(-6.0, 1.5, 0.0), Vector3(0.2, 3.0, 10.2), WALL)
 	Grey.static_box(self, Vector3(6.0, 1.5, 0.0), Vector3(0.2, 3.0, 10.2), WALL)
@@ -46,15 +46,16 @@ func _build_shell() -> void:
 	Grey.static_box(self, Vector3(-3.35, 1.5, 5.0), Vector3(5.3, 3.0, 0.2), WALL)
 	Grey.static_box(self, Vector3(3.35, 1.5, 5.0), Vector3(5.3, 3.0, 0.2), WALL)
 	Grey.static_box(self, Vector3(0.0, 2.75, 5.0), Vector3(1.4, 0.5, 0.2), WALL)
-	Grey.static_box(self, Vector3(0.0, 3.05, 0.0), Vector3(12.2, 0.2, 10.2), BEAM)
+	Grey.static_box(self, Vector3(0.0, 3.05, 0.0), Vector3(12.2, 0.2, 10.2), BEAM, Vector3.ZERO, "wood")
 	for x in [-6.0, 6.0]:
 		Grey.mesh_box(self, Vector3(x, 1.5, 5.0), Vector3(0.22, 3.0, 0.22), BEAM)
 	Grey.mesh_box(self, Vector3(0.0, 3.0, -5.0), Vector3(12.2, 0.2, 0.22), BEAM)
 
-	# the window in the back wall, with the moon beyond it
+	# the window in the back wall, with the night sky and the moon glowing beyond it
 	Grey.mesh_box(self, Vector3(0.0, 1.9, -4.88), Vector3(2.3, 1.4, 0.05),
-		Color(0.32, 0.4, 0.56))
-	Grey.mesh_sphere(self, Vector3(0.3, 2.05, -5.06), 0.22, Color(0.96, 0.94, 0.8))
+		Color(0.32, 0.4, 0.56)).material_override = Grey.mat(Color(0.2, 0.28, 0.48), false, 0.9)
+	Grey.mesh_sphere(self, Vector3(0.3, 2.05, -5.06), 0.22,
+		Color(0.96, 0.94, 0.8)).material_override = Grey.mat(Color(0.95, 0.93, 0.8), false, 2.2)
 	for x in [-1.2, 0.0, 1.2]:
 		Grey.mesh_box(self, Vector3(x, 1.9, -4.84), Vector3(0.1, 1.5, 0.06), BEAM)
 	Grey.mesh_box(self, Vector3(0.0, 1.9, -4.84), Vector3(2.5, 0.1, 0.06), BEAM)
@@ -254,8 +255,10 @@ func _build_lights() -> void:
 	var lamp := OmniLight3D.new()
 	lamp.position = Vector3(0.0, 2.6, 1.5)
 	lamp.light_color = Color(1.0, 0.82, 0.58)
-	lamp.light_energy = 1.1
-	lamp.omni_range = 8.0
+	lamp.light_energy = 1.4
+	lamp.omni_range = 9.0
+	lamp.shadow_enabled = true
+	lamp.omni_shadow_mode = OmniLight3D.SHADOW_DUAL_PARABOLOID
 	add_child(lamp)
 
 

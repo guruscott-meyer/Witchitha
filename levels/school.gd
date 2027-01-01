@@ -125,6 +125,7 @@ func build(p_player: Girl) -> void:
 	_build_sports_hall()
 	_build_canteen()
 	_build_north_hall()
+	_build_lights()
 	_build_extra_props()
 	_build_loot()
 	loot = LevelLoot.fill(self, LOOT_ZONES)
@@ -141,17 +142,17 @@ func _build_shell() -> void:
 	## One bigger school with an open top: classroom on the west, art room on the
 	## east, the library across the middle, the entry hall at the south and a science
 	## room and music room across the north end.
-	Grey.static_box(self, Vector3(0, -0.25, 0), Vector3(60.0, 0.5, 60.0), FLOOR)
-	Grey.mesh_box(self, Vector3(-9.075, 0.006, -1.0), Vector3(13.85, 0.012, 10.0), CLASSROOM)
-	Grey.mesh_box(self, Vector3(9.075, 0.006, -1.0), Vector3(13.85, 0.012, 10.0), ART)
-	Grey.mesh_box(self, Vector3(0, 0.008, -8.75), Vector3(31.8, 0.016, 5.5), LIBRARY)
-	Grey.mesh_box(self, Vector3(-8.075, 0.006, -15.9), Vector3(15.85, 0.012, 8.2), SCIENCE)
-	Grey.mesh_box(self, Vector3(8.075, 0.006, -15.9), Vector3(15.85, 0.012, 8.2), MUSIC)
+	Grey.static_box(self, Vector3(0, -0.25, 0), Vector3(60.0, 0.5, 60.0), FLOOR, Vector3.ZERO, "tile")
+	Grey.mesh_box(self, Vector3(-9.075, 0.006, -1.0), Vector3(13.85, 0.012, 10.0), CLASSROOM, Vector3.ZERO, "wood")
+	Grey.mesh_box(self, Vector3(9.075, 0.006, -1.0), Vector3(13.85, 0.012, 10.0), ART, Vector3.ZERO, "tile")
+	Grey.mesh_box(self, Vector3(0, 0.008, -8.75), Vector3(31.8, 0.016, 5.5), LIBRARY, Vector3.ZERO, "wood")
+	Grey.mesh_box(self, Vector3(-8.075, 0.006, -15.9), Vector3(15.85, 0.012, 8.2), SCIENCE, Vector3.ZERO, "tile")
+	Grey.mesh_box(self, Vector3(8.075, 0.006, -15.9), Vector3(15.85, 0.012, 8.2), MUSIC, Vector3.ZERO, "tile")
 	# The new wings round the old school, each with its own floor colour.
-	Grey.mesh_box(self, Vector3(0, 0.006, 21.0), Vector3(59.6, 0.012, 17.6), HALL)
-	Grey.mesh_box(self, Vector3(-23.0, 0.006, -4.0), Vector3(13.6, 0.012, 31.6), GYM)
-	Grey.mesh_box(self, Vector3(23.0, 0.006, -4.0), Vector3(13.6, 0.012, 31.6), CANTEEN)
-	Grey.mesh_box(self, Vector3(0, 0.006, -25.0), Vector3(59.6, 0.012, 9.6), NORTH_HALL)
+	Grey.mesh_box(self, Vector3(0, 0.006, 21.0), Vector3(59.6, 0.012, 17.6), HALL, Vector3.ZERO, "wood")
+	Grey.mesh_box(self, Vector3(-23.0, 0.006, -4.0), Vector3(13.6, 0.012, 31.6), GYM, Vector3.ZERO, "wood")
+	Grey.mesh_box(self, Vector3(23.0, 0.006, -4.0), Vector3(13.6, 0.012, 31.6), CANTEEN, Vector3.ZERO, "tile")
+	Grey.mesh_box(self, Vector3(0, 0.006, -25.0), Vector3(59.6, 0.012, 9.6), NORTH_HALL, Vector3.ZERO, "tile")
 	# Outer walls of the 60 x 60 m school.
 	Grey.static_box(self, Vector3(0, 2.2, 30.15), Vector3(60.6, 4.4, 0.3), WALL)
 	Grey.static_box(self, Vector3(0, 2.2, -30.15), Vector3(60.6, 4.4, 0.3), WALL)
@@ -190,6 +191,21 @@ func _build_shell() -> void:
 	Grey.label(self, "library", Vector3(0.0, 3.3, -10.6), 34, Color(1.0, 0.95, 0.84))
 	Grey.label(self, "science room", Vector3(-8.0, 3.4, -19.2), 30, Color(0.92, 1.0, 0.92))
 	Grey.label(self, "music room", Vector3(8.0, 3.4, -19.2), 30, Color(1.0, 0.9, 0.84))
+
+
+func _build_lights() -> void:
+	## Night lamps in every room of the school, so it reads at night.
+	for spot in [
+		[Vector3(0.0, 3.6, 27.0), 1.2], [Vector3(0.0, 3.6, 20.5), 1.5],
+		[Vector3(-9.0, 3.6, -1.0), 1.6], [Vector3(9.0, 3.6, -1.0), 1.6],
+		[Vector3(0.0, 3.6, -8.75), 1.3], [Vector3(-8.0, 3.6, -15.9), 1.5],
+		[Vector3(8.0, 3.6, -15.9), 1.5], [Vector3(-23.0, 3.6, 2.0), 1.4],
+		[Vector3(-23.0, 3.6, -10.0), 1.4], [Vector3(23.0, 3.6, 2.0), 1.4],
+		[Vector3(23.0, 3.6, -10.0), 1.4], [Vector3(-14.0, 3.6, -25.0), 1.0],
+		[Vector3(0.0, 3.6, -25.0), 1.1], [Vector3(14.0, 3.6, -25.0), 1.0],
+	]:
+		var at: Vector3 = spot[0]
+		Night.room_lamp(self, at, Color(1.0, 0.86, 0.66), float(spot[1]), 15.0)
 
 
 func _build_hall() -> void:

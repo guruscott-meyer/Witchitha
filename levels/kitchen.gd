@@ -43,18 +43,19 @@ func build(p_player: Girl) -> void:
 
 
 func _build_shell() -> void:
-	Grey.static_box(self, Vector3(0.0, -0.1, 0.0), Vector3(10.4, 0.2, 9.6), FLOOR)
+	Grey.static_box(self, Vector3(0.0, -0.1, 0.0), Vector3(10.4, 0.2, 9.6), FLOOR, Vector3.ZERO, "wood")
 	for i in 10:
 		var z := 4.2 - float(i) * 0.84
-		Grey.mesh_box(self, Vector3(0.0, 0.004, z), Vector3(10.1, 0.008, 0.05), FLOOR.darkened(0.12))
+		Grey.mesh_box(self, Vector3(0.0, 0.004, z), Vector3(10.1, 0.008, 0.05), FLOOR.darkened(0.12), Vector3.ZERO, "wood")
 	Grey.static_box(self, Vector3(0.0, 1.45, 4.7), Vector3(10.4, 3.1, 0.2), WALL)
 	Grey.static_box(self, Vector3(-5.1, 1.45, 0.0), Vector3(0.2, 3.1, 9.6), WALL)
 	Grey.static_box(self, Vector3(5.1, 1.45, 0.0), Vector3(0.2, 3.1, 9.6), WALL)
 	Grey.static_box(self, Vector3(0.0, 1.45, -4.7), Vector3(10.4, 3.1, 0.2), WALL)
-	Grey.static_box(self, Vector3(0.0, 3.0, 0.0), Vector3(10.4, 0.2, 9.6), BEAM)
-	# a window over the sink, with the afternoon beyond it. It stops below the shelf
+	Grey.static_box(self, Vector3(0.0, 3.0, 0.0), Vector3(10.4, 0.2, 9.6), BEAM, Vector3.ZERO, "wood")
+	# a window over the sink, with the night sky beyond it. It stops below the shelf
 	# line, so the board over the sink does not cut across the glass.
-	Grey.mesh_box(self, Vector3(-5.0, 1.68, 1.6), Vector3(0.05, 0.74, 1.8), Color(0.42, 0.52, 0.62))
+	Grey.mesh_box(self, Vector3(-5.0, 1.68, 1.6), Vector3(0.05, 0.74, 1.8),
+		Color(0.42, 0.52, 0.62)).material_override = Grey.mat(Color(0.2, 0.27, 0.44), false, 0.9)
 	Grey.mesh_box(self, Vector3(-4.96, 1.68, 1.6), Vector3(0.04, 0.86, 0.1), BEAM)
 	Grey.mesh_box(self, Vector3(-4.96, 1.68, 1.6), Vector3(0.04, 0.1, 1.9), BEAM)
 
@@ -62,7 +63,7 @@ func _build_shell() -> void:
 func _build_table() -> void:
 	## A round kitchen table with a bowl of soup on it, right in front of the stairs.
 	var at := Vector3(0.0, 0.0, 0.2)
-	Grey.static_box(self, at + Vector3(0.0, 0.9, 0.0), Vector3(2.4, 0.12, 1.5), TABLE)
+	Grey.static_box(self, at + Vector3(0.0, 0.9, 0.0), Vector3(2.4, 0.12, 1.5), TABLE, Vector3.ZERO, "wood")
 	Grey.mesh_cylinder(self, at + Vector3(0.0, 0.9, 0.0), 0.72, 0.06, Color(0.86, 0.82, 0.7))
 	for side in [Vector2(-0.95, -0.55), Vector2(0.95, -0.55), Vector2(-0.95, 0.55), Vector2(0.95, 0.55)]:
 		Grey.mesh_box(self, at + Vector3(side.x, 0.44, side.y), Vector3(0.12, 0.88, 0.12), BEAM)
@@ -200,8 +201,10 @@ func _build_lights() -> void:
 	var lamp := OmniLight3D.new()
 	lamp.position = Vector3(0.0, 2.5, 0.6)
 	lamp.light_color = Color(1.0, 0.86, 0.64)
-	lamp.light_energy = 1.5
-	lamp.omni_range = 10.0
+	lamp.light_energy = 1.6
+	lamp.omni_range = 11.0
+	lamp.shadow_enabled = true
+	lamp.omni_shadow_mode = OmniLight3D.SHADOW_DUAL_PARABOLOID
 	add_child(lamp)
 
 	var door := OmniLight3D.new()

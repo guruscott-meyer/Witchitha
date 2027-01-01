@@ -309,34 +309,57 @@ func _unhandled_input(event: InputEvent) -> void:
 ## ------------------------------------------------------------------ the sky
 
 func _build_environment() -> void:
+	## Night over Witchy Hollow: a dark sky, thin blue fog and a faint cold moon. The
+	## streets and rooms are lit by their own streetlamps and lamps, with glowing
+	## bulbs and warm pools of light in the dark.
 	var env := WorldEnvironment.new()
 	var environment := Environment.new()
 	environment.background_mode = Environment.BG_SKY
 	var sky := Sky.new()
 	var sky_material := ProceduralSkyMaterial.new()
-	sky_material.sky_top_color = Color(0.34, 0.42, 0.62)
-	sky_material.sky_horizon_color = Color(0.86, 0.72, 0.58)
-	sky_material.ground_bottom_color = Color(0.20, 0.22, 0.18)
-	sky_material.ground_horizon_color = Color(0.62, 0.56, 0.45)
+	sky_material.sky_top_color = Color(0.012, 0.018, 0.045)
+	sky_material.sky_horizon_color = Color(0.06, 0.08, 0.15)
+	sky_material.ground_bottom_color = Color(0.008, 0.01, 0.02)
+	sky_material.ground_horizon_color = Color(0.04, 0.055, 0.1)
+	sky_material.sky_energy_multiplier = 0.6
+	sky_material.sun_angle_max = 0.0
 	sky.sky_material = sky_material
 	environment.sky = sky
+	environment.background_energy_multiplier = 0.7
 	environment.ambient_light_source = Environment.AMBIENT_SOURCE_SKY
-	environment.ambient_light_energy = 0.9
+	environment.ambient_light_energy = 0.16
+	environment.ambient_light_sky_contribution = 1.0
 	environment.tonemap_mode = Environment.TONE_MAPPER_FILMIC
+	environment.tonemap_exposure = 1.0
+	environment.fog_enabled = true
+	environment.fog_light_color = Color(0.045, 0.06, 0.11)
+	environment.fog_light_energy = 1.0
+	environment.fog_density = 0.012
+	environment.fog_sky_affect = 0.3
+	environment.fog_aerial_perspective = 0.0
+	environment.glow_enabled = true
+	environment.glow_intensity = 0.6
+	environment.glow_strength = 0.9
+	environment.glow_bloom = 0.1
+	environment.glow_hdr_threshold = 0.9
+	environment.glow_blend_mode = Environment.GLOW_BLEND_MODE_ADDITIVE
 	env.environment = environment
 	add_child(env)
 
-	# Straight down, so a shadow sits under the witch and shows where she will land.
-	var sun := DirectionalLight3D.new()
-	sun.rotation_degrees = Vector3(-90.0, 0.0, 0.0)
-	sun.light_energy = 1.25
-	sun.light_color = Color(1.0, 0.94, 0.82)
-	sun.shadow_enabled = true
-	sun.directional_shadow_max_distance = 90.0
-	add_child(sun)
+	# A faint cold moon straight down, so a shadow sits under the witch and shows where
+	# she will land. The streetlamps do the real lighting.
+	var moon := DirectionalLight3D.new()
+	moon.rotation_degrees = Vector3(-90.0, 0.0, 0.0)
+	moon.light_energy = 0.22
+	moon.light_color = Night.MOON_COLOUR
+	moon.shadow_enabled = true
+	moon.directional_shadow_max_distance = 60.0
+	add_child(moon)
 
+	# A whisper of cool fill from one side, so dark walls still have an edge.
 	var fill := DirectionalLight3D.new()
 	fill.rotation_degrees = Vector3(-20.0, 130.0, 0.0)
-	fill.light_energy = 0.35
-	fill.light_color = Color(0.6, 0.72, 0.9)
+	fill.light_energy = 0.06
+	fill.light_color = Night.MOON_COLOUR
+	fill.shadow_enabled = false
 	add_child(fill)

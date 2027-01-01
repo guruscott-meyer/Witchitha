@@ -45,32 +45,32 @@ func build(p_player: Girl) -> void:
 
 func _build_shell() -> void:
 	# the straight corridor
-	Grey.static_box(self, Vector3(0.0, -0.1, -3.3), Vector3(3.6, 0.2, 11.4), FLOOR)
+	Grey.static_box(self, Vector3(0.0, -0.1, -3.3), Vector3(3.6, 0.2, 11.4), FLOOR, Vector3.ZERO, "wood")
 	for i in 13:
 		var z := 2.2 - float(i) * 0.86
-		Grey.mesh_box(self, Vector3(0.0, 0.004, z), Vector3(3.4, 0.008, 0.05), FLOOR.darkened(0.12))
+		Grey.mesh_box(self, Vector3(0.0, 0.004, z), Vector3(3.4, 0.008, 0.05), FLOOR.darkened(0.12), Vector3.ZERO, "wood")
 	# The corridor opens into a wide foyer at the end, before the stairs. The left wall
 	# runs all the way to the stair wall, so the whole end of the hall is one big room.
 	Grey.static_box(self, Vector3(-1.9, 1.8, -4.95), Vector3(0.2, 3.6, 14.7), WALL)
 	Grey.static_box(self, Vector3(1.9, 1.8, -2.2), Vector3(0.2, 3.6, 9.2), WALL)
-	Grey.static_box(self, Vector3(0.0, -0.1, -10.65), Vector3(3.8, 0.2, 3.3), FLOOR)
+	Grey.static_box(self, Vector3(0.0, -0.1, -10.65), Vector3(3.8, 0.2, 3.3), FLOOR, Vector3.ZERO, "wood")
 	for i in 4:
-		Grey.mesh_box(self, Vector3(0.0, 0.004, -9.4 - float(i) * 0.8), Vector3(3.4, 0.008, 0.05), FLOOR.darkened(0.12))
+		Grey.mesh_box(self, Vector3(0.0, 0.004, -9.4 - float(i) * 0.8), Vector3(3.4, 0.008, 0.05), FLOOR.darkened(0.12), Vector3.ZERO, "wood")
 	# a solid wall behind her at the bedroom end, so the camera never looks out of the
 	# room through the door
 	Grey.static_box(self, Vector3(0.0, 1.8, 2.4), Vector3(3.8, 3.6, 0.2), WALL)
-	Grey.static_box(self, Vector3(0.0, 3.65, -3.3), Vector3(3.8, 0.2, 11.4), BEAM.darkened(0.15))
-	Grey.static_box(self, Vector3(0.0, 3.65, -10.65), Vector3(3.8, 0.2, 3.3), BEAM.darkened(0.15))
+	Grey.static_box(self, Vector3(0.0, 3.65, -3.3), Vector3(3.8, 0.2, 11.4), BEAM.darkened(0.15), Vector3.ZERO, "wood")
+	Grey.static_box(self, Vector3(0.0, 3.65, -10.65), Vector3(3.8, 0.2, 3.3), BEAM.darkened(0.15), Vector3.ZERO, "wood")
 
 	# the bedroom door
 	Grey.mesh_box(self, Vector3(0.0, 1.05, 2.28), Vector3(1.2, 2.1, 0.12), BEAM)
 	Grey.mesh_sphere(self, Vector3(0.44, 1.0, 2.2), 0.045, Color(0.85, 0.72, 0.35))
 
 	# the landing round the turn
-	Grey.static_box(self, Vector3(3.65, -0.1, -9.5), Vector3(3.7, 0.2, 5.4), FLOOR)
+	Grey.static_box(self, Vector3(3.65, -0.1, -9.5), Vector3(3.7, 0.2, 5.4), FLOOR, Vector3.ZERO, "wood")
 	Grey.static_box(self, Vector3(5.52, 1.8, -9.5), Vector3(0.2, 3.6, 5.4), WALL)
 	Grey.static_box(self, Vector3(3.65, 1.8, -6.7), Vector3(3.6, 3.6, 0.2), WALL)
-	Grey.static_box(self, Vector3(3.65, 3.65, -9.5), Vector3(3.8, 0.2, 5.4), BEAM.darkened(0.15))
+	Grey.static_box(self, Vector3(3.65, 3.65, -9.5), Vector3(3.8, 0.2, 5.4), BEAM.darkened(0.15), Vector3.ZERO, "wood")
 	# the wall across the wide end of the hall, on either side of the stair door
 	Grey.static_box(self, Vector3(0.125, 1.8, -12.3), Vector3(4.05, 3.6, 0.2), WALL)
 	Grey.static_box(self, Vector3(5.175, 1.8, -12.3), Vector3(0.65, 3.6, 0.2), WALL)
@@ -264,8 +264,10 @@ func _build_lights() -> void:
 	var hall := OmniLight3D.new()
 	hall.position = Vector3(0.0, 3.1, -3.0)
 	hall.light_color = Color(1.0, 0.86, 0.62)
-	hall.light_energy = 1.2
-	hall.omni_range = 9.0
+	hall.light_energy = 1.4
+	hall.omni_range = 10.0
+	hall.shadow_enabled = true
+	hall.omni_shadow_mode = OmniLight3D.SHADOW_DUAL_PARABOLOID
 	add_child(hall)
 
 	var lamp := OmniLight3D.new()

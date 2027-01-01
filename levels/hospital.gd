@@ -128,6 +128,7 @@ func build(p_player: Girl) -> void:
 	_build_therapy_garden()
 	_build_pharmacy_store()
 	_build_north_ward()
+	_build_lights()
 	_build_extra_props()
 	_build_loot()
 	loot = LevelLoot.fill(self, LOOT_ZONES)
@@ -146,16 +147,16 @@ func _build_shell() -> void:
 	## across the middle, and a physio room and a laboratory beyond it. Around it sit
 	## an entrance hall to the south, a therapy garden to the west, a pharmacy store
 	## to the east and a wide north ward.
-	Grey.static_box(self, Vector3(0, -0.25, 0), Vector3(60.0, 0.5, 60.0), FLOOR)
-	Grey.mesh_box(self, Vector3(0, 0.006, 22.5), Vector3(59.4, 0.012, 14.4), HALL)
-	Grey.mesh_box(self, Vector3(-23.5, 0.006, -1.0), Vector3(12.4, 0.012, 31.6), GARDEN_FLOOR)
-	Grey.mesh_box(self, Vector3(23.5, 0.006, -1.0), Vector3(12.4, 0.012, 31.6), PHARM)
-	Grey.mesh_box(self, Vector3(0, 0.006, -23.5), Vector3(59.4, 0.012, 12.4), WARD)
-	Grey.mesh_box(self, Vector3(-9.575, 0.006, -1.5), Vector3(14.85, 0.012, 11.0), WARD)
-	Grey.mesh_box(self, Vector3(9.575, 0.006, -1.5), Vector3(14.85, 0.012, 11.0), PHARM)
-	Grey.mesh_box(self, Vector3(0, 0.008, -9.25), Vector3(33.8, 0.016, 4.5), GARDEN_FLOOR)
-	Grey.mesh_box(self, Vector3(-8.575, 0.006, -14.4), Vector3(16.85, 0.012, 5.2), PHYSIO)
-	Grey.mesh_box(self, Vector3(8.575, 0.006, -14.4), Vector3(16.85, 0.012, 5.2), LAB)
+	Grey.static_box(self, Vector3(0, -0.25, 0), Vector3(60.0, 0.5, 60.0), FLOOR, Vector3.ZERO, "tile")
+	Grey.mesh_box(self, Vector3(0, 0.006, 22.5), Vector3(59.4, 0.012, 14.4), HALL, Vector3.ZERO, "tile")
+	Grey.mesh_box(self, Vector3(-23.5, 0.006, -1.0), Vector3(12.4, 0.012, 31.6), GARDEN_FLOOR, Vector3.ZERO, "grass")
+	Grey.mesh_box(self, Vector3(23.5, 0.006, -1.0), Vector3(12.4, 0.012, 31.6), PHARM, Vector3.ZERO, "tile")
+	Grey.mesh_box(self, Vector3(0, 0.006, -23.5), Vector3(59.4, 0.012, 12.4), WARD, Vector3.ZERO, "tile")
+	Grey.mesh_box(self, Vector3(-9.575, 0.006, -1.5), Vector3(14.85, 0.012, 11.0), WARD, Vector3.ZERO, "tile")
+	Grey.mesh_box(self, Vector3(9.575, 0.006, -1.5), Vector3(14.85, 0.012, 11.0), PHARM, Vector3.ZERO, "tile")
+	Grey.mesh_box(self, Vector3(0, 0.008, -9.25), Vector3(33.8, 0.016, 4.5), GARDEN_FLOOR, Vector3.ZERO, "grass")
+	Grey.mesh_box(self, Vector3(-8.575, 0.006, -14.4), Vector3(16.85, 0.012, 5.2), PHYSIO, Vector3.ZERO, "tile")
+	Grey.mesh_box(self, Vector3(8.575, 0.006, -14.4), Vector3(16.85, 0.012, 5.2), LAB, Vector3.ZERO, "tile")
 	# new outer walls of the 60 x 60 m building
 	Grey.static_box(self, Vector3(0, 2.2, 30.15), Vector3(60.6, 4.4, 0.3), WALL)
 	Grey.static_box(self, Vector3(0, 2.2, -30.15), Vector3(60.6, 4.4, 0.3), WALL)
@@ -194,6 +195,25 @@ func _build_shell() -> void:
 	Grey.label(self, "therapy garden", Vector3(-23.5, 3.2, -5.0), 32, Color(0.86, 0.98, 0.8))
 	Grey.label(self, "pharmacy store", Vector3(23.5, 3.2, -5.0), 32, Color(0.86, 0.96, 0.94))
 	Grey.label(self, "north ward", Vector3(0.0, 3.3, -22.0), 32, Color(0.86, 0.98, 0.86))
+
+
+func _build_lights() -> void:
+	## Night lamps through the hospital, a little cooler over the laboratory and the
+	## theatre rooms.
+	var warm := Color(1.0, 0.88, 0.7)
+	var cool := Color(0.86, 0.94, 1.0)
+	for spot in [
+		[Vector3(0.0, 3.4, 24.0), 1.3, warm], [Vector3(-16.0, 3.4, 24.0), 1.0, warm],
+		[Vector3(16.0, 3.4, 24.0), 1.0, warm], [Vector3(0.0, 3.4, 9.0), 1.3, warm],
+		[Vector3(-9.5, 3.4, -1.5), 1.5, warm], [Vector3(9.5, 3.4, -1.5), 1.5, warm],
+		[Vector3(0.0, 3.4, -9.2), 1.3, warm], [Vector3(-8.5, 3.4, -14.4), 1.3, warm],
+		[Vector3(8.5, 3.4, -14.4), 1.3, cool], [Vector3(-23.5, 3.4, 7.0), 1.2, warm],
+		[Vector3(-23.5, 3.4, -10.0), 1.2, warm], [Vector3(23.5, 3.4, 7.0), 1.2, warm],
+		[Vector3(23.5, 3.4, -10.0), 1.2, warm], [Vector3(0.0, 3.4, -23.5), 1.1, warm],
+		[Vector3(-17.0, 3.4, -23.5), 1.0, warm], [Vector3(17.0, 3.4, -23.5), 1.0, warm],
+	]:
+		var at: Vector3 = spot[0]
+		Night.room_lamp(self, at, spot[2], float(spot[1]), 15.0)
 
 
 func _build_reception() -> void:
