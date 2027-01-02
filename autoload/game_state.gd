@@ -78,15 +78,20 @@ var player_freeze_hint_shown := false
 var red_fire_hint_shown := false
 var fire_spread_hint_shown := false
 var red_burn_hint_shown := false
-## Shield stickers: rare finds like heart containers. Each shield sticker holds one
+## Shield stickers: the rarest find in the whole town. Each shield sticker holds one
 ## colour glitter sticker, and that colour is one of her affinities, read like
 ## coloured overalls: its own colour does half, the colour that counters it does
 ## double, the rest do full, and she shrugs off that colour's status. The full game
-## starts with none; the demo starts with one empty shield sticker.
+## starts with none; the demo starts with one empty shield sticker. Her book holds at
+## most two, and the playground gives only one of them: the piñata holds it.
 const START_SHIELD_STICKERS := 0
 const DEMO_SHIELD_STICKERS := 1
+const MAX_SHIELD_STICKERS := 2
 ## One entry per shield sticker: the colour in it, or ReactionTable.AFFINITY_NONE.
 var shield_colours: Array[int] = []
+## True once the playground piñata has dropped its shield sticker this run, so the
+## yard gives one and a later visit gives none.
+var playground_shield_taken := false
 
 ## §5.5: everything the slice ships with is available in this demo so the whole
 ## 6 x 6 x 9 matrix can be tried by hand. The real campaign unlocks one per chapter.
@@ -188,6 +193,7 @@ func reset_run() -> void:
 	shield_colours.clear()
 	for _i in (DEMO_SHIELD_STICKERS if demo_mode else START_SHIELD_STICKERS):
 		shield_colours.append(ReactionTable.AFFINITY_NONE)
+	playground_shield_taken = false
 	hearts_lost = 0
 	props_broken = 0
 	monsters_uncursed = 0
@@ -289,10 +295,24 @@ func add_heart_container(pieces: int) -> void:
 	vitals_changed.emit(hp, max_hp())
 
 
-func add_shield_sticker() -> void:
+func add_shield_sticker() -> bool:
 	## One more shield sticker: a new empty card with a slot for one colour sticker.
+	## Returns false when her book already holds the most it can, so a spare sticker
+	## stays on the floor.
+	if shield_colours.size() >= MAX_SHIELD_STICKERS:
+		return false
 	shield_colours.append(ReactionTable.AFFINITY_NONE)
 	shields_changed.emit()
+	return true
+
+
+func claim_playground_shield() -> bool:
+	## The playground piñata holds one shield sticker. The first claim in a run gets it;
+	## every claim after that gets none.
+	if playground_shield_taken:
+		return false
+	playground_shield_taken = true
+	return true
 
 
 func set_shield_colour(index: int, colour: int) -> bool:

@@ -588,7 +588,8 @@ func _on_boss_defeated() -> void:
 	_boss_defeated = true
 	DestructionManager.fanfare()
 	GameState.toast.emit("The Boiler Golem is beaten! The north hall is quiet.")
-	# A prize in the north hall: one heart container, one shield sticker and two jars of Red.
+	# A prize in the north hall: one heart container, the second of the only two shield
+	# stickers in the town, and two jars of Red.
 	HeartContainer.make(self, Vector3(BOSS_SPOT.x, 0.32, BOSS_SPOT.z), 2)
 	ShieldSticker.make(self, Vector3(BOSS_SPOT.x + 1.3, 0.32, BOSS_SPOT.z))
 	GlitterCache.make(self, Vector3(BOSS_SPOT.x - 2.2, 0.12, BOSS_SPOT.z), SpellSpec.Glitter.RED, 10)

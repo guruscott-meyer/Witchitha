@@ -80,10 +80,12 @@ func _shatter() -> void:
 	for colour in ComponentPocket.found_glitter:
 		DestructionManager.spawn_glitter_drop(global_position + Vector3(0, -0.5, 0), colour, 8)
 	# the one heart container in the chapter, and only as a big reward: a whole heart
-	# inside it, or a torn piece, or empty. A rare shield sticker drops beside it.
+	# inside it, or a torn piece, or empty. The shield sticker is the playground's one:
+	# only the first piñata in a run drops it, so a later visit finds none.
 	var contents := 2 if SeedRNG.randf() < 0.5 else SeedRNG.randi_range(0, 1)
 	DestructionManager.spawn_heart_container(global_position + Vector3(0, -0.5, 0), contents)
-	DestructionManager.spawn_shield_sticker(global_position + Vector3(0.5, -0.5, 0.3))
+	if GameState.claim_playground_shield():
+		DestructionManager.spawn_shield_sticker(global_position + Vector3(0.5, -0.5, 0.3))
 	GameState.note_prop_broken()
 	GameState.toast.emit("The piñata! Every colour at once.")
 	for i in 8:

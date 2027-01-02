@@ -88,7 +88,7 @@ func _draw() -> void:
 	if hint_width < 80.0:
 		return
 	if GameState.shield_colours.is_empty():
-		draw_string(font, Vector2(CARD_FIRST_X, 36.0), "none yet — one is hidden in a big prize",
+		draw_string(font, Vector2(CARD_FIRST_X, 36.0), "none yet — only two in the whole town",
 			HORIZONTAL_ALIGNMENT_LEFT, 500.0, 14, Color(0.58, 0.5, 0.47))
 		return
 	draw_string(font, Vector2(hint_x, 35.0), _affinity_hint(), HORIZONTAL_ALIGNMENT_LEFT,

@@ -4,8 +4,9 @@ class_name LevelLoot extends RefCounted
 ## - one new carrier sticker, and a 50% chance of a second new carrier,
 ## - two new twists,
 ## - one heart container sticker,
-## - one shield sticker,
 ## - and a 50% chance of one potion bottle.
+## A shield sticker is never in the random loot: only two exist in a run, one in the
+## playground piñata and one in the school's north hall.
 ##
 ## Only stickers she does not have yet are picked. Each find goes to a random open
 ## spot inside one of the level's clear floor zones, away from other finds. All rolls
@@ -34,7 +35,6 @@ static func fill(level: Node3D, zones: Array, floor_y: float = REST_HEIGHT) -> D
 		"carriers": [],
 		"twists": [],
 		"heart_container": 0,
-		"shield_sticker": 0,
 		"potion": 0,
 	}
 	if zones.is_empty():
@@ -89,12 +89,6 @@ static func fill(level: Node3D, zones: Array, floor_y: float = REST_HEIGHT) -> D
 	HeartContainer.make(level, heart_at)
 	info["heart_container"] = 1
 	placed.append(heart_at)
-
-	# One rare shield sticker, as rare as the heart container.
-	var shield_at := _open_spot(zones, placed, floor_y)
-	ShieldSticker.make(level, shield_at)
-	info["shield_sticker"] = 1
-	placed.append(shield_at)
 
 	# On a 50% roll, one potion bottle.
 	if SeedRNG.chance(POTION_CHANCE):
