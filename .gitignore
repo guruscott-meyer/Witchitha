@@ -1,0 +1,6 @@
+# Godot cache
+.godot/
+# Export output
+build/
+# Local files
+*.tmp
