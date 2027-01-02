@@ -184,7 +184,7 @@ func spawn_heart_container(pos: Vector3, contents: int = 0) -> HeartContainer:
 
 
 func spawn_shield_sticker(pos: Vector3) -> ShieldSticker:
-	## A shield sticker is as rare as a heart container: only a big reward drops one.
+	## Only the playground piñata drops one of these: the one shield sticker of the yard.
 	return ShieldSticker.make(_drop_root(), _floor_under(pos))
 
 

@@ -115,8 +115,9 @@ func _jump_reach(first_jump: float, second_jump: float, glide: bool, rise: float
 
 func _check_level_loot(level: Node, tag: String) -> void:
 	## Every town level holds random finds: one new glitter colour sticker, one or two
-	## new carrier stickers, two new twists, one heart container sticker, one rare
-	## shield sticker, and a 50% chance of one potion bottle.
+	## new carrier stickers, two new twists, one heart container sticker, and a 50%
+	## chance of one potion bottle. Shield stickers are not in the random loot: only
+	## two exist in a run, one in the playground piñata and one in the school.
 	var drops := _sticker_drops_under(level)
 	var lo_glitter := 0
 	var lo_colour := -1
@@ -157,7 +158,7 @@ func _check_level_loot(level: Node, tag: String) -> void:
 	for shield_node in get_tree().get_nodes_in_group("shield_sticker"):
 		if is_instance_valid(shield_node) and level.is_ancestor_of(shield_node):
 			lo_shields += 1
-	_check(lo_shields == 1, "%s holds one rare shield sticker (%d)" % [tag, lo_shields])
+	_check(lo_shields == 0, "%s holds no random shield sticker (%d)" % [tag, lo_shields])
 	var lo_bottles := 0
 	for bottle_node in get_tree().get_nodes_in_group("potion_bottle"):
 		if is_instance_valid(bottle_node) and level.is_ancestor_of(bottle_node):
@@ -1871,6 +1872,15 @@ func _run() -> void:
 			and GameState.shield_colours[shields_before_pickup] == ReactionTable.AFFINITY_NONE
 			and is_equal_approx(GameState.hp, hp_before_shield_pickup),
 		"a shield sticker adds one empty shield card and does not heal (%d cards)" % GameState.shield_colours.size())
+	_check(GameState.shield_colours.size() == GameState.MAX_SHIELD_STICKERS,
+		"two shield stickers is the most her book holds (%d)" % GameState.MAX_SHIELD_STICKERS)
+	var spare_shield := ShieldSticker.make(wall, player.global_position + Vector3(0.9, 0.2, 0.0))
+	await _frames(30)
+	_check(GameState.shield_colours.size() == GameState.MAX_SHIELD_STICKERS
+			and is_instance_valid(spare_shield) and not spare_shield.is_collected(),
+		"a third shield sticker stays on the floor when her book is full")
+	if is_instance_valid(spare_shield):
+		spare_shield.queue_free()
 	GameState.shield_colours.resize(shields_before_pickup)
 	GameState.shields_changed.emit()
 	GameState.max_hearts = GameState.START_HEART_CONTAINERS
@@ -3761,10 +3771,6 @@ func _run() -> void:
 			for heart_node in get_tree().get_nodes_in_group("heart_container"):
 				if laundry.is_ancestor_of(heart_node):
 					laundry_hearts_before += 1
-			var laundry_shields_before := 0
-			for shield_node in get_tree().get_nodes_in_group("shield_sticker"):
-				if laundry.is_ancestor_of(shield_node):
-					laundry_shields_before += 1
 			coil._henchmen.spawn_group(coil)
 			var coil_gang_helper: BossHenchmen = coil._henchmen
 			coil.hp = coil.max_hp
@@ -3785,8 +3791,8 @@ func _run() -> void:
 			for shield_node in get_tree().get_nodes_in_group("shield_sticker"):
 				if laundry.is_ancestor_of(shield_node):
 					laundry_shields_after += 1
-			_check(laundry_shields_after == laundry_shields_before + 1,
-				"the beaten Copper Coil leaves a rare shield sticker in the arena")
+			_check(laundry_shields_after == 0,
+				"the beaten Copper Coil leaves no shield sticker in the arena")
 			var coil_blue_jars := 0
 			for boss_jar_node in get_tree().get_nodes_in_group("glitter_drop"):
 				var boss_jar := boss_jar_node as GlitterCache
@@ -4123,10 +4129,6 @@ func _run() -> void:
 			for snow_heart_node in get_tree().get_nodes_in_group("heart_container"):
 				if market.is_ancestor_of(snow_heart_node):
 					snow_hearts_before += 1
-			var snow_shields_before := 0
-			for shield_node in get_tree().get_nodes_in_group("shield_sticker"):
-				if market.is_ancestor_of(shield_node):
-					snow_shields_before += 1
 			queen._henchmen.spawn_group(queen)
 			_check(queen.henchmen_left() == BossHenchmen.GROUP_SIZE,
 				"fresh henchmen guard the Snow Globe Queen at the end")
@@ -4152,8 +4154,8 @@ func _run() -> void:
 			for shield_node in get_tree().get_nodes_in_group("shield_sticker"):
 				if market.is_ancestor_of(shield_node):
 					snow_shields_after += 1
-			_check(snow_shields_after == snow_shields_before + 1,
-				"the beaten Snow Globe Queen leaves a rare shield sticker in the square")
+			_check(snow_shields_after == 0,
+				"the beaten Snow Globe Queen leaves no shield sticker in the square")
 			var snow_blue_jars := 0
 			for snow_jar_node in get_tree().get_nodes_in_group("glitter_drop"):
 				var snow_boss_jar := snow_jar_node as GlitterCache
@@ -4387,10 +4389,6 @@ func _run() -> void:
 			for doc_heart_node in get_tree().get_nodes_in_group("heart_container"):
 				if hospital.is_ancestor_of(doc_heart_node):
 					matron_hearts_before += 1
-			var matron_shields_before := 0
-			for shield_node in get_tree().get_nodes_in_group("shield_sticker"):
-				if hospital.is_ancestor_of(shield_node):
-					matron_shields_before += 1
 			matron._henchmen.spawn_group(matron)
 			var matron_gang_helper: BossHenchmen = matron._henchmen
 			var matron_cloud_nodes: Array = matron._clouds.duplicate()
@@ -4417,8 +4415,8 @@ func _run() -> void:
 			for shield_node in get_tree().get_nodes_in_group("shield_sticker"):
 				if hospital.is_ancestor_of(shield_node):
 					matron_shields_after += 1
-			_check(matron_shields_after == matron_shields_before + 1,
-				"the beaten Quarantine Matron leaves a rare shield sticker in the ward")
+			_check(matron_shields_after == 0,
+				"the beaten Quarantine Matron leaves no shield sticker in the ward")
 			var matron_green_jars := 0
 			for doc_jar_node in get_tree().get_nodes_in_group("glitter_drop"):
 				var doc_boss_jar := doc_jar_node as GlitterCache
@@ -5484,8 +5482,16 @@ func _run() -> void:
 	ComponentPocket.add_sticker(ComponentPocket.KIND_CARRIER, SpellSpec.Carrier.PINCH)
 	var patch_book: Spellbook = scene.spellbook
 	patch_book.close()
+	# Shield stickers are the rarest find: the book holds two at most, and the
+	# playground piñata gives one of them only.
+	_check(GameState.MAX_SHIELD_STICKERS == 2,
+		"her book holds at most two shield stickers (%d)" % GameState.MAX_SHIELD_STICKERS)
+	GameState.playground_shield_taken = false
+	_check(GameState.claim_playground_shield() and not GameState.claim_playground_shield(),
+		"the playground piñata gives its shield sticker only once")
+	GameState.playground_shield_taken = false
 	# A full game run starts with no shield sticker. Find one, as a pickup would give it.
-	GameState.add_shield_sticker()
+	_check(GameState.add_shield_sticker(), "a shield sticker can be added to the book")
 	patch_book.open(true)
 	await _frames(2)
 	var shield_row: ShieldStickers = patch_book.shields
@@ -5678,25 +5684,28 @@ func _run() -> void:
 		_check(attack_player.burning > 0.0 and attack_player.stunned > 0.0,
 			"green and blue shields do not stop burn or stun")
 		attack_player.clear_statuses()
-		# A duplicate colour adds nothing: a third shield with green keeps green at half.
+		# A third shield sticker is refused, and a duplicate colour adds nothing.
 		ComponentPocket.add_sticker(ComponentPocket.KIND_GLITTER, SpellSpec.Glitter.GREEN)
-		GameState.add_shield_sticker()
+		_check(not GameState.add_shield_sticker() and GameState.shield_colours.size() == 2,
+			"a third shield sticker is refused: two is the most (%d)" % GameState.shield_colours.size())
+		Settings.set_skip_replace_warning(true)
 		patch_book.close()
 		patch_book.open(true)
 		await _frames(2)
 		var green_again: SpellSticker = patch_book.find_sticker(SpellSticker.Kind.GLITTER, SpellSpec.Glitter.GREEN)
-		if green_again != null and shield_row.slots.size() == 3:
-			patch_book._on_shield_drop(shield_row.slots[2], green_again)
+		if green_again != null and shield_row.slots.size() == 2:
+			patch_book._on_shield_drop(shield_row.slots[1], green_again)
 			await _frames(2)
-		_check(GameState.shield_colours.size() == 3 and GameState.shield_colours[2] == SpellSpec.Glitter.GREEN,
-			"a third shield takes green as well (%s)" % str(GameState.shield_colours))
+		_check(GameState.shield_colours.size() == 2 and GameState.shield_colours[1] == SpellSpec.Glitter.GREEN,
+			"the second shield takes green as well (%s)" % str(GameState.shield_colours))
 		var dup_affinities: Array[int] = GameState.shield_affinities()
 		GameState.invuln_timer = 0.0
 		GameState.hp = GameState.max_hp()
 		attack_player.clear_statuses()
 		var dup_hp := GameState.hp
 		attack_player.take_damage(4.0, {}, SpellSpec.Glitter.GREEN)
-		_check(dup_affinities.size() == 2 and is_equal_approx(dup_hp - GameState.hp, 2.0),
+		_check(dup_affinities.size() == 1 and dup_affinities[0] == SpellSpec.Glitter.GREEN
+				and is_equal_approx(dup_hp - GameState.hp, 2.0),
 			"two green shields are still one green affinity: a 4 green hit does 2 (%s)" % str(dup_affinities))
 	Settings.set_skip_replace_warning(false)
 	Settings.save_settings()

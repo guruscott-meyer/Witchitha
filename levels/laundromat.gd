@@ -503,9 +503,8 @@ func _on_boss_defeated() -> void:
 	_boss_defeated = true
 	DestructionManager.fanfare()
 	GameState.toast.emit("The Copper Coil is beaten! The store room is quiet.")
-	# A prize in the middle of the arena: one heart container, one shield sticker and two jars of Blue.
+	# A prize in the middle of the arena: one heart container and two jars of Blue.
 	HeartContainer.make(self, Vector3(0.0, 0.32, -24.0), 2)
-	ShieldSticker.make(self, Vector3(1.3, 0.32, -24.0))
 	GlitterCache.make(self, Vector3(-2.2, 0.12, -24.5), SpellSpec.Glitter.BLUE, 10)
 	GlitterCache.make(self, Vector3(2.2, 0.12, -24.5), SpellSpec.Glitter.BLUE, 10)
 

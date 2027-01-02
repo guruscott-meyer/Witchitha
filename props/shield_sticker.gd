@@ -28,7 +28,9 @@ func _build_visual() -> void:
 
 
 func _grant() -> String:
-	GameState.add_shield_sticker()
+	if not GameState.add_shield_sticker():
+		_refuse = true
+		return "Her book already holds the most it can: %d shield stickers." % GameState.MAX_SHIELD_STICKERS
 	return "Shield sticker — one more shield. Drop a colour sticker in it in her book."
 
 
